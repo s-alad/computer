@@ -23,7 +23,19 @@
   };
 
   # https://devenv.sh/processes/
-  # processes.dev.exec = "${lib.getExe pkgs.watchexec} -n -- ls -la";
+  env.DEVENV_PROXY_LISTEN = "127.0.0.1:8080";
+  process.proxy.enable = true;
+  processes = lib.mapAttrs (name: hostname: {
+    exec = "pnpm -F @salad/${name} dev --port ${toString config.processes.${name}.ports.http.value} --strictPort";
+    ports.http.allocate = 5173;
+    proxy.hostname = hostname;
+  }) {
+    index = "salad.localhost";
+    todo = "todo.salad.localhost";
+    paper = "paper.salad.localhost";
+  } // {
+    auth.exec = "pnpm -F @salad/api-auth dev";
+  };
 
   # https://devenv.sh/services/
   services.postgres = {

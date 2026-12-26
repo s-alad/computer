@@ -170,6 +170,9 @@ importers:
 
   apps/todo:
     dependencies:
+      '@salad/auth':
+        specifier: workspace:*
+        version: link:../../packages/auth
       '@salad/fonts':
         specifier: workspace:*
         version: link:../../packages/fonts
@@ -243,6 +246,13 @@ importers:
       better-auth:
         specifier: ^1.7.3
         version: 1.7.3(drizzle-kit@0.31.10)(drizzle-orm@0.45.2(@types/pg@8.23.1)(kysely@0.29.5)(pg@8.23.0))(pg@8.23.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
+    devDependencies:
+      '@types/react':
+        specifier: ^19.2.18
+        version: 19.2.18
 
   packages/db:
     dependencies:

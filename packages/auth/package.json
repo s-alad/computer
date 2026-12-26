@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./avatar": "./src/avatar.tsx",
     "./*": [
       "./src/*.ts"
     ]
@@ -13,5 +14,11 @@
     "@better-auth/passkey": "^1.7.3",
     "@salad/db": "workspace:*",
     "better-auth": "^1.7.3"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.18"
+  },
+  "peerDependencies": {
+    "react": "^19.2.8"
   }
 }

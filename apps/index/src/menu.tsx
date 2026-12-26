@@ -74,21 +74,16 @@ const markerStyle: CSSProperties = {
 const markImg: CSSProperties = { display: 'block', width: '12px', height: '12px' }
 
 export function Menu() {
-  const [selected, setSelected] = useState<string>(ITEMS[0] ?? 'index')
   const [hovered, setHovered] = useState<string | null>(null)
 
   return (
     <nav style={box}>
       {ITEMS.map((label, i) => {
-        const on = selected === label
+        const on = label === 'index'
         return (
           <a
             key={label}
-            href="#"
-            onClick={(e) => {
-              e.preventDefault()
-              setSelected(label)
-            }}
+            href={on ? '/' : `//${label}.${location.host}`}
             onMouseEnter={() => setHovered(label)}
             onMouseLeave={() => setHovered(null)}
             style={itemStyle(on, hovered === label, i < ITEMS.length - 1)}
