@@ -33,6 +33,8 @@
     index = "salad.localhost";
     todo = "todo.salad.localhost";
     paper = "paper.salad.localhost";
+    stocks = "stocks.salad.localhost";
+    finance = "finance.salad.localhost";
   } // {
     auth.exec = "pnpm -F @salad/api-auth dev";
   };

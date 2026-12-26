@@ -1,7 +1,13 @@
-import { defineRailway, github, mongo, postgres, project, service } from 'railway/iac'
+import { defineRailway, github, postgres, project, service } from 'railway/iac'
 
 const source = github('s-alad/computer')
-const apps = { index: 'salad.computer', todo: 'todo.salad.computer', paper: 'paper.salad.computer' }
+const apps = {
+  index: 'salad.computer',
+  todo: 'todo.salad.computer',
+  paper: 'paper.salad.computer',
+  stocks: 'stocks.salad.computer',
+  finance: 'finance.salad.computer',
+}
 
 export default defineRailway(() => {
   const db = postgres('postgres')
@@ -27,7 +33,5 @@ export default defineRailway(() => {
     }),
   )
 
-  const stocks = service('stocks', { source: github('s-alad/computer', { rootDirectory: 'apps/stocks' }) })
-
-  return project('computer', { resources: [db, auth, ...sites, stocks, mongo('computer-store')] })
+  return project('computer', { resources: [db, auth, ...sites] })
 })

@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react'
 import markUrl from './assets/mark.svg'
 
 // Glass menu config — edit these.
-const ITEMS = ['index', 'paper', 'todo', 'stocks']
+const ITEMS = ['index', 'paper', 'todo', 'stocks', 'finance']
 const TINT = '#ffffff'
 const INTENSITY = 1
 const SELECT = 'bar' as 'glow' | 'bar' | 'accent'

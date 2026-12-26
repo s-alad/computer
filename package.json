@@ -9,6 +9,8 @@
     "dev": "turbo dev",
     "todo": "pnpm -F @salad/todo dev",
     "paper": "pnpm -F @salad/paper dev",
+    "stocks": "pnpm -F @salad/stocks dev",
+    "finance": "pnpm -F @salad/finance dev",
     "index": "pnpm -F @salad/index dev",
     "lint": "turbo lint",
     "lint:fix": "oxlint --fix",
