@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+railway domain salad.computer --service index
+railway domain todo.salad.computer --service todo
+railway domain auth.salad.computer --service auth --port 3001
