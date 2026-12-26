@@ -10,6 +10,7 @@
   - Keep tests proportional: add only simple, valuable tests for the changed behavior. Do not write unnecessary tests.
   - Test actual implementation, do not duplicate logic into tests
 - PUSH DIRECTLY TO MAIN, NO BRANCHES. KEEP COMMIT MESSAGES SIMPLE, CLEAN AND SUCCINCT.
+- Leave changes uncommitted for my review, and commit only when I say so.
 - Run every thread on my computer in the respective local folder. Work on my local machine first, through Remote Control when I am away and the machine is open, and in the cloud only as the last resort. USE THE CLOUD ONLY WHEN MY COMPUTER IS NOT AVAILABLE, AND SAY SO.
 - YOU MUST USE KEBAB CASE, LOWERCASE AND SIMPLE WORDS WHEN NAMING THINGS LIKE FILES AND VARIABLES.
 - NAME THINGS LIKE FILES AND VARIABLES WITH SIMPLE WORDS: KEBAB CASE FIRST, PLAIN LOWERCASE IF KEBAB CASE IS NOT POSSIBLE, AND CAMELCASE ONLY WHEN THERE IS REALLY NO OTHER OPTION.
