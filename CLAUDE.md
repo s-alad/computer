@@ -5,7 +5,7 @@
 - Simplicity is best. Less is more, and fewer lines of code is the heuristic to aim for.
 - No tests ever. Never write or add tests.
 - No comments unless strictly necessary for something weird. Code is simple and self documenting.
-- Push directly to main, from my local machine when it is available and from the cloud when it is not. No branches. Keep commit messages simple, clean and succinct.
+- Commit and push directly to main. Work on my local machine first, through Remote Control when I am away and the machine is open, and in the cloud only as the last resort. No branches. Keep commit messages simple, clean and succinct.
 - Name files, variables and functions with simple lowercase words: kebab-case first, plain lowercase if kebab-case is not possible, and camelCase only when there is really no other option.
 - Never write code before we agree on the architecture and tech stack. Walk me through each piece and wait for my approval.
 - For every concern (auth, data, UI, storage), find the well adopted modern library that owns the whole concern and pick the design that deletes the most code. Never reinvent the wheel.
