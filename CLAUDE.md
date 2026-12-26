@@ -22,6 +22,7 @@
 - Never send a Slack message on my behalf.
 - Use APIs, tools and MCP over Chrome, and take control of Chrome only when needed.
 - I use NixOS. Respect Nix, keep things deterministic, and do not litter my system. Read /etc/nixos/CLAUDE.md for more.
+- Project tools come from the devenv. If pnpm or another tool is missing from the path, run the command through `direnv exec .`, as in `direnv exec . pnpm lint`.
 
 ## Design
 
