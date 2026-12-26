@@ -6,6 +6,9 @@
 - LESS LINES OF CODE IS BETTER, LESS LINES OF CODE IS A HEURISTIC TO AIM FOR.
 - NO COMMENTS NO COMMENTS UNLESS SUPER STRICTLY NECESSARY FOR WEIRD THINGS NO COMMENTS CODE SHOULD BE SELF DOCUMENTING AND SIMPLE
 - NO TESTS EVER. NEVER WRITE OR ADD TESTS.
+- IF TESTS ACTUALLY ACTUALLY EXIST:
+  - Keep tests proportional: add only simple, valuable tests for the changed behavior. Do not write unnecessary tests.
+  - Test actual implementation, do not duplicate logic into tests
 - PUSH DIRECTLY TO MAIN, NO BRANCHES. KEEP COMMIT MESSAGES SIMPLE, CLEAN AND SUCCINCT.
 - Run every thread on my computer in the respective local folder. Work on my local machine first, through Remote Control when I am away and the machine is open, and in the cloud only as the last resort. USE THE CLOUD ONLY WHEN MY COMPUTER IS NOT AVAILABLE, AND SAY SO.
 - YOU MUST USE KEBAB CASE, LOWERCASE AND SIMPLE WORDS WHEN NAMING THINGS LIKE FILES AND VARIABLES.
