@@ -1,0 +1,169 @@
+import * as stylex from '@stylexjs/stylex'
+import { fonts } from '@salad/fonts/fonts.stylex'
+import { money } from './money'
+import { colors } from './theme.stylex'
+
+type Account = { id: string; institution: string | null; name: string; mask: string | null; type: string; amount: number }
+
+const sum = (accounts: Account[]) => accounts.reduce((total, { amount }) => total + amount, 0)
+
+const group = (accounts: Account[]) =>
+  [...new Set(accounts.map(({ type }) => type))].map((type) => ({
+    type,
+    rows: accounts.filter((account) => account.type === type),
+  }))
+
+export function Breakdown({ accounts }: { accounts: Account[] }) {
+  const assets = accounts.filter(({ amount }) => amount >= 0)
+  const sections = [
+    { name: 'Assets', tone: styles.ink, rows: assets },
+    { name: 'Debts', tone: styles.warm, rows: accounts.filter(({ amount }) => amount < 0) },
+  ].filter(({ rows }) => rows.length)
+
+  return (
+    <section {...stylex.props(styles.side)}>
+      <div {...stylex.props(styles.bar, styles.ink)}>
+        {group(assets).map(({ type, rows }, index) => (
+          <span key={type} {...stylex.props(fills[index % fills.length], styles.share(sum(rows)))} />
+        ))}
+      </div>
+      {sections.map(({ name, tone, rows }) => (
+        <div key={name}>
+          <div {...stylex.props(styles.row, styles.section)}>
+            <span {...stylex.props(styles.label, styles.quiet)}>{name}</span>
+            <span {...stylex.props(styles.amount, styles.large)}>{money(sum(rows))}</span>
+          </div>
+          {group(rows).map(({ type, rows: members }, index) => (
+            <div key={type}>
+              <div {...stylex.props(styles.row, styles.group)}>
+                <span {...stylex.props(styles.swatch, tone, fills[index % fills.length])} />
+                <span {...stylex.props(styles.label, styles.grow)}>{type}</span>
+                <span {...stylex.props(styles.amount, styles.small, styles.quiet)}>
+                  {((sum(members) / sum(rows)) * 100).toFixed(1)}%
+                </span>
+                <span {...stylex.props(styles.amount)}>{money(sum(members))}</span>
+              </div>
+              {members.map(({ id, institution, name, mask, amount }) => (
+                <div key={id} {...stylex.props(styles.row, styles.account)}>
+                  <span {...stylex.props(styles.badge)}>{(institution ?? name).slice(0, 2)}</span>
+                  <span {...stylex.props(styles.name, styles.grow)}>
+                    {institution} <span {...stylex.props(styles.quiet)}>{name}</span>{' '}
+                    <span {...stylex.props(styles.amount, styles.small, styles.quiet)}>{mask}</span>
+                  </span>
+                  <span {...stylex.props(styles.amount, styles.soft)}>{money(amount)}</span>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      ))}
+    </section>
+  )
+}
+
+const pattern = stylex.create({
+  solid: { backgroundColor: 'currentColor' },
+  dots: {
+    backgroundImage: 'radial-gradient(currentColor 1px, transparent 1.2px)',
+    backgroundSize: '4px 4px',
+  },
+  lines: {
+    backgroundImage: 'repeating-linear-gradient(135deg, currentColor 0 1px, transparent 1px 4px)',
+  },
+  grid: {
+    backgroundImage:
+      'linear-gradient(currentColor 1px, transparent 1px), linear-gradient(90deg, currentColor 1px, transparent 1px)',
+    backgroundSize: '4px 4px',
+  },
+})
+
+const fills = [pattern.solid, pattern.dots, pattern.lines, pattern.grid]
+
+const styles = stylex.create({
+  side: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr)',
+    gap: '12px',
+    alignContent: 'start',
+  },
+  bar: {
+    display: 'flex',
+    gap: '2px',
+    height: '20px',
+    marginBottom: '12px',
+  },
+  share: (amount: number) => ({
+    flexGrow: amount,
+    flexBasis: 0,
+  }),
+  row: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '12px',
+  },
+  section: {
+    justifyContent: 'space-between',
+    height: '44px',
+    borderTopWidth: '1px',
+    borderTopStyle: 'solid',
+    borderTopColor: colors.strong,
+  },
+  group: {
+    height: '40px',
+    borderTopWidth: '1px',
+    borderTopStyle: 'solid',
+    borderTopColor: colors.faint,
+  },
+  account: {
+    height: '44px',
+  },
+  grow: {
+    flexGrow: 1,
+    minWidth: 0,
+  },
+  label: {
+    fontFamily: fonts.mono,
+    fontSize: '12px',
+    textTransform: 'uppercase',
+    letterSpacing: '0.12em',
+  },
+  amount: {
+    fontFamily: fonts.mono,
+    fontSize: '14px',
+    letterSpacing: '0.02em',
+    whiteSpace: 'nowrap',
+  },
+  large: { fontSize: '15px' },
+  small: { fontSize: '11px' },
+  ink: { color: colors.ink },
+  warm: { color: colors.warm },
+  quiet: { color: colors.quiet },
+  soft: { color: colors.soft },
+  swatch: {
+    width: '10px',
+    height: '10px',
+    flexShrink: 0,
+  },
+  badge: {
+    display: 'grid',
+    placeItems: 'center',
+    width: '24px',
+    height: '24px',
+    flexShrink: 0,
+    boxSizing: 'border-box',
+    borderWidth: '1px',
+    borderStyle: 'solid',
+    borderColor: colors.strong,
+    color: colors.soft,
+    fontFamily: fonts.mono,
+    fontSize: '9px',
+    textTransform: 'uppercase',
+  },
+  name: {
+    fontSize: '17px',
+    letterSpacing: '0.01em',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+  },
+})

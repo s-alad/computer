@@ -5,4 +5,5 @@ export const fonts = stylex.defineVars({
   displayCondensed: '"Coolvetica Condensed", system-ui, sans-serif',
   displayCrammed: '"Coolvetica Crammed", system-ui, sans-serif',
   displayHeavy: '"Coolvetica Heavy Compressed", system-ui, sans-serif',
+  mono: '"Berkeley Mono", ui-monospace, monospace',
 });

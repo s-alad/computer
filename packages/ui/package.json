@@ -9,6 +9,7 @@
     "lint": "oxlint"
   },
   "exports": {
+    "./palettes": "./src/palettes.ts",
     "./*": [
       "./src/*.tsx",
       "./src/*.ts"

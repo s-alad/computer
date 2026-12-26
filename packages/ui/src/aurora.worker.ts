@@ -1,4 +1,4 @@
-import { Aurora } from './aurora'
+import { Aurora } from './aurora.engine'
 
 type InitMsg = {
   type: 'init'

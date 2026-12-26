@@ -13,7 +13,8 @@
     "@better-auth/drizzle-adapter": "^1.7.3",
     "@better-auth/passkey": "^1.7.3",
     "@salad/db": "workspace:*",
-    "better-auth": "^1.7.3"
+    "better-auth": "^1.7.3",
+    "hono": "^4.13.7"
   },
   "devDependencies": {
     "@types/react": "^19.2.18"

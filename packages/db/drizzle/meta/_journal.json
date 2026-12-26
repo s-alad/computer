@@ -15,6 +15,20 @@
       "when": 1789010414816,
       "tag": "0001_add_passkey",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798325910759,
+      "tag": "0002_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798325911327,
+      "tag": "0003_grants",
+      "breakpoints": true
     }
   ]
 }

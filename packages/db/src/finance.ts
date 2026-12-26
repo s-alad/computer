@@ -1,0 +1,50 @@
+import { sql } from 'drizzle-orm'
+import { date, numeric, pgRole, pgSchema, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { own, owner } from './core'
+
+export const role = pgRole('finance')
+
+export const finance = pgSchema('finance')
+
+export const connection = finance.table(
+  'connection',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    owner: owner(),
+    institution: text('institution'),
+    token: text('token').notNull(),
+    synced: timestamp('synced'),
+  },
+  () => [own()],
+)
+
+export const account = finance.table(
+  'account',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    owner: owner(),
+    connection: uuid('connection')
+      .notNull()
+      .references(() => connection.id, { onDelete: 'cascade' }),
+    plaid: text('plaid').notNull().unique(),
+    name: text('name').notNull(),
+    mask: text('mask'),
+    type: text('type').notNull(),
+  },
+  () => [own()],
+)
+
+export const balance = finance.table(
+  'balance',
+  {
+    account: uuid('account')
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    owner: owner(),
+    day: date('day')
+      .notNull()
+      .default(sql`current_date`),
+    amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.account, table.day] }), own()],
+)

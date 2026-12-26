@@ -1,5 +1,8 @@
 { pkgs, lib, config, inputs, ... }:
 
+let
+  port = "8080";
+in
 {
   # https://devenv.sh/basics/
   env.GREET = "devenv";
@@ -23,10 +26,12 @@
   };
 
   # https://devenv.sh/processes/
-  env.DEVENV_PROXY_LISTEN = "127.0.0.1:8080";
+  env.DEVENV_PROXY_LISTEN = "127.0.0.1:${port}";
   process.proxy.enable = true;
   processes = lib.mapAttrs (name: hostname: {
     exec = "pnpm -F @salad/${name} dev --port ${toString config.processes.${name}.ports.http.value} --strictPort";
+    env.ORIGIN = "http://${hostname}:${port}";
+    env.DATABASE_URL = "postgresql://${name}@127.0.0.1:5432/salad";
     ports.http.allocate = 5173;
     proxy.hostname = hostname;
   }) {

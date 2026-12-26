@@ -1,5 +1,5 @@
 import { betterAuth } from 'better-auth'
-import { openAPI } from 'better-auth/plugins'
+import { jwt, openAPI } from 'better-auth/plugins'
 import { passkey } from '@better-auth/passkey'
 import { drizzleAdapter } from '@better-auth/drizzle-adapter'
 import * as schema from '@salad/db/schema'
@@ -39,6 +39,7 @@ export function createAuth(cfg: AuthConfig) {
         },
       }),
       openAPI(),
+      jwt({ disableSettingJwtHeader: true }),
     ],
   })
 }

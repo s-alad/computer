@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { authClient } from './client'
+import { authClient, enter } from './client'
 import icon from './user-icon.png'
 
 const box: CSSProperties = {
@@ -28,21 +28,12 @@ const authed: CSSProperties = {
 export function Avatar() {
   const { data: session } = authClient.useSession()
 
-  async function onClick() {
-    if (session) {
-      await authClient.signOut()
-      return
-    }
-    const res = await authClient.signIn.passkey()
-    if (res?.error) await authClient.passkey.addPasskey({ createSession: true })
-  }
-
   return (
     <img
       src={icon}
       alt="user"
       title={session?.user.name ?? ''}
-      onClick={onClick}
+      onClick={() => (session ? authClient.signOut() : enter())}
       style={{ ...box, ...(session ? authed : guest) }}
     />
   )
