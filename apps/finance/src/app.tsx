@@ -101,9 +101,6 @@ function Worth({ user }: { user: string }) {
     <div {...stylex.props(styles.columns)}>
       {accounts.data.length > 0 && (
         <div>
-          {kind && (
-            <p {...stylex.props(shared.label, styles.heading, styles.ink)}>{settings.kinds[kind]?.label ?? kind}</p>
-          )}
           <button
             aria-label={hidden ? 'Show balances' : 'Hide balances'}
             onClick={() => {
@@ -304,7 +301,6 @@ const styles = stylex.create({
     alignItems: 'center',
     gap: '12px',
   },
-  ink: { color: colors.ink },
   notice: {
     display: 'flex',
     alignItems: 'center',
@@ -328,10 +324,6 @@ const styles = stylex.create({
     },
     gap: '60px',
     alignItems: 'start',
-  },
-  heading: {
-    marginTop: 0,
-    marginBottom: '12px',
   },
 })
 
