@@ -41,26 +41,32 @@ async function store(tx: Tx, owner: string, id: string, pulled: Plaid.AccountBas
     .onConflictDoUpdate({ target: [balance.account, balance.day], set: { amount: sql`excluded.amount` } })
 }
 
+async function sync(owner: string, every: boolean) {
+  const due = await within(owner, (tx) =>
+    tx
+      .select({ id: connection.id, token: connection.token })
+      .from(connection)
+      .where(every ? undefined : or(isNull(connection.synced), lt(connection.synced, sql`now() - ${settings.stale}::interval`))),
+  )
+  const pulled = await Promise.allSettled(
+    due.map(async ({ id, token }) => ({ id, accounts: (await pull(await open(token))).accounts })),
+  )
+  await within(owner, (tx) =>
+    Promise.all(
+      pulled.flatMap((pull) => (pull.status === 'fulfilled' ? [store(tx, owner, pull.value.id, pull.value.accounts)] : [])),
+    ),
+  )
+}
+
 const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
   .basePath('/api')
   .use(guard)
   .get('/accounts', async (c) => {
     const owner = c.get('jwtPayload').sub
-    const stale = await within(owner, (tx) =>
-      tx
-        .select({ id: connection.id, token: connection.token })
-        .from(connection)
-        .where(or(isNull(connection.synced), lt(connection.synced, sql`now() - ${settings.stale}::interval`))),
-    )
-    const pulled = await Promise.allSettled(
-      stale.map(async ({ id, token }) => ({ id, accounts: (await pull(await open(token))).accounts })),
-    )
+    await sync(owner, false)
     return c.json(
-      await within(owner, async (tx) => {
-        await Promise.all(
-          pulled.flatMap((pull) => (pull.status === 'fulfilled' ? [store(tx, owner, pull.value.id, pull.value.accounts)] : [])),
-        )
-        return tx
+      await within(owner, (tx) =>
+        tx
           .selectDistinctOn([balance.account], {
             id: account.id,
             institution: connection.institution,
@@ -68,13 +74,36 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
             mask: account.mask,
             type: account.type,
             amount: balance.amount,
+            synced: connection.synced,
           })
           .from(balance)
           .innerJoin(account, eq(account.id, balance.account))
           .innerJoin(connection, eq(connection.id, account.connection))
-          .orderBy(balance.account, desc(balance.day))
-      }),
+          .orderBy(balance.account, desc(balance.day)),
+      ),
     )
+  })
+  .get('/history', async (c) =>
+    c.json(
+      await within(c.get('jwtPayload').sub, async (tx) => {
+        const { rows } = await tx.execute<{ day: string; amount: string }>(sql`
+          select to_char(series.day, 'YYYY-MM-DD') as day, sum(latest.amount) as amount
+          from generate_series((select min(${balance.day}) from ${balance}), current_date, interval '1 day') as series(day)
+          cross join ${account}
+          cross join lateral (
+            select ${balance.amount} as amount from ${balance}
+            where ${balance.account} = ${account.id} and ${balance.day} <= series.day
+            order by ${balance.day} desc limit 1
+          ) as latest
+          group by series.day order by series.day
+        `)
+        return rows
+      }),
+    ),
+  )
+  .post('/refresh', async (c) => {
+    await sync(c.get('jwtPayload').sub, true)
+    return c.body(null, 204)
   })
   .post('/link', async (c) => {
     const { link_token: token } = await plaid.link.createToken({

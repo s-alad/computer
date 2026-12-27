@@ -1,20 +1,31 @@
 import * as stylex from '@stylexjs/stylex'
 import { Avatar } from '@salad/auth/avatar'
-import { authClient, enter, pass } from '@salad/auth/client'
+import { authClient, pass } from '@salad/auth/client'
 import { fonts } from '@salad/fonts/fonts.stylex'
 import mark from '@salad/ui/mark.svg'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { hc } from 'hono/client'
+import { useState } from 'react'
 import { usePlaidLink } from 'react-plaid-link'
 import type { Api } from './api'
 import { Breakdown } from './breakdown'
 import { Figure } from './figure'
+import { History } from './history'
 import { colors } from './theme.stylex'
 
 const { api } = hc<Api>('/', { headers: async () => ({ authorization: `Bearer ${await pass()}` }) })
 
+const relative = new Intl.RelativeTimeFormat(undefined, { style: 'narrow' })
+
+const ago = (time: number) => {
+  if (!Number.isFinite(time)) return ''
+  const minutes = Math.round((time - Date.now()) / 60000)
+  if (minutes > -60) return relative.format(minutes, 'minute')
+  return minutes > -1440 ? relative.format(Math.round(minutes / 60), 'hour') : relative.format(Math.round(minutes / 1440), 'day')
+}
+
 function App() {
-  const { data: session, isPending } = authClient.useSession()
+  const { data: session } = authClient.useSession()
 
   return (
     <main {...stylex.props(styles.page)}>
@@ -23,28 +34,26 @@ function App() {
         {location.hostname}
       </h1>
       <Avatar />
-      {isPending ? null : session ? (
-        <Worth user={session.user.id} />
-      ) : (
-        <>
-          <p {...stylex.props(styles.label)}>Net worth</p>
-          <Figure />
-          <p {...stylex.props(styles.tagline)}>Everything you own and owe, in one number.</p>
-          <button onClick={enter} {...stylex.props(styles.action, styles.large)}>
-            Sign in with a passkey
-          </button>
-          <p {...stylex.props(styles.label, styles.note)}>New here? The same button makes your account.</p>
-        </>
-      )}
+      {session && <Worth user={session.user.id} />}
     </main>
   )
 }
 
 function Worth({ user }: { user: string }) {
   const queries = useQueryClient()
+  const [hidden, setHidden] = useState(false)
   const accounts = useQuery({
     queryKey: ['accounts', user],
     queryFn: async () => (await (await api.accounts.$get()).json()).map((row) => ({ ...row, amount: Number(row.amount) })),
+  })
+  const history = useQuery({
+    queryKey: ['history', user, accounts.dataUpdatedAt],
+    queryFn: async () => (await (await api.history.$get()).json()).map((row) => ({ ...row, amount: Number(row.amount) })),
+    enabled: accounts.isSuccess,
+  })
+  const refresh = useMutation({
+    mutationFn: () => api.refresh.$post(),
+    onSuccess: () => queries.invalidateQueries(),
   })
   const link = useQuery({ queryKey: ['link', user], queryFn: async () => (await api.link.$post()).json() })
   const connect = useMutation({
@@ -57,37 +66,42 @@ function Worth({ user }: { user: string }) {
       if (token) connect.mutate(token)
     },
   })
-  const add = (size?: stylex.StyleXStyles) => (
-    <button onClick={() => open()} disabled={!ready || connect.isPending} {...stylex.props(styles.action, size)}>
-      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2">
-        <path d="M12 4v16M4 12h16" />
-      </svg>
-      Add account
-    </button>
-  )
-
-  if (!accounts.data) return null
+  if (!accounts.data || !history.data) return null
 
   return (
     <div {...stylex.props(styles.columns)}>
       <div>
-        <p {...stylex.props(styles.label)}>Net worth</p>
-        <Figure amount={accounts.data.reduce((total, { amount }) => total + amount, 0)} />
+        <p {...stylex.props(styles.label, styles.row)}>
+          Net worth
+          <button aria-label={hidden ? 'Show balances' : 'Hide balances'} onClick={() => setHidden(!hidden)} {...stylex.props(styles.plain)}>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square">
+              <path d="M2 12c2.5-4.5 6-7 10-7s7.5 2.5 10 7c-2.5 4.5-6 7-10 7s-7.5-2.5-10-7z" />
+              {hidden ? <path d="M4 20L20 4" /> : <circle cx="12" cy="12" r="3" />}
+            </svg>
+          </button>
+        </p>
+        <Figure amount={hidden ? undefined : accounts.data.reduce((total, { amount }) => total + amount, 0)} />
+        <History points={history.data} hidden={hidden} />
       </div>
-      {accounts.data.length ? (
-        <div {...stylex.props(styles.side)}>
-          {add(styles.wide)}
-          <Breakdown accounts={accounts.data} />
-        </div>
-      ) : (
-        <section>
-          <h2 {...stylex.props(styles.heading)}>Add your first account</h2>
-          {add(styles.large)}
-          <p {...stylex.props(styles.promise)}>
-            You sign in on your bank’s own page. Finance never sees your password and can only read balances.
-          </p>
-        </section>
-      )}
+      <div {...stylex.props(styles.side)}>
+        <button onClick={() => open()} disabled={!ready || connect.isPending} {...stylex.props(styles.action)}>
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M12 4v16M4 12h16" />
+          </svg>
+          Add account
+        </button>
+        {accounts.data.length > 0 && (
+          <>
+            <button onClick={() => refresh.mutate()} disabled={refresh.isPending} {...stylex.props(styles.label, styles.row, styles.plain, styles.updated)}>
+              Updated {ago(Math.min(...accounts.data.flatMap(({ synced }) => (synced ? [Date.parse(synced)] : []))))}
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square">
+                <path d="M20 5v5h-5M4 19v-5h5M19.5 10A8 8 0 0 0 5 8.5M4.5 14A8 8 0 0 0 19 15.5" />
+              </svg>
+            </button>
+            <Breakdown accounts={accounts.data} hidden={hidden} />
+          </>
+        )}
+      </div>
     </div>
   )
 }
@@ -96,7 +110,7 @@ const styles = stylex.create({
   page: {
     boxSizing: 'border-box',
     minHeight: '100vh',
-    paddingTop: '28px',
+    paddingTop: '31px',
     paddingBottom: '40px',
     paddingInline: 'clamp(20px, 3vw, 40px)',
     backgroundColor: colors.ground,
@@ -119,48 +133,37 @@ const styles = stylex.create({
     width: '18px',
     height: '18px',
   },
-  tagline: {
-    marginTop: '36px',
-    marginBottom: '30px',
-    color: colors.soft,
-    fontSize: '24px',
-    lineHeight: 1.25,
-    letterSpacing: '0.01em',
-  },
-  note: {
-    marginTop: '16px',
-    fontSize: '10px',
-  },
-  heading: {
-    marginTop: 0,
-    marginBottom: '28px',
-    fontWeight: 400,
-    fontSize: '34px',
-    lineHeight: 1,
-    letterSpacing: '-0.01em',
-  },
-  promise: {
-    marginTop: '28px',
-    marginBottom: 0,
-    color: colors.quiet,
-    fontSize: '16px',
-    lineHeight: 1.4,
-    letterSpacing: '0.01em',
-  },
   side: {
     display: 'grid',
     gap: '24px',
   },
-  wide: {
-    justifyContent: 'center',
-    height: '44px',
+  row: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '12px',
+  },
+  plain: {
+    display: 'inline-flex',
+    padding: 0,
+    borderWidth: 0,
+    backgroundColor: 'transparent',
+    color: colors.quiet,
+    cursor: 'pointer',
+  },
+  updated: {
+    position: 'absolute',
+    top: '28px',
+    right: 'calc(50px + clamp(26px, 3vw, 40px))',
+    height: 'clamp(26px, 3vw, 40px)',
+    marginBottom: 0,
+    gap: '8px',
   },
   action: {
     display: 'inline-flex',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: '8px',
-    height: '36px',
-    paddingInline: '16px',
+    height: '44px',
     borderWidth: 0,
     backgroundColor: colors.accent,
     color: colors.ground,
@@ -171,11 +174,6 @@ const styles = stylex.create({
     letterSpacing: '0.12em',
     cursor: { default: 'pointer', ':disabled': 'default' },
     opacity: { default: 1, ':disabled': 0.5 },
-  },
-  large: {
-    height: '52px',
-    paddingInline: '24px',
-    fontSize: '12px',
   },
   columns: {
     display: 'grid',

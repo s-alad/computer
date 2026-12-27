@@ -13,7 +13,8 @@ const group = (accounts: Account[]) =>
     .map((type) => ({ type, rows: accounts.filter((account) => account.type === type) }))
     .filter(({ rows }) => rows.length)
 
-export function Breakdown({ accounts }: { accounts: Account[] }) {
+export function Breakdown({ accounts, hidden }: { accounts: Account[]; hidden: boolean }) {
+  const show = (amount: number) => (hidden ? <span {...stylex.props(styles.veil)} /> : money(amount))
   const assets = accounts.filter(({ amount }) => amount >= 0)
   const sections = [
     { name: 'Assets', tone: styles.ink, share: true, rows: assets },
@@ -31,7 +32,7 @@ export function Breakdown({ accounts }: { accounts: Account[] }) {
         <div key={name}>
           <div {...stylex.props(styles.row, styles.section)}>
             <span {...stylex.props(styles.label, styles.small, styles.quiet)}>{name}</span>
-            <span {...stylex.props(styles.amount, styles.large)}>{money(sum(rows))}</span>
+            <span {...stylex.props(styles.amount, styles.large)}>{show(sum(rows))}</span>
           </div>
           {group(rows).map(({ type, rows: members }, index) => (
             <div key={type}>
@@ -43,19 +44,20 @@ export function Breakdown({ accounts }: { accounts: Account[] }) {
                     {((sum(members) / sum(rows)) * 100).toFixed(1)}%
                   </span>
                 )}
-                <span {...stylex.props(styles.amount)}>{money(sum(members))}</span>
+                <span {...stylex.props(styles.amount)}>{show(sum(members))}</span>
               </div>
               {members.map(({ id, institution, name, mask, amount }) => (
                 <div key={id} {...stylex.props(styles.row, styles.account)}>
                   <span {...stylex.props(styles.badge)}>{(institution ?? name).slice(0, 2)}</span>
                   <span {...stylex.props(styles.name, styles.grow)}>
-                    {institution} <span {...stylex.props(styles.quiet)}>{name}</span>{' '}
-                    <span {...stylex.props(styles.amount, styles.small, styles.quiet)}>
+                    {institution}
+                    <span {...stylex.props(styles.quiet, styles.gap)}>{name}</span>
+                    <span {...stylex.props(styles.amount, styles.small, styles.quiet, styles.gap)}>
                       {mask && <span {...stylex.props(styles.dots)} />}
                       {mask}
                     </span>
                   </span>
-                  <span {...stylex.props(styles.amount, styles.soft)}>{money(amount)}</span>
+                  <span {...stylex.props(styles.amount, styles.soft)}>{show(amount)}</span>
                 </div>
               ))}
             </div>
@@ -139,6 +141,14 @@ const styles = stylex.create({
     whiteSpace: 'nowrap',
   },
   bold: { fontWeight: 700 },
+  gap: { marginLeft: '8px' },
+  veil: {
+    display: 'inline-block',
+    width: '35px',
+    height: '3px',
+    verticalAlign: 'middle',
+    backgroundImage: 'repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 8px)',
+  },
   dots: {
     display: 'inline-block',
     width: '6px',
