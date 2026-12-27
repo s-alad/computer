@@ -14,7 +14,6 @@ export const colors = stylex.defineVars({
 export const sizes = stylex.defineVars({
   line: '1px',
   tick: '6px',
-  logo: '26px',
   tile: '32px',
   edge: '3px',
   inset: '16px',

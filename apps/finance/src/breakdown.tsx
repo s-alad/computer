@@ -259,8 +259,8 @@ const styles = stylex.create({
     },
   },
   logo: {
-    width: sizes.logo,
-    height: sizes.logo,
+    width: `calc(100% - 2 * ${sizes.line})`,
+    height: `calc(100% - 2 * ${sizes.line})`,
   },
   name: {
     fontSize: '17px',
