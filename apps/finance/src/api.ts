@@ -15,6 +15,8 @@ const plaid = new PlaidClient({
   secret: process.env['PLAID_SECRET'],
 })
 
+const origin = new URL(process.env['ORIGIN']!)
+
 const owed: Plaid.AccountType[] = [Plaid.AccountType.Credit, Plaid.AccountType.Loan]
 
 const pull = (access: string) => plaid.accounts.get({ access_token: access })
@@ -108,7 +110,8 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
   .post('/link', async (c) => {
     const { link_token: token } = await plaid.link.createToken({
       user: { client_user_id: c.get('jwtPayload').sub },
-      client_name: new URL(process.env['ORIGIN']!).hostname,
+      client_name: origin.hostname,
+      ...(origin.protocol === 'https:' && { redirect_uri: origin.origin }),
       language: settings.plaid.language,
       country_codes: [...settings.plaid.countries],
       products: [...settings.plaid.products],

@@ -5,7 +5,7 @@ import { fonts } from '@salad/fonts/fonts.stylex'
 import mark from '@salad/ui/mark.svg'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { hc } from 'hono/client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { usePlaidLink } from 'react-plaid-link'
 import type { Api } from './api'
 import { Breakdown } from './breakdown'
@@ -55,17 +55,34 @@ function Worth({ user }: { user: string }) {
     mutationFn: () => api.refresh.$post(),
     onSuccess: () => queries.invalidateQueries(),
   })
-  const link = useQuery({ queryKey: ['link', user], queryFn: async () => (await api.link.$post()).json() })
+  const returned = location.search.includes('oauth_state_id')
+  const link = useQuery({
+    queryKey: ['link', user],
+    queryFn: async () => {
+      const saved = location.search.includes('oauth_state_id') && localStorage.getItem('link')
+      if (saved) return { token: saved }
+      const fresh = await (await api.link.$post()).json()
+      localStorage.setItem('link', fresh.token)
+      return fresh
+    },
+  })
   const connect = useMutation({
     mutationFn: (token: string) => api.connect.$post({ json: { token } }),
-    onSuccess: () => queries.invalidateQueries(),
+    onSuccess: () => {
+      window.history.replaceState(null, '', location.pathname)
+      return queries.invalidateQueries()
+    },
   })
   const { open, ready } = usePlaidLink({
     token: link.data?.token ?? null,
+    ...(returned && { receivedRedirectUri: location.href }),
     onSuccess: (token) => {
       if (token) connect.mutate(token)
     },
   })
+  useEffect(() => {
+    if (returned && ready) open()
+  }, [returned, ready, open])
   if (!accounts.data || !history.data) return null
 
   return (
