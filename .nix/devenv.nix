@@ -17,7 +17,7 @@ in
   env.BETTER_AUTH_URL = "http://auth.salad.localhost:3001";
   env.AUTH_RPID = hosts.index;
   env.TRUSTED_ORIGINS = lib.concatMapStringsSep "," origin (lib.attrValues hosts);
-  env.PLAID_URL = "https://sandbox.plaid.com";
+  env.PLAID_URL = "https://production.plaid.com";
 
   # https://devenv.sh/packages/
   packages = [ pkgs.git pkgs.skopeo ];
