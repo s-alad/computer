@@ -33,7 +33,7 @@ export function Avatar() {
       src={icon}
       alt="user"
       title={session?.user.name ?? ''}
-      onClick={() => (session ? authClient.signOut() : enter())}
+      onClick={(event) => (session ? authClient.signOut() : enter(event))}
       style={{ ...box, ...(session ? authed : guest) }}
     />
   )
