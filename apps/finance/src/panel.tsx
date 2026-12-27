@@ -39,7 +39,7 @@ export function Panel({
     <Drawer open={open} close={close} style={styles.panel}>
       {!asset && <Add bank={bank} close={close} />}
       {asset?.address && <Wallet asset={asset} coins={assets.filter(({ connection }) => connection === asset.connection)} close={close} />}
-      {asset && !asset.address && <Edit asset={asset} close={close} />}
+      {asset && !asset.address && (asset.connection ? <Bank asset={asset} close={close} /> : <Edit asset={asset} close={close} />)}
     </Drawer>
   )
 }
@@ -103,6 +103,20 @@ function Edit({ asset, close }: { asset: Asset; close: () => void }) {
         <Remove remove={remove} />
       </div>
     </Form>
+  )
+}
+
+function Bank({ asset, close }: { asset: Asset; close: () => void }) {
+  const remove = useSave(() => parseResponse(api.assets[':id'].$delete({ param: { id: asset.id } })), close)
+
+  return (
+    <>
+      <Heading title={asset.name} />
+      <div {...stylex.props(styles.fields)}>
+        <Total amount={asset.amount} />
+        <Remove remove={remove} />
+      </div>
+    </>
   )
 }
 

@@ -15,6 +15,10 @@ export const connection = finance.table(
     site: text('site'),
     token: text('token'),
     address: text('address'),
+    removed: text('removed')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     synced: timestamp('synced'),
   },
   (table) => [unique().on(table.owner, table.address), own()],

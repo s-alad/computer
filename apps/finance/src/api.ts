@@ -2,7 +2,7 @@ import { zValidator } from '@hono/zod-validator'
 import { guard } from '@salad/auth/guard'
 import { open, seal } from '@salad/auth/seal'
 import { account, balance, connection, owners } from '@salad/db/finance'
-import { and, db, desc, eq, isNull, or, sql, within, type Tx } from '@salad/db/index'
+import { and, db, desc, eq, isNotNull, isNull, or, sql, within, type Tx } from '@salad/db/index'
 import { fail, log, logger, requests } from '@salad/log/server'
 import { Hono } from 'hono'
 import type { JwtVariables } from 'hono/jwt'
@@ -43,11 +43,13 @@ async function pull(access: string) {
 }
 
 async function store(tx: Tx, owner: string, id: string, { accounts, synced, site }: Awaited<ReturnType<typeof pull>>) {
-  await tx.update(connection).set({ synced, site }).where(eq(connection.id, id))
-  const found = accounts.map(({ account_id: plaid, name, mask, type, balances }) => ({
-    row: { plaid, name, mask, type, owner, connection: id },
-    amount: signed(type, balances.current ?? 0),
-  }))
+  const [bank] = await tx.update(connection).set({ synced, site }).where(eq(connection.id, id)).returning({ removed: connection.removed })
+  const found = accounts
+    .filter(({ account_id: plaid }) => !bank?.removed.includes(plaid))
+    .map(({ account_id: plaid, name, mask, type, balances }) => ({
+      row: { plaid, name, mask, type, owner, connection: id },
+      amount: signed(type, balances.current ?? 0),
+    }))
   if (!found.length) return
   const amounts = new Map(found.map(({ row, amount }) => [row.plaid, amount]))
   const saved = await tx
@@ -220,7 +222,26 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
     return c.body(null, 204)
   })
   .delete('/assets/:id', zValidator('param', asset), async (c) => {
-    await within(c.get('jwtPayload').sub, (tx) => tx.delete(account).where(manual(c.req.valid('param').id)))
+    const owner = c.get('jwtPayload').sub
+    const { id } = c.req.valid('param')
+    const bank = await within(owner, async (tx) => {
+      const [row] = await tx
+        .select({ id: connection.id, token: connection.token, plaid: account.plaid })
+        .from(account)
+        .innerJoin(connection, eq(connection.id, account.connection))
+        .where(and(eq(account.id, id), isNotNull(connection.token)))
+      return row && { ...row, last: (await tx.$count(account, eq(account.connection, row.id))) === 1 }
+    })
+    if (bank?.last) await plaid.item.remove({ access_token: await open(bank.token!) })
+    await within(owner, async (tx) => {
+      if (!bank) return tx.delete(account).where(manual(id))
+      if (bank.last) return tx.delete(connection).where(eq(connection.id, bank.id))
+      await tx.delete(account).where(eq(account.id, id))
+      return tx
+        .update(connection)
+        .set({ removed: sql`array_append(${connection.removed}, ${bank.plaid})` })
+        .where(eq(connection.id, bank.id))
+    })
     return c.body(null, 204)
   })
   .onError(fail)

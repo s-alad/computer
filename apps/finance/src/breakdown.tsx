@@ -81,9 +81,8 @@ export function Breakdown({
     )
   const line = (account: Account) => {
     const { id, site, mask, amount } = account
-    const Row = linked(account) ? 'div' : 'button'
     return (
-      <Row key={id} onClick={linked(account) ? undefined : () => edit(account)} {...stylex.props(!linked(account) && styles.plain, styles.row, styles.account)}>
+      <button key={id} onClick={() => edit(account)} {...stylex.props(styles.plain, styles.row, styles.account)}>
         {badge(site, title(account))}
         <span {...stylex.props(styles.lines, styles.grow)}>
           <span {...stylex.props(styles.name, styles.clip)}>{title(account)}</span>
@@ -93,7 +92,7 @@ export function Breakdown({
           </span>
         </span>
         <span {...stylex.props(styles.amount, styles.soft)}>{show(amount)}</span>
-      </Row>
+      </button>
     )
   }
   const sections = [
@@ -160,19 +159,14 @@ export function Breakdown({
                   )}
                   {rows.map((account) => {
                     if (rows.length === 1) return line(account)
-                    const Row = linked(account) ? 'div' : 'button'
                     return (
-                      <Row
-                        key={account.id}
-                        onClick={linked(account) ? undefined : () => edit(account)}
-                        {...stylex.props(!linked(account) && styles.plain, styles.row, styles.member, styles.quiet)}
-                      >
+                      <button key={account.id} onClick={() => edit(account)} {...stylex.props(styles.plain, styles.row, styles.member, styles.quiet)}>
                         <span {...stylex.props(styles.sub, styles.label, styles.small, styles.grow)}>
                           <span {...stylex.props(styles.clip)}>{account.name}</span>
                           {digits(account.mask)}
                         </span>
                         <span {...stylex.props(styles.amount)}>{show(account.amount)}</span>
-                      </Row>
+                      </button>
                     )
                   })}
                 </div>

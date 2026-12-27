@@ -1,0 +1,1 @@
+ALTER TABLE "finance"."connection" ADD COLUMN "removed" text[] DEFAULT '{}'::text[] NOT NULL;
