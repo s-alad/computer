@@ -5,8 +5,8 @@ const url = import.meta.env.DEV ? 'http://auth.salad.localhost:3001' : 'https://
 
 export const authClient = createAuthClient({ baseURL: url, plugins: [passkeyClient()] })
 
-export const enter = ({ shiftKey }: { shiftKey: boolean }) =>
-  shiftKey ? authClient.passkey.addPasskey({ createSession: true }) : authClient.signIn.passkey()
+export const enter = (fresh: boolean) =>
+  fresh ? authClient.passkey.addPasskey({ createSession: true }) : authClient.signIn.passkey()
 
 export const pass = () =>
   fetch(`${url}/api/pass`, { credentials: 'include' })

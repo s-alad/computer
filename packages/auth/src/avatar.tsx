@@ -1,6 +1,9 @@
+import { useRef } from 'react'
 import type { CSSProperties } from 'react'
 import { authClient, enter } from './client'
 import icon from './user-icon.png'
+
+const hold = 500
 
 const box: CSSProperties = {
   position: 'fixed',
@@ -13,6 +16,8 @@ const box: CSSProperties = {
   borderStyle: 'solid',
   objectFit: 'cover',
   cursor: 'pointer',
+  userSelect: 'none',
+  WebkitTouchCallout: 'none',
 }
 
 const guest: CSSProperties = {
@@ -27,13 +32,21 @@ const authed: CSSProperties = {
 
 export function Avatar() {
   const { data: session } = authClient.useSession()
+  const pressed = useRef(0)
 
   return (
     <img
       src={icon}
       alt="user"
       title={session?.user.name ?? ''}
-      onClick={(event) => (session ? authClient.signOut() : enter(event))}
+      draggable={false}
+      onContextMenu={(event) => event.preventDefault()}
+      onPointerDown={(event) => {
+        pressed.current = event.timeStamp
+      }}
+      onPointerUp={(event) =>
+        session ? authClient.signOut() : enter(event.shiftKey || event.timeStamp - pressed.current > hold)
+      }
       style={{ ...box, ...(session ? authed : guest) }}
     />
   )
