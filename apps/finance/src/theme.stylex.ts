@@ -17,3 +17,8 @@ export const sizes = stylex.defineVars({
   logo: '26px',
   tile: '32px',
 })
+
+export const chosen = stylex.defineVars({
+  fill: 'linear-gradient(90deg, rgba(127,217,255,0.34), rgba(127,217,255,0.1) 55%, rgba(127,217,255,0))',
+  glow: 'inset 3px 0 0 #7fd9ff, inset 12px 0 20px -10px rgba(127,217,255,0.6)',
+})

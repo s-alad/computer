@@ -5,7 +5,7 @@ import { Window } from '@salad/ui/window'
 import { useState } from 'react'
 import { compact, currency } from './money'
 import { settings } from './settings'
-import { colors } from './theme.stylex'
+import { chosen, colors } from './theme.stylex'
 
 type Point = { day: string; amount: number }
 
@@ -73,7 +73,7 @@ export function History({ points, hidden }: { points: Point[]; hidden: boolean }
                 styles.spot(`${((index + 0.5) / values.length) * 100}%`, `${level(values, values[index]!) * 100}%`, shift),
               )}
             >
-              {compact.format(values[index]!)}
+              {compact.format(values[index]!).replace('-', '−')}
             </span>
           ))}
         <i {...stylex.props(styles.now, styles.at(`${level(values, values.at(-1)!) * 100}%`))} />
@@ -200,7 +200,7 @@ const styles = stylex.create({
   },
   on: {
     color: colors.ink,
-    backgroundImage: 'linear-gradient(90deg, rgba(127,217,255,0.34), rgba(127,217,255,0.1) 55%, rgba(127,217,255,0))',
-    boxShadow: 'inset 3px 0 0 #7fd9ff, inset 12px 0 20px -10px rgba(127,217,255,0.6)',
+    backgroundImage: chosen.fill,
+    boxShadow: chosen.glow,
   },
 })

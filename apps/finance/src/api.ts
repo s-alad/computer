@@ -54,8 +54,13 @@ async function store(tx: Tx, owner: string, id: string, { accounts, synced, site
 }
 
 async function sync(owner: string) {
-  const held = await within(owner, (tx) => tx.select({ id: connection.id, token: connection.token }).from(connection))
+  const held = await within(owner, (tx) =>
+    tx.select({ id: connection.id, token: connection.token, institution: connection.institution }).from(connection),
+  )
   const pulled = await Promise.allSettled(held.map(async ({ id, token }) => ({ id, pulled: await pull(await open(token)) })))
+  pulled.forEach((result, index) => {
+    if (result.status === 'rejected') console.error('refresh failed', held[index]?.institution, String(result.reason))
+  })
   await within(owner, (tx) =>
     Promise.all(
       pulled.flatMap((result) => (result.status === 'fulfilled' ? [store(tx, owner, result.value.id, result.value.pulled)] : [])),
@@ -90,8 +95,8 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
   .get('/history', async (c) =>
     c.json(
       await within(c.get('jwtPayload').sub, async (tx) => {
-        const { rows } = await tx.execute<{ day: string; amount: string }>(sql`
-          select to_char(series.day, 'YYYY-MM-DD') as day, sum(latest.amount) as amount
+        const { rows } = await tx.execute<{ day: string; type: string; amount: string }>(sql`
+          select to_char(series.day, 'YYYY-MM-DD') as day, ${account.type} as type, sum(latest.amount) as amount
           from generate_series((select min(${balance.day}) from ${balance}), current_date, interval '1 day') as series(day)
           cross join ${account}
           cross join lateral (
@@ -99,7 +104,7 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
             where ${balance.account} = ${account.id}
             order by ${balance.day} <= series.day desc, abs(${balance.day} - series.day::date) limit 1
           ) as latest
-          group by series.day order by series.day
+          group by series.day, ${account.type} order by series.day
         `)
         return rows
       }),

@@ -2,7 +2,7 @@ import * as stylex from '@stylexjs/stylex'
 import { fonts } from '@salad/fonts/fonts.stylex'
 import { money } from './money'
 import { settings } from './settings'
-import { colors, sizes } from './theme.stylex'
+import { chosen, colors, sizes } from './theme.stylex'
 
 type Account = { id: string; institution: string | null; site: string | null; name: string; mask: string | null; type: string; amount: number }
 
@@ -15,8 +15,19 @@ const group = (accounts: Account[]) =>
     .map((type) => ({ type, rows: accounts.filter((account) => account.type === type) }))
     .filter(({ rows }) => rows.length)
 
-export function Breakdown({ accounts, hidden }: { accounts: Account[]; hidden: boolean }) {
+export function Breakdown({
+  accounts,
+  hidden,
+  focus,
+  pick,
+}: {
+  accounts: Account[]
+  hidden: boolean
+  focus: string | undefined
+  pick: (type: string) => void
+}) {
   const show = (amount: number) => (hidden ? <span {...stylex.props(styles.veil)} /> : money(amount))
+  const narrowed = focus !== undefined
   const sections = [
     { name: 'Assets', tone: styles.ink, sign: 1, rows: accounts.filter((account) => !owed(account)) },
     { name: 'Debts', tone: styles.warm, sign: -1, rows: accounts.filter(owed) },
@@ -36,20 +47,25 @@ export function Breakdown({ accounts, hidden }: { accounts: Account[]; hidden: b
         <div {...stylex.props(styles.bar)}>
           {sections.flatMap(({ tone, groups }) =>
             groups.map(({ type, size }, index) => (
-              <span key={type} {...stylex.props(tone, fills[index % fills.length], styles.share(size))} />
+              <button
+                key={type}
+                aria-label={settings.kinds[type]?.label ?? type}
+                onClick={() => pick(type)}
+                {...stylex.props(styles.plain, tone, fills[index % fills.length], styles.share(size), narrowed && type !== focus && styles.faded)}
+              />
             )),
           )}
         </div>
       )}
       {sections.map(({ name, tone, rows, groups }) => (
         <div key={name}>
-          <div {...stylex.props(styles.row, styles.section)}>
+          <div {...stylex.props(styles.row, styles.section, narrowed && !groups.some(({ type }) => type === focus) && styles.dim)}>
             <span {...stylex.props(styles.label, styles.small, styles.quiet)}>{name}</span>
             <span {...stylex.props(styles.amount, styles.large)}>{show(sum(rows))}</span>
           </div>
           {groups.map(({ type, size, rows: members }, index) => (
-            <div key={type}>
-              <div {...stylex.props(styles.row, styles.group)}>
+            <div key={type} {...stylex.props(narrowed && (type === focus ? styles.chosen : styles.dim))}>
+              <button onClick={() => pick(type)} {...stylex.props(styles.plain, styles.row, styles.group, type === focus && styles.inset)}>
                 <span {...stylex.props(styles.swatch, tone, fills[index % fills.length])} />
                 <span {...stylex.props(styles.label, styles.bold, styles.grow)}>{settings.kinds[type]?.label ?? type}</span>
                 {split && (
@@ -58,9 +74,9 @@ export function Breakdown({ accounts, hidden }: { accounts: Account[]; hidden: b
                   </span>
                 )}
                 <span {...stylex.props(styles.amount)}>{show(sum(members))}</span>
-              </div>
+              </button>
               {members.map(({ id, institution, site, name, mask, amount }) => (
-                <div key={id} {...stylex.props(styles.row, styles.account)}>
+                <div key={id} {...stylex.props(styles.row, styles.account, type === focus && styles.inset)}>
                   <span {...stylex.props(styles.badge)}>
                     {site ? (
                       <img {...stylex.props(styles.logo)} src={`${settings.logo.url}/${site}?token=${settings.logo.token}`} alt="" />
@@ -131,6 +147,22 @@ const styles = stylex.create({
     alignItems: 'center',
     gap: '12px',
   },
+  plain: {
+    width: '100%',
+    padding: 0,
+    borderWidth: 0,
+    backgroundColor: 'transparent',
+    color: 'inherit',
+    textAlign: 'start',
+    cursor: 'pointer',
+  },
+  faded: { opacity: 0.25 },
+  dim: { opacity: 0.38 },
+  chosen: {
+    backgroundImage: chosen.fill,
+    boxShadow: chosen.glow,
+  },
+  inset: { paddingInline: '12px' },
   section: {
     justifyContent: 'space-between',
     height: '44px',

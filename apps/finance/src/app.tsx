@@ -11,6 +11,7 @@ import type { Api } from './api'
 import { Breakdown } from './breakdown'
 import { Figure } from './figure'
 import { History } from './history'
+import { settings } from './settings'
 import { colors } from './theme.stylex'
 
 const { api } = hc<Api>('/', { headers: async () => ({ authorization: `Bearer ${await pass()}` }) })
@@ -42,8 +43,8 @@ function App() {
 }
 
 function Worth({ user }: { user: string }) {
-  const queries = useQueryClient()
-  const [hidden, setHidden] = useState(false)
+  const [hidden, setHidden] = useState(localStorage.getItem('hidden') === 'true')
+  const [focus, setFocus] = useState<string>()
   const fresh = useQuery({ queryKey: ['fresh', user], queryFn: async () => (await api.refresh.$post()).status })
   const accounts = useQuery({
     queryKey: ['accounts', user, fresh.dataUpdatedAt],
@@ -56,15 +57,13 @@ function Worth({ user }: { user: string }) {
     enabled: accounts.isSuccess,
     placeholderData: keepPreviousData,
   })
+  const queries = useQueryClient()
   const returned = location.search.includes('oauth_state_id')
-  const link = useQuery({
-    queryKey: ['link', user],
-    queryFn: async () => {
-      const saved = location.search.includes('oauth_state_id') && localStorage.getItem('link')
-      if (saved) return { token: saved }
-      const fresh = await (await api.link.$post()).json()
-      localStorage.setItem('link', fresh.token)
-      return fresh
+  const started = useMutation({
+    mutationFn: async () => {
+      const { token } = await (await api.link.$post()).json()
+      localStorage.setItem('link', token)
+      return token
     },
   })
   const connect = useMutation({
@@ -74,36 +73,54 @@ function Worth({ user }: { user: string }) {
       return queries.invalidateQueries()
     },
   })
+  const token = started.data ?? (returned ? localStorage.getItem('link') : null)
   const { open, ready } = usePlaidLink({
-    token: link.data?.token ?? null,
+    token,
     ...(returned && { receivedRedirectUri: location.href }),
     onSuccess: (token) => {
       if (token) connect.mutate(token)
     },
   })
   useEffect(() => {
-    if (returned && ready) open()
-  }, [returned, ready, open])
+    if (token && ready) open()
+  }, [token, ready, open])
   if (!accounts.data || !history.data) return null
+  const kind = [accounts.data, history.data].every((rows) => rows.some(({ type }) => type === focus)) ? focus : undefined
+  const shown = ({ type }: { type: string }) => !kind || type === kind
+  const days = history.data
+    .filter(shown)
+    .reduce((days, { day, amount }) => days.set(day, (days.get(day) ?? 0) + amount), new Map<string, number>())
 
   return (
     <div {...stylex.props(styles.columns)}>
       {accounts.data.length > 0 && (
         <div>
-          <div {...stylex.props(styles.row, styles.figure)}>
-            <Figure amount={hidden ? undefined : accounts.data.reduce((total, { amount }) => total + amount, 0)} />
-            <button aria-label={hidden ? 'Show balances' : 'Hide balances'} onClick={() => setHidden(!hidden)} {...stylex.props(styles.plain)}>
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square">
-                <path d="M2 12c2.5-4.5 6-7 10-7s7.5 2.5 10 7c-2.5 4.5-6 7-10 7s-7.5-2.5-10-7z" />
-                {hidden ? <path d="M4 20L20 4" /> : <circle cx="12" cy="12" r="3" />}
-              </svg>
-            </button>
-          </div>
-          <History points={history.data} hidden={hidden} />
+          {kind && (
+            <p {...stylex.props(styles.label, styles.row, styles.ink)}>
+              {settings.kinds[kind]?.label ?? kind}
+              <button onClick={() => setFocus(undefined)} {...stylex.props(styles.label, styles.chip)}>
+                <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M5 5l14 14M19 5L5 19" />
+                </svg>
+                Show everything
+              </button>
+            </p>
+          )}
+          <button
+            aria-label={hidden ? 'Show balances' : 'Hide balances'}
+            onClick={() => {
+              localStorage.setItem('hidden', String(!hidden))
+              setHidden(!hidden)
+            }}
+            {...stylex.props(styles.plain)}
+          >
+            <Figure amount={hidden ? undefined : accounts.data.filter(shown).reduce((total, { amount }) => total + amount, 0)} />
+          </button>
+          {days.size > 0 && <History points={[...days].map(([day, amount]) => ({ day, amount }))} hidden={hidden} />}
         </div>
       )}
       <div {...stylex.props(styles.side)}>
-        <button onClick={() => open()} disabled={!ready || connect.isPending} {...stylex.props(styles.action)}>
+        <button onClick={() => started.mutate()} disabled={started.isPending || connect.isPending} {...stylex.props(styles.action)}>
           <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M12 4v16M4 12h16" />
           </svg>
@@ -111,7 +128,7 @@ function Worth({ user }: { user: string }) {
         </button>
         {accounts.data.length > 0 && (
           <>
-            <Breakdown accounts={accounts.data} hidden={hidden} />
+            <Breakdown accounts={accounts.data} hidden={hidden} focus={kind} pick={(type) => setFocus(type === kind ? undefined : type)} />
             <button onClick={() => fresh.refetch()} disabled={fresh.isFetching} {...stylex.props(styles.label, styles.row, styles.plain, styles.updated)}>
               Updated {ago(Math.min(...accounts.data.flatMap(({ synced }) => (synced ? [Date.parse(synced)] : []))))}
               <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square">
@@ -185,9 +202,19 @@ const styles = stylex.create({
     color: colors.quiet,
     cursor: 'pointer',
   },
-  figure: {
-    alignItems: 'baseline',
-    gap: '20px',
+  ink: { color: colors.ink },
+  chip: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
+    marginBottom: 0,
+    paddingBlock: '4px',
+    paddingInlineStart: '6px',
+    paddingInlineEnd: '8px',
+    borderWidth: 0,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    color: colors.soft,
+    cursor: 'pointer',
   },
   updated: {
     justifySelf: 'start',

@@ -6,7 +6,7 @@ import { currency } from './money'
 export function Figure({ amount }: { amount?: number | undefined }) {
   const parts = currency.formatToParts(amount ?? 0)
   const cut = parts.findIndex(({ type }) => type === 'decimal')
-  const text = (from: number, to?: number) => parts.slice(from, to).map(({ value }) => value).join('')
+  const text = (from: number, to?: number) => parts.slice(from, to).map(({ type, value }) => (type === 'minusSign' ? '−' : value)).join('')
 
   return (
     <Window style={styles.window}>

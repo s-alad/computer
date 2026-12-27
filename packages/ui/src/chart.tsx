@@ -28,6 +28,7 @@ export function Chart({ values }: { values: number[] }) {
         <Area
           type="stepAfter"
           dataKey="value"
+          baseValue="dataMin"
           stroke="#ffffff"
           strokeWidth={3}
           fill={`url(#${dots})`}
