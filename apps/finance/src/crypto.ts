@@ -70,11 +70,11 @@ export const crypto = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
     const { coin, amount } = c.req.valid('json')
     const [listed, quotes] = await Promise.all([describe([coin]), prices([coin])])
     const [found, price] = [listed.get(coin), quotes.get(coin)]
-    if (!found || !price) return c.notFound()
+    if (!found?.verified || !price) return c.notFound()
     await within(owner, async (tx) => {
       const [row] = await tx
         .insert(account)
-        .values({ owner, type: kind, coin, held: String(amount), ...found })
+        .values({ owner, type: kind, coin, held: String(amount), name: found.name, ticker: found.ticker })
         .returning({ id: account.id })
       await record(tx, [{ account: row!.id, owner, amount: signed(kind, amount * price) }])
     })
