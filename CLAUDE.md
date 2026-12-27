@@ -19,6 +19,7 @@
 - FOR EVERY CONCERN (AUTH, DATA, UI, STORAGE), FIND THE WELL ADOPTED LIBRARY THAT OWNS THE WHOLE CONCERN AND PICK THE DESIGN THAT DELETES THE MOST CODE. QUESTION EVERY FILE THAT EXISTS ONLY TO GLUE THINGS TOGETHER.
 - OUR PACKAGES OWN THEIR CONCERNS. Apps import from the package that owns the concern, such as the database or auth package, and never import the library behind it directly.
 - DO NOT SCATTER HARDCODED VALUES. Take a value from the source that owns it. When a fixed value makes sense, put it in one easy to read settings file, never inline in the code.
+- MOCKUPS ARE THE CONTRACT. Build every screen and state a mockup shows, one to one. Reopen the mockup while building. Before reporting a screen done, put a screenshot of it next to its mockup and list every difference. Never leave out something a mockup shows without my yes to a picture of the result.
 
 ## Working with me
 
