@@ -2,7 +2,7 @@ import { zValidator } from '@hono/zod-validator'
 import { guard } from '@salad/auth/guard'
 import { open, seal } from '@salad/auth/seal'
 import { account, balance, connection, owners } from '@salad/db/finance'
-import { db, desc, eq, sql, within, type Tx } from '@salad/db/index'
+import { and, db, desc, eq, isNull, sql, within, type Tx } from '@salad/db/index'
 import { fail, log, logger, requests } from '@salad/log/server'
 import { Hono } from 'hono'
 import type { JwtVariables } from 'hono/jwt'
@@ -17,6 +17,18 @@ const plaid = new PlaidClient({
 })
 
 const origin = new URL(process.env['ORIGIN']!)
+
+const signed = (type: string, amount: number) => (amount * (settings.kinds[type]?.owed ? -1 : 1)).toFixed(2)
+
+const record = (tx: Tx, rows: (typeof balance.$inferInsert)[]) =>
+  tx
+    .insert(balance)
+    .values(rows)
+    .onConflictDoUpdate({ target: [balance.account, balance.day], set: { amount: sql`excluded.amount` } })
+
+const asset = z.object({ id: z.uuid() })
+
+const manual = (id: string) => and(eq(account.id, id), isNull(account.connection))
 
 async function pull(access: string) {
   const [{ accounts, item }, { status }] = await Promise.all([
@@ -39,7 +51,7 @@ async function store(tx: Tx, owner: string, id: string, { accounts, synced, site
   await tx.update(connection).set({ synced, site }).where(eq(connection.id, id))
   const found = accounts.map(({ account_id: plaid, name, mask, type, balances }) => ({
     row: { plaid, name, mask, type, owner, connection: id },
-    amount: ((balances.current ?? 0) * (settings.kinds[type]?.owed ? -1 : 1)).toFixed(2),
+    amount: signed(type, balances.current ?? 0),
   }))
   if (!found.length) return
   const amounts = new Map(found.map(({ row, amount }) => [row.plaid, amount]))
@@ -48,10 +60,7 @@ async function store(tx: Tx, owner: string, id: string, { accounts, synced, site
     .values(found.map(({ row }) => row))
     .onConflictDoUpdate({ target: account.plaid, set: { name: sql`excluded.name`, mask: sql`excluded.mask` } })
     .returning({ id: account.id, plaid: account.plaid })
-  await tx
-    .insert(balance)
-    .values(saved.map((row) => ({ account: row.id, owner, amount: amounts.get(row.plaid)! })))
-    .onConflictDoUpdate({ target: [balance.account, balance.day], set: { amount: sql`excluded.amount` } })
+  await record(tx, saved.map((row) => ({ account: row.id, owner, amount: amounts.get(row.plaid!)! })))
 }
 
 async function sync(owner: string) {
@@ -92,6 +101,7 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
         tx
           .selectDistinctOn([balance.account], {
             id: account.id,
+            connection: account.connection,
             institution: connection.institution,
             site: connection.site,
             name: account.name,
@@ -102,7 +112,7 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
           })
           .from(balance)
           .innerJoin(account, eq(account.id, balance.account))
-          .innerJoin(connection, eq(connection.id, account.connection))
+          .leftJoin(connection, eq(connection.id, account.connection))
           .orderBy(balance.account, desc(balance.day)),
       ),
     )
@@ -166,6 +176,32 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
         .returning({ id: connection.id })
       await store(tx, owner, row!.id, pulled)
     })
+    return c.body(null, 204)
+  })
+  .post(
+    '/assets',
+    zValidator('json', z.object({ name: z.string().trim().min(1), type: z.enum(Object.keys(settings.kinds)), amount: z.coerce.number().positive() })),
+    async (c) => {
+      const owner = c.get('jwtPayload').sub
+      const { name, type, amount } = c.req.valid('json')
+      await within(owner, async (tx) => {
+        const [row] = await tx.insert(account).values({ owner, name, type }).returning({ id: account.id })
+        await record(tx, [{ account: row!.id, owner, amount: signed(type, amount) }])
+      })
+      return c.body(null, 204)
+    },
+  )
+  .put('/assets/:id', zValidator('param', asset), zValidator('json', z.object({ amount: z.coerce.number().nonnegative() })), async (c) => {
+    const owner = c.get('jwtPayload').sub
+    const { id } = c.req.valid('param')
+    const saved = await within(owner, async (tx) => {
+      const [row] = await tx.select({ type: account.type }).from(account).where(manual(id))
+      return row && record(tx, [{ account: id, owner, amount: signed(row.type, c.req.valid('json').amount) }])
+    })
+    return saved ? c.body(null, 204) : c.notFound()
+  })
+  .delete('/assets/:id', zValidator('param', asset), async (c) => {
+    await within(c.get('jwtPayload').sub, (tx) => tx.delete(account).where(manual(c.req.valid('param').id)))
     return c.body(null, 204)
   })
   .onError(fail)

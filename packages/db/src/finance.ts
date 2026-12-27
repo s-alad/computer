@@ -24,10 +24,8 @@ export const account = finance.table(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     owner: owner(),
-    connection: uuid('connection')
-      .notNull()
-      .references(() => connection.id, { onDelete: 'cascade' }),
-    plaid: text('plaid').notNull().unique(),
+    connection: uuid('connection').references(() => connection.id, { onDelete: 'cascade' }),
+    plaid: text('plaid').unique(),
     name: text('name').notNull(),
     mask: text('mask'),
     type: text('type').notNull(),

@@ -13,6 +13,24 @@ export const space = stylex.defineVars({
   lg: "20px",
 });
 
+export const screens = stylex.defineConsts({
+  phone: "@media (max-width: 600px)",
+});
+
+export const drawer = stylex.defineVars({
+  width: "560px",
+  height: "90dvh",
+  panel: "40px",
+  sheet: "24px",
+  foot: "32px",
+  speed: "450ms",
+  cover: "rgba(8, 8, 9, 0.6)",
+  right:
+    "inset 1px 0 0 rgba(255,255,255,0.9), inset 18px 0 36px -18px rgba(255,255,255,0.22), -40px 0 80px rgba(0,0,0,0.5)",
+  bottom:
+    "inset 0 1px 0 rgba(255,255,255,0.9), inset 0 18px 36px -18px rgba(255,255,255,0.22), 0 -40px 80px rgba(0,0,0,0.5)",
+});
+
 export const radius = stylex.defineVars({
   md: "8px",
 });

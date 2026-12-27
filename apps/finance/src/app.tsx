@@ -1,21 +1,20 @@
 import * as stylex from '@stylexjs/stylex'
 import { Avatar } from '@salad/auth/avatar'
-import { authClient, pass } from '@salad/auth/client'
+import { authClient } from '@salad/auth/client'
 import { fonts } from '@salad/fonts/fonts.stylex'
 import { log } from '@salad/log/client'
 import mark from '@salad/ui/mark.svg'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { hc } from 'hono/client'
 import { useEffect, useState } from 'react'
 import { usePlaidLink } from 'react-plaid-link'
-import type { Api } from './api'
 import { Breakdown } from './breakdown'
+import { api } from './client'
 import { Figure } from './figure'
 import { History } from './history'
+import { Panel, type Asset } from './panel'
 import { settings } from './settings'
+import { shared } from './shared'
 import { colors, sizes } from './theme.stylex'
-
-const { api } = hc<Api>('/', { headers: async () => ({ authorization: `Bearer ${await pass()}` }) })
 
 const relative = new Intl.RelativeTimeFormat(undefined, { style: 'narrow' })
 
@@ -46,6 +45,7 @@ function App() {
 function Worth({ user }: { user: string }) {
   const [hidden, setHidden] = useState(localStorage.getItem('hidden') === 'true')
   const [focus, setFocus] = useState<string>()
+  const [panel, setPanel] = useState<{ open: boolean; asset?: Asset }>({ open: false })
   const fresh = useQuery({ queryKey: ['fresh', user], queryFn: async () => (await api.refresh.$post()).status })
   const accounts = useQuery({
     queryKey: ['accounts', user, fresh.dataUpdatedAt],
@@ -98,9 +98,9 @@ function Worth({ user }: { user: string }) {
       {accounts.data.length > 0 && (
         <div>
           {kind && (
-            <p {...stylex.props(styles.label, styles.row, styles.ink)}>
+            <p {...stylex.props(shared.label, styles.heading, styles.row, styles.ink)}>
               {settings.kinds[kind]?.label ?? kind}
-              <button onClick={() => setFocus(undefined)} {...stylex.props(styles.label, styles.chip)}>
+              <button onClick={() => setFocus(undefined)} {...stylex.props(shared.label, styles.chip)}>
                 <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M5 5l14 14M19 5L5 19" />
                 </svg>
@@ -114,7 +114,7 @@ function Worth({ user }: { user: string }) {
               localStorage.setItem('hidden', String(!hidden))
               setHidden(!hidden)
             }}
-            {...stylex.props(styles.plain)}
+            {...stylex.props(shared.plain)}
           >
             <Figure amount={hidden ? undefined : accounts.data.filter(shown).reduce((total, { amount }) => total + amount, 0)} />
           </button>
@@ -123,7 +123,7 @@ function Worth({ user }: { user: string }) {
       )}
       <div {...stylex.props(styles.side)}>
         {connect.data === 409 && <p {...stylex.props(styles.notice)}>{connect.variables.bank} is already connected</p>}
-        <button onClick={() => started.mutate()} disabled={started.isPending || connect.isPending} {...stylex.props(styles.action)}>
+        <button onClick={() => setPanel({ open: true })} disabled={started.isPending || connect.isPending} {...stylex.props(shared.action)}>
           <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M12 4v16M4 12h16" />
           </svg>
@@ -131,16 +131,33 @@ function Worth({ user }: { user: string }) {
         </button>
         {accounts.data.length > 0 && (
           <>
-            <Breakdown accounts={accounts.data} hidden={hidden} focus={kind} pick={(type) => setFocus(type === kind ? undefined : type)} />
-            <button onClick={() => fresh.refetch()} disabled={fresh.isFetching} {...stylex.props(styles.label, styles.row, styles.plain, styles.updated)}>
-              Updated {ago(Math.min(...accounts.data.flatMap(({ synced }) => (synced ? [Date.parse(synced)] : []))))}
-              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square">
-                <path d="M20 5v5h-5M4 19v-5h5M19.5 10A8 8 0 0 0 5 8.5M4.5 14A8 8 0 0 0 19 15.5" />
-              </svg>
-            </button>
+            <Breakdown
+              accounts={accounts.data}
+              hidden={hidden}
+              focus={kind}
+              pick={(type) => setFocus(type === kind ? undefined : type)}
+              edit={(asset) => setPanel({ open: true, asset })}
+            />
+            {accounts.data.some(({ connection }) => connection) && (
+              <button onClick={() => fresh.refetch()} disabled={fresh.isFetching} {...stylex.props(shared.label, styles.row, shared.plain, styles.updated)}>
+                Updated {ago(Math.min(...accounts.data.flatMap(({ synced }) => (synced ? [Date.parse(synced)] : []))))}
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square">
+                  <path d="M20 5v5h-5M4 19v-5h5M19.5 10A8 8 0 0 0 5 8.5M4.5 14A8 8 0 0 0 19 15.5" />
+                </svg>
+              </button>
+            )}
           </>
         )}
       </div>
+      <Panel
+        open={panel.open}
+        asset={panel.asset}
+        bank={() => {
+          setPanel({ open: false })
+          started.mutate()
+        }}
+        close={() => setPanel((panel) => ({ ...panel, open: false }))}
+      />
     </div>
   )
 }
@@ -197,14 +214,6 @@ const styles = stylex.create({
     alignItems: 'center',
     gap: '12px',
   },
-  plain: {
-    display: 'inline-flex',
-    padding: 0,
-    borderWidth: 0,
-    backgroundColor: 'transparent',
-    color: colors.quiet,
-    cursor: 'pointer',
-  },
   ink: { color: colors.ink },
   notice: {
     display: 'flex',
@@ -221,7 +230,6 @@ const styles = stylex.create({
     display: 'inline-flex',
     alignItems: 'center',
     gap: '6px',
-    marginBottom: 0,
     paddingBlock: '4px',
     paddingInlineStart: '6px',
     paddingInlineEnd: '8px',
@@ -232,25 +240,7 @@ const styles = stylex.create({
   },
   updated: {
     justifySelf: 'start',
-    marginBottom: 0,
     gap: '8px',
-  },
-  action: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '8px',
-    height: '44px',
-    borderWidth: 0,
-    backgroundColor: colors.accent,
-    color: colors.ground,
-    fontFamily: fonts.mono,
-    fontSize: '11px',
-    fontWeight: 700,
-    textTransform: 'uppercase',
-    letterSpacing: '0.12em',
-    cursor: { default: 'pointer', ':disabled': 'default' },
-    opacity: { default: 1, ':disabled': 0.5 },
   },
   columns: {
     display: 'grid',
@@ -261,14 +251,9 @@ const styles = stylex.create({
     gap: '60px',
     alignItems: 'start',
   },
-  label: {
+  heading: {
     marginTop: 0,
     marginBottom: '12px',
-    color: colors.quiet,
-    fontFamily: fonts.mono,
-    fontSize: '11px',
-    textTransform: 'uppercase',
-    letterSpacing: '0.12em',
   },
 })
 

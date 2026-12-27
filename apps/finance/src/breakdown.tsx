@@ -4,7 +4,7 @@ import { money } from './money'
 import { settings } from './settings'
 import { chosen, colors, sizes } from './theme.stylex'
 
-type Account = { id: string; institution: string | null; site: string | null; name: string; mask: string | null; type: string; amount: number }
+type Account = { id: string; connection: string | null; institution: string | null; site: string | null; name: string; mask: string | null; type: string; amount: number }
 
 const sum = (accounts: Account[]) => accounts.reduce((total, { amount }) => total + amount, 0)
 
@@ -20,11 +20,13 @@ export function Breakdown({
   hidden,
   focus,
   pick,
+  edit,
 }: {
   accounts: Account[]
   hidden: boolean
   focus: string | undefined
   pick: (type: string) => void
+  edit: (account: Account) => void
 }) {
   const show = (amount: number) => (hidden ? <span {...stylex.props(styles.veil)} /> : money(amount))
   const narrowed = focus !== undefined
@@ -75,30 +77,39 @@ export function Breakdown({
                 )}
                 <span {...stylex.props(styles.amount)}>{show(sum(members))}</span>
               </button>
-              {members.map(({ id, institution, site, name, mask, amount }) => (
-                <div key={id} {...stylex.props(styles.row, styles.account, type === focus && styles.inset)}>
-                  <span {...stylex.props(styles.badge)}>
-                    {site ? (
-                      <img {...stylex.props(styles.logo)} src={`${settings.logo.url}/${site}?token=${settings.logo.token}`} alt="" />
-                    ) : (
-                      (institution ?? name).slice(0, 2)
-                    )}
-                  </span>
-                  <span {...stylex.props(styles.lines, styles.grow)}>
-                    <span {...stylex.props(styles.name, styles.clip)}>{institution ?? name}</span>
-                    <span {...stylex.props(styles.sub, styles.label, styles.small, styles.quiet)}>
-                      {institution && <span {...stylex.props(styles.clip)}>{name}</span>}
-                      {mask && (
-                        <span {...stylex.props(styles.digits)}>
-                          <span {...stylex.props(styles.dots)} />
-                          {mask}
-                        </span>
+              {members.map((account) => {
+                const { id, connection, institution, site, name, mask, amount } = account
+                const Row = connection ? 'div' : 'button'
+                return (
+                  <Row
+                    key={id}
+                    onClick={connection ? undefined : () => edit(account)}
+                    {...stylex.props(!connection && styles.plain, styles.row, styles.account, type === focus && styles.inset)}
+                  >
+                    <span {...stylex.props(styles.badge)}>
+                      {site ? (
+                        <img {...stylex.props(styles.logo)} src={`${settings.logo.url}/${site}?token=${settings.logo.token}`} alt="" />
+                      ) : (
+                        (institution ?? name).slice(0, 2)
                       )}
                     </span>
-                  </span>
-                  <span {...stylex.props(styles.amount, styles.soft)}>{show(amount)}</span>
-                </div>
-              ))}
+                    <span {...stylex.props(styles.lines, styles.grow)}>
+                      <span {...stylex.props(styles.name, styles.clip)}>{institution ?? name}</span>
+                      <span {...stylex.props(styles.sub, styles.label, styles.small, styles.quiet)}>
+                        {institution && <span {...stylex.props(styles.clip)}>{name}</span>}
+                        {!connection && 'Manual'}
+                        {mask && (
+                          <span {...stylex.props(styles.digits)}>
+                            <span {...stylex.props(styles.dots)} />
+                            {mask}
+                          </span>
+                        )}
+                      </span>
+                    </span>
+                    <span {...stylex.props(styles.amount, styles.soft)}>{show(amount)}</span>
+                  </Row>
+                )
+              })}
             </div>
           ))}
         </div>
@@ -153,6 +164,7 @@ const styles = stylex.create({
     borderWidth: 0,
     backgroundColor: 'transparent',
     color: 'inherit',
+    fontFamily: 'inherit',
     textAlign: 'start',
     cursor: 'pointer',
   },
