@@ -8,40 +8,53 @@ type Account = { id: string; institution: string | null; name: string; mask: str
 
 const sum = (accounts: Account[]) => accounts.reduce((total, { amount }) => total + amount, 0)
 
+const owed = ({ type }: Account) => settings.kinds[type]?.owed ?? false
+
 const group = (accounts: Account[]) =>
-  [...new Set([...Object.keys(settings.labels), ...accounts.map(({ type }) => type)])]
+  [...new Set([...Object.keys(settings.kinds), ...accounts.map(({ type }) => type)])]
     .map((type) => ({ type, rows: accounts.filter((account) => account.type === type) }))
     .filter(({ rows }) => rows.length)
 
 export function Breakdown({ accounts, hidden }: { accounts: Account[]; hidden: boolean }) {
   const show = (amount: number) => (hidden ? <span {...stylex.props(styles.veil)} /> : money(amount))
-  const assets = accounts.filter(({ amount }) => amount >= 0)
   const sections = [
-    { name: 'Assets', tone: styles.ink, share: true, rows: assets },
-    { name: 'Debts', tone: styles.warm, share: false, rows: accounts.filter(({ amount }) => amount < 0) },
-  ].filter(({ rows }) => rows.length)
+    { name: 'Assets', tone: styles.ink, sign: 1, rows: accounts.filter((account) => !owed(account)) },
+    { name: 'Debts', tone: styles.warm, sign: -1, rows: accounts.filter(owed) },
+  ]
+    .filter(({ rows }) => rows.length)
+    .map(({ sign, ...section }) => ({
+      ...section,
+      groups: group(section.rows).map((kind) => ({ ...kind, size: Math.max(sum(kind.rows) * sign, 0) })),
+    }))
+  const sizes = sections.flatMap(({ groups }) => groups.map(({ size }) => size))
+  const whole = sizes.reduce((total, size) => total + size, 0)
+  const split = sizes.filter(Boolean).length > 1
 
   return (
     <section {...stylex.props(styles.side)}>
-      <div {...stylex.props(styles.bar, styles.ink)}>
-        {group(assets).map(({ type, rows }, index) => (
-          <span key={type} {...stylex.props(fills[index % fills.length], styles.share(sum(rows)))} />
-        ))}
-      </div>
-      {sections.map(({ name, tone, share, rows }) => (
+      {split && (
+        <div {...stylex.props(styles.bar)}>
+          {sections.flatMap(({ tone, groups }) =>
+            groups.map(({ type, size }, index) => (
+              <span key={type} {...stylex.props(tone, fills[index % fills.length], styles.share(size))} />
+            )),
+          )}
+        </div>
+      )}
+      {sections.map(({ name, tone, rows, groups }) => (
         <div key={name}>
           <div {...stylex.props(styles.row, styles.section)}>
             <span {...stylex.props(styles.label, styles.small, styles.quiet)}>{name}</span>
             <span {...stylex.props(styles.amount, styles.large)}>{show(sum(rows))}</span>
           </div>
-          {group(rows).map(({ type, rows: members }, index) => (
+          {groups.map(({ type, size, rows: members }, index) => (
             <div key={type}>
               <div {...stylex.props(styles.row, styles.group)}>
                 <span {...stylex.props(styles.swatch, tone, fills[index % fills.length])} />
-                <span {...stylex.props(styles.label, styles.bold, styles.grow)}>{settings.labels[type] ?? type}</span>
-                {share && (
+                <span {...stylex.props(styles.label, styles.bold, styles.grow)}>{settings.kinds[type]?.label ?? type}</span>
+                {split && (
                   <span {...stylex.props(styles.amount, styles.small, styles.quiet)}>
-                    {((sum(members) / sum(rows)) * 100).toFixed(1)}%
+                    {((size / whole) * 100).toFixed(1)}%
                   </span>
                 )}
                 <span {...stylex.props(styles.amount)}>{show(sum(members))}</span>
@@ -49,12 +62,16 @@ export function Breakdown({ accounts, hidden }: { accounts: Account[]; hidden: b
               {members.map(({ id, institution, name, mask, amount }) => (
                 <div key={id} {...stylex.props(styles.row, styles.account)}>
                   <span {...stylex.props(styles.badge)}>{(institution ?? name).slice(0, 2)}</span>
-                  <span {...stylex.props(styles.name, styles.grow)}>
-                    {institution}
-                    <span {...stylex.props(styles.quiet, styles.gap)}>{name}</span>
-                    <span {...stylex.props(styles.amount, styles.small, styles.quiet, styles.gap)}>
-                      {mask && <span {...stylex.props(styles.dots)} />}
-                      {mask}
+                  <span {...stylex.props(styles.lines, styles.grow)}>
+                    <span {...stylex.props(styles.name, styles.clip)}>{institution ?? name}</span>
+                    <span {...stylex.props(styles.sub, styles.label, styles.small, styles.quiet)}>
+                      {institution && <span {...stylex.props(styles.clip)}>{name}</span>}
+                      {mask && (
+                        <span {...stylex.props(styles.digits)}>
+                          <span {...stylex.props(styles.dots)} />
+                          {mask}
+                        </span>
+                      )}
                     </span>
                   </span>
                   <span {...stylex.props(styles.amount, styles.soft)}>{show(amount)}</span>
@@ -122,7 +139,12 @@ const styles = stylex.create({
     borderTopColor: colors.faint,
   },
   account: {
-    height: '44px',
+    height: '56px',
+  },
+  lines: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr)',
+    gap: '7px',
   },
   grow: {
     flexGrow: 1,
@@ -141,7 +163,15 @@ const styles = stylex.create({
     whiteSpace: 'nowrap',
   },
   bold: { fontWeight: 700 },
-  gap: { marginLeft: '8px' },
+  sub: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+  },
+  digits: {
+    flexShrink: 0,
+    whiteSpace: 'nowrap',
+  },
   veil: {
     display: 'inline-block',
     width: '35px',
@@ -186,6 +216,8 @@ const styles = stylex.create({
   name: {
     fontSize: '17px',
     letterSpacing: '0.01em',
+  },
+  clip: {
     whiteSpace: 'nowrap',
     overflow: 'hidden',
     textOverflow: 'ellipsis',

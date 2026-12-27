@@ -7,7 +7,7 @@ const bottom = 0.18
 export const level = (values: number[], value: number) => {
   const low = Math.min(...values)
   const span = Math.max(...values) - low
-  return top + (1 - top - bottom) * (span ? 1 - (value - low) / span : 0)
+  return span ? top + (1 - top - bottom) * (1 - (value - low) / span) : top / (top + bottom)
 }
 
 export function Chart({ values }: { values: number[] }) {

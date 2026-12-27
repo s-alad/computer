@@ -3,7 +3,7 @@ import { Avatar } from '@salad/auth/avatar'
 import { authClient, pass } from '@salad/auth/client'
 import { fonts } from '@salad/fonts/fonts.stylex'
 import mark from '@salad/ui/mark.svg'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { hc } from 'hono/client'
 import { useEffect, useState } from 'react'
 import { usePlaidLink } from 'react-plaid-link'
@@ -29,11 +29,13 @@ function App() {
 
   return (
     <main {...stylex.props(styles.page)}>
-      <h1 {...stylex.props(styles.wordmark)}>
-        <img src={mark} alt="" {...stylex.props(styles.mark)} />
-        {location.hostname}
-      </h1>
-      <Avatar />
+      <header {...stylex.props(styles.bar)}>
+        <h1 {...stylex.props(styles.wordmark)}>
+          <img src={mark} alt="" {...stylex.props(styles.mark)} />
+          {location.hostname}
+        </h1>
+        <Avatar />
+      </header>
       {session && <Worth user={session.user.id} />}
     </main>
   )
@@ -42,18 +44,17 @@ function App() {
 function Worth({ user }: { user: string }) {
   const queries = useQueryClient()
   const [hidden, setHidden] = useState(false)
+  const fresh = useQuery({ queryKey: ['fresh', user], queryFn: async () => (await api.refresh.$post()).status })
   const accounts = useQuery({
-    queryKey: ['accounts', user],
+    queryKey: ['accounts', user, fresh.dataUpdatedAt],
     queryFn: async () => (await (await api.accounts.$get()).json()).map((row) => ({ ...row, amount: Number(row.amount) })),
+    placeholderData: keepPreviousData,
   })
   const history = useQuery({
     queryKey: ['history', user, accounts.dataUpdatedAt],
     queryFn: async () => (await (await api.history.$get()).json()).map((row) => ({ ...row, amount: Number(row.amount) })),
     enabled: accounts.isSuccess,
-  })
-  const refresh = useMutation({
-    mutationFn: () => api.refresh.$post(),
-    onSuccess: () => queries.invalidateQueries(),
+    placeholderData: keepPreviousData,
   })
   const returned = location.search.includes('oauth_state_id')
   const link = useQuery({
@@ -89,16 +90,15 @@ function Worth({ user }: { user: string }) {
     <div {...stylex.props(styles.columns)}>
       {accounts.data.length > 0 && (
         <div>
-          <p {...stylex.props(styles.label, styles.row)}>
-            Net worth
+          <div {...stylex.props(styles.row, styles.figure)}>
+            <Figure amount={hidden ? undefined : accounts.data.reduce((total, { amount }) => total + amount, 0)} />
             <button aria-label={hidden ? 'Show balances' : 'Hide balances'} onClick={() => setHidden(!hidden)} {...stylex.props(styles.plain)}>
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square">
                 <path d="M2 12c2.5-4.5 6-7 10-7s7.5 2.5 10 7c-2.5 4.5-6 7-10 7s-7.5-2.5-10-7z" />
                 {hidden ? <path d="M4 20L20 4" /> : <circle cx="12" cy="12" r="3" />}
               </svg>
             </button>
-          </p>
-          <Figure amount={hidden ? undefined : accounts.data.reduce((total, { amount }) => total + amount, 0)} />
+          </div>
           <History points={history.data} hidden={hidden} />
         </div>
       )}
@@ -111,13 +111,13 @@ function Worth({ user }: { user: string }) {
         </button>
         {accounts.data.length > 0 && (
           <>
-            <button onClick={() => refresh.mutate()} disabled={refresh.isPending} {...stylex.props(styles.label, styles.row, styles.plain, styles.updated)}>
+            <Breakdown accounts={accounts.data} hidden={hidden} />
+            <button onClick={() => fresh.refetch()} disabled={fresh.isFetching} {...stylex.props(styles.label, styles.row, styles.plain, styles.updated)}>
               Updated {ago(Math.min(...accounts.data.flatMap(({ synced }) => (synced ? [Date.parse(synced)] : []))))}
               <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square">
                 <path d="M20 5v5h-5M4 19v-5h5M19.5 10A8 8 0 0 0 5 8.5M4.5 14A8 8 0 0 0 19 15.5" />
               </svg>
             </button>
-            <Breakdown accounts={accounts.data} hidden={hidden} />
           </>
         )}
       </div>
@@ -125,23 +125,35 @@ function Worth({ user }: { user: string }) {
   )
 }
 
+const gutter = 'clamp(20px, 3vw, 40px)'
+
 const styles = stylex.create({
   page: {
     boxSizing: 'border-box',
     minHeight: '100vh',
-    paddingTop: '31px',
     paddingBottom: '40px',
-    paddingInline: 'clamp(20px, 3vw, 40px)',
+    paddingInline: gutter,
     backgroundColor: colors.ground,
     color: colors.ink,
     fontFamily: fonts.display,
+  },
+  bar: {
+    position: 'sticky',
+    top: 0,
+    zIndex: 1,
+    marginInline: `calc(-1 * ${gutter})`,
+    marginBottom: '31px',
+    paddingTop: '31px',
+    paddingBottom: '25px',
+    paddingInline: gutter,
+    backgroundColor: colors.ground,
   },
   wordmark: {
     display: 'flex',
     alignItems: 'center',
     gap: '12px',
     marginTop: 0,
-    marginBottom: '56px',
+    marginBottom: 0,
     fontWeight: 400,
     fontSize: 'clamp(22px, 2.4vw, 30px)',
     lineHeight: 1,
@@ -173,11 +185,12 @@ const styles = stylex.create({
     color: colors.quiet,
     cursor: 'pointer',
   },
+  figure: {
+    alignItems: 'baseline',
+    gap: '20px',
+  },
   updated: {
-    position: 'absolute',
-    top: '28px',
-    right: 'calc(50px + clamp(26px, 3vw, 40px))',
-    height: 'clamp(26px, 3vw, 40px)',
+    justifySelf: 'start',
     marginBottom: 0,
     gap: '8px',
   },

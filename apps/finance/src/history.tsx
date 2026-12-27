@@ -18,7 +18,7 @@ const short = (day: string) => {
 
 export function History({ points, hidden }: { points: Point[]; hidden: boolean }) {
   const [range, setRange] = useState<string>(settings.range)
-  const { words, days } = settings.ranges[range]!
+  const days = settings.ranges[range]
   const year = points.at(-1)?.day.slice(0, 4)
   const shown = days === undefined ? points.filter(({ day }) => day.slice(0, 4) === year) : points.slice(-(days + 1))
   const values = shown.map(({ amount }) => amount)
@@ -29,19 +29,27 @@ export function History({ points, hidden }: { points: Point[]; hidden: boolean }
 
   return (
     <>
-      <p {...stylex.props(styles.figures, styles.change)}>
-        <span {...stylex.props(styles.tone, change < 0 && styles.down)}>
-          <svg viewBox="0 0 10 10" width="9" height="9" {...stylex.props(change < 0 && styles.flip)}>
-            <path d="M5 1l4.5 8h-9z" fill="currentColor" />
-          </svg>
-          {!hidden && currency.format(Math.abs(change))}
-        </span>
-        <span {...stylex.props(styles.tone, change < 0 && styles.down)}>
-          {change < 0 ? '−' : '+'}
-          {(first ? Math.abs(change / first) * 100 : 0).toFixed(2)}%
-        </span>
-        <span {...stylex.props(styles.label)}>{words}</span>
-      </p>
+      <div {...stylex.props(styles.top)}>
+        <p {...stylex.props(styles.figures, styles.change)}>
+          <span {...stylex.props(styles.tone, change < 0 && styles.down)}>
+            <svg viewBox="0 0 10 10" width="9" height="9" {...stylex.props(change < 0 && styles.flip)}>
+              <path d="M5 1l4.5 8h-9z" fill="currentColor" />
+            </svg>
+            {!hidden && currency.format(Math.abs(change))}
+          </span>
+          <span {...stylex.props(styles.tone, change < 0 && styles.down)}>
+            {change < 0 ? '−' : '+'}
+            {(first ? Math.abs(change / first) * 100 : 0).toFixed(2)}%
+          </span>
+        </p>
+        <nav {...stylex.props(styles.ranges)}>
+          {Object.keys(settings.ranges).map((name) => (
+            <button key={name} onClick={() => setRange(name)} {...stylex.props(styles.label, styles.tab, name === range && styles.on)}>
+              {name}
+            </button>
+          ))}
+        </nav>
+      </div>
       <div {...stylex.props(styles.frame)}>
         <Window style={styles.plot}>
           <Chart values={values} />
@@ -74,13 +82,6 @@ export function History({ points, hidden }: { points: Point[]; hidden: boolean }
         <span>{short(shown[0]!.day)}</span>
         <span>{short(shown.at(-1)!.day)}</span>
       </p>
-      <nav {...stylex.props(styles.ranges)}>
-        {Object.keys(settings.ranges).map((name) => (
-          <button key={name} onClick={() => setRange(name)} {...stylex.props(styles.label, styles.tab, name === range && styles.on)}>
-            {name}
-          </button>
-        ))}
-      </nav>
     </>
   )
 }
@@ -100,12 +101,21 @@ const styles = stylex.create({
     letterSpacing: '0.12em',
     lineHeight: 1,
   },
+  top: {
+    display: 'flex',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    columnGap: '24px',
+    rowGap: '12px',
+    marginTop: '20px',
+    marginBottom: '25px',
+  },
   change: {
     display: 'flex',
     alignItems: 'center',
     gap: '14px',
-    marginTop: '20px',
-    marginBottom: '33px',
+    marginTop: 0,
+    marginBottom: 0,
     marginLeft: '2px',
     fontSize: '15px',
   },
@@ -173,7 +183,7 @@ const styles = stylex.create({
     display: 'flex',
     justifyContent: 'space-between',
     marginTop: '12px',
-    marginBottom: '22px',
+    marginBottom: 0,
     fontSize: '10px',
   },
   ranges: {

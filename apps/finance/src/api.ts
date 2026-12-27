@@ -2,10 +2,10 @@ import { zValidator } from '@hono/zod-validator'
 import { guard } from '@salad/auth/guard'
 import { open, seal } from '@salad/auth/seal'
 import { account, balance, connection } from '@salad/db/finance'
-import { desc, eq, isNull, lt, or, sql, within, type Tx } from '@salad/db/index'
+import { desc, eq, sql, within, type Tx } from '@salad/db/index'
 import { Hono } from 'hono'
 import type { JwtVariables } from 'hono/jwt'
-import { Plaid, PlaidClient } from 'plaid'
+import { PlaidClient } from 'plaid'
 import { z } from 'zod'
 import { settings } from './settings'
 
@@ -17,18 +17,20 @@ const plaid = new PlaidClient({
 
 const origin = new URL(process.env['ORIGIN']!)
 
-const owed: Plaid.AccountType[] = [Plaid.AccountType.Credit, Plaid.AccountType.Loan]
+async function pull(access: string) {
+  const [{ accounts, item }, { status }] = await Promise.all([
+    plaid.accounts.get({ access_token: access }),
+    plaid.item.get({ access_token: access }),
+  ])
+  const read = status?.transactions?.last_successful_update
+  return { accounts, item, synced: read ? new Date(read) : null }
+}
 
-const pull = (access: string) => plaid.accounts.get({ access_token: access })
-
-async function store(tx: Tx, owner: string, id: string, pulled: Plaid.AccountBase[]) {
-  await tx
-    .update(connection)
-    .set({ synced: sql`now()` })
-    .where(eq(connection.id, id))
-  const found = pulled.map(({ account_id: plaid, name, mask, type, balances }) => ({
+async function store(tx: Tx, owner: string, id: string, { accounts, synced }: Awaited<ReturnType<typeof pull>>) {
+  await tx.update(connection).set({ synced }).where(eq(connection.id, id))
+  const found = accounts.map(({ account_id: plaid, name, mask, type, balances }) => ({
     row: { plaid, name, mask, type, owner, connection: id },
-    amount: ((balances.current ?? 0) * (owed.includes(type) ? -1 : 1)).toFixed(2),
+    amount: ((balances.current ?? 0) * (settings.kinds[type]?.owed ? -1 : 1)).toFixed(2),
   }))
   if (!found.length) return
   const amounts = new Map(found.map(({ row, amount }) => [row.plaid, amount]))
@@ -43,19 +45,12 @@ async function store(tx: Tx, owner: string, id: string, pulled: Plaid.AccountBas
     .onConflictDoUpdate({ target: [balance.account, balance.day], set: { amount: sql`excluded.amount` } })
 }
 
-async function sync(owner: string, every: boolean) {
-  const due = await within(owner, (tx) =>
-    tx
-      .select({ id: connection.id, token: connection.token })
-      .from(connection)
-      .where(every ? undefined : or(isNull(connection.synced), lt(connection.synced, sql`now() - ${settings.stale}::interval`))),
-  )
-  const pulled = await Promise.allSettled(
-    due.map(async ({ id, token }) => ({ id, accounts: (await pull(await open(token))).accounts })),
-  )
+async function sync(owner: string) {
+  const held = await within(owner, (tx) => tx.select({ id: connection.id, token: connection.token }).from(connection))
+  const pulled = await Promise.allSettled(held.map(async ({ id, token }) => ({ id, pulled: await pull(await open(token)) })))
   await within(owner, (tx) =>
     Promise.all(
-      pulled.flatMap((pull) => (pull.status === 'fulfilled' ? [store(tx, owner, pull.value.id, pull.value.accounts)] : [])),
+      pulled.flatMap((result) => (result.status === 'fulfilled' ? [store(tx, owner, result.value.id, result.value.pulled)] : [])),
     ),
   )
 }
@@ -64,10 +59,8 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
   .basePath('/api')
   .use(guard)
   .get('/accounts', async (c) => {
-    const owner = c.get('jwtPayload').sub
-    await sync(owner, false)
     return c.json(
-      await within(owner, (tx) =>
+      await within(c.get('jwtPayload').sub, (tx) =>
         tx
           .selectDistinctOn([balance.account], {
             id: account.id,
@@ -94,8 +87,8 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
           cross join ${account}
           cross join lateral (
             select ${balance.amount} as amount from ${balance}
-            where ${balance.account} = ${account.id} and ${balance.day} <= series.day
-            order by ${balance.day} desc limit 1
+            where ${balance.account} = ${account.id}
+            order by ${balance.day} <= series.day desc, abs(${balance.day} - series.day::date) limit 1
           ) as latest
           group by series.day order by series.day
         `)
@@ -104,7 +97,7 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
     ),
   )
   .post('/refresh', async (c) => {
-    await sync(c.get('jwtPayload').sub, true)
+    await sync(c.get('jwtPayload').sub)
     return c.body(null, 204)
   })
   .post('/link', async (c) => {
@@ -122,13 +115,13 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
   .post('/connect', zValidator('json', z.object({ token: z.string() })), async (c) => {
     const owner = c.get('jwtPayload').sub
     const { access_token: access } = await plaid.item.exchangePublicToken({ public_token: c.req.valid('json').token })
-    const [{ accounts, item }, token] = await Promise.all([pull(access), seal(access)])
+    const [pulled, token] = await Promise.all([pull(access), seal(access)])
     await within(owner, async (tx) => {
       const [row] = await tx
         .insert(connection)
-        .values({ owner, institution: item.institution_name, token })
+        .values({ owner, institution: pulled.item.institution_name, token })
         .returning({ id: connection.id })
-      await store(tx, owner, row!.id, accounts)
+      await store(tx, owner, row!.id, pulled)
     })
     return c.body(null, 204)
   })
