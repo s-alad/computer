@@ -6,7 +6,7 @@ import { and, db, desc, eq, isNotNull, isNull, or, sql, within, type Tx } from '
 import { fail, log, logger, requests } from '@salad/log/server'
 import { Hono } from 'hono'
 import type { JwtVariables } from 'hono/jwt'
-import { PlaidClient } from 'plaid'
+import { Plaid, PlaidClient } from 'plaid'
 import { z } from 'zod'
 import { crypto, keep, reprice } from './crypto'
 import { record, signed } from './ledger'
@@ -159,17 +159,26 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
       request.set({ refresh: { failed } })
       request.setLevel('error')
     }
-    return c.body(null, 204)
+    return c.json(
+      failed.flatMap(({ connection, institution, error }) =>
+        connection && error instanceof Plaid.BadRequestError && error.body?.error_code === settings.plaid.expired ? [{ connection, institution }] : [],
+      ),
+    )
   })
-  .post('/link', async (c) => {
+  .post('/link', zValidator('json', z.object({ connection: z.uuid().optional() })), async (c) => {
+    const owner = c.get('jwtPayload').sub
+    const { connection: id } = c.req.valid('json')
+    const [bank] = id ? await within(owner, (tx) => tx.select({ token: connection.token }).from(connection).where(eq(connection.id, id))) : []
+    if (id && !bank?.token) return c.body(null, 404)
     const { link_token: token } = await plaid.link.createToken({
-      user: { client_user_id: c.get('jwtPayload').sub },
+      user: { client_user_id: owner },
       client_name: origin.hostname,
       ...(origin.protocol === 'https:' && { redirect_uri: origin.origin }),
       language: settings.plaid.language,
       country_codes: [...settings.plaid.countries],
-      products: [...settings.plaid.products],
-      additional_consented_products: [...settings.plaid.consented],
+      ...(bank?.token
+        ? { access_token: await open(bank.token) }
+        : { products: [...settings.plaid.products], additional_consented_products: [...settings.plaid.consented] }),
     })
     return c.json({ token })
   })

@@ -6,6 +6,7 @@ import { log } from '@salad/log/client'
 import { Fold } from '@salad/ui/fold'
 import mark from '@salad/ui/mark.svg'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { parseResponse } from 'hono/client'
 import { useEffect, useState } from 'react'
 import { usePlaidLink } from 'react-plaid-link'
 import { Breakdown } from './breakdown'
@@ -50,7 +51,7 @@ function Worth({ user }: { user: string }) {
   const [sorting, setSorting] = useState(false)
   const [banked, setBanked] = useState(localStorage.getItem('banked') === 'true')
   const [order, setOrder] = useState(() => (localStorage.getItem('order') ?? settings.order).split(',').filter((key) => key in settings.sorts))
-  const fresh = useQuery({ queryKey: ['fresh', user], queryFn: async () => (await api.refresh.$post()).status })
+  const fresh = useQuery({ queryKey: ['fresh', user], queryFn: async () => (await api.refresh.$post()).json() })
   const accounts = useQuery({
     queryKey: ['accounts', user, fresh.dataUpdatedAt],
     queryFn: async () => (await (await api.accounts.$get()).json()).map((row) => ({ ...row, amount: Number(row.amount) })),
@@ -65,24 +66,27 @@ function Worth({ user }: { user: string }) {
   const queries = useQueryClient()
   const returned = location.search.includes('oauth_state_id')
   const started = useMutation({
-    mutationFn: async () => {
-      const { token } = await (await api.link.$post()).json()
+    mutationFn: async (connection?: string) => {
+      const { token } = await parseResponse(api.link.$post({ json: { connection } }))
       localStorage.setItem('link', token)
+      localStorage.setItem('repair', connection ?? '')
       return token
     },
   })
+  const reload = () => {
+    window.history.replaceState(null, '', location.pathname)
+    return queries.invalidateQueries()
+  }
   const connect = useMutation({
     mutationFn: async (json: Parameters<typeof api.connect.$post>[0]['json']) => (await api.connect.$post({ json })).status,
-    onSuccess: () => {
-      window.history.replaceState(null, '', location.pathname)
-      return queries.invalidateQueries()
-    },
+    onSuccess: reload,
   })
   const token = started.data ?? (returned ? localStorage.getItem('link') : null)
   const { open, ready } = usePlaidLink({
     token,
     ...(returned && { receivedRedirectUri: location.href }),
     onSuccess: (token, { institution, accounts }) => {
+      if (localStorage.getItem('repair')) return void reload()
       if (token) connect.mutate({ token, bank: institution?.name ?? '', accounts: accounts.map(({ name, mask }) => ({ name, mask })) })
     },
     onEvent: (event, detail) => log.info({ action: 'plaid', message: event, detail }),
@@ -91,6 +95,11 @@ function Worth({ user }: { user: string }) {
     if (token && ready) open()
   }, [token, ready, open])
   if (!accounts.data || !history.data) return null
+  const expired = fresh.data ?? []
+  const rows = accounts.data.map((row) => ({
+    ...row,
+    late: expired.some(({ connection }) => connection === row.connection) ? ago(Date.parse(row.synced ?? '')) : undefined,
+  }))
   const kind = [accounts.data, history.data].every((rows) => rows.some(({ type }) => type === focus)) ? focus : undefined
   const shown = ({ type }: { type: string }) => !kind || type === kind
   const days = history.data
@@ -116,6 +125,14 @@ function Worth({ user }: { user: string }) {
       )}
       <div {...stylex.props(styles.side)}>
         {connect.data === 409 && <p {...stylex.props(styles.notice)}>{connect.variables.bank} is already connected</p>}
+        {expired.map(({ connection, institution }) => (
+          <div key={connection} {...stylex.props(styles.notice)}>
+            <span {...stylex.props(styles.wide)}>{institution} needs you to sign in again</span>
+            <button onClick={() => started.mutate(connection)} disabled={started.isPending || fresh.isFetching} {...stylex.props(shared.label, styles.reconnect)}>
+              Reconnect
+            </button>
+          </div>
+        ))}
         <div>
           <div {...stylex.props(styles.top)}>
             <button onClick={() => setPanel({ open: true })} disabled={started.isPending || connect.isPending} {...stylex.props(shared.action, styles.wide)}>
@@ -166,7 +183,7 @@ function Worth({ user }: { user: string }) {
         {accounts.data.length > 0 && (
           <>
             <Breakdown
-              accounts={accounts.data}
+              accounts={rows}
               hidden={hidden}
               focus={kind}
               order={order}
@@ -176,7 +193,7 @@ function Worth({ user }: { user: string }) {
             />
             {accounts.data.some(({ connection }) => connection) && (
               <button onClick={() => fresh.refetch()} disabled={fresh.isFetching} {...stylex.props(shared.label, styles.row, shared.plain, styles.updated)}>
-                Updated {ago(Math.min(...accounts.data.flatMap(({ synced }) => (synced ? [Date.parse(synced)] : []))))}
+                Updated {ago(Math.min(...rows.flatMap(({ synced, late }) => (synced && late === undefined ? [Date.parse(synced)] : []))))}
                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square">
                   <path d="M20 5v5h-5M4 19v-5h5M19.5 10A8 8 0 0 0 5 8.5M4.5 14A8 8 0 0 0 19 15.5" />
                 </svg>
@@ -304,13 +321,31 @@ const styles = stylex.create({
   notice: {
     display: 'flex',
     alignItems: 'center',
-    height: sizes.bar,
+    gap: space.heading,
+    boxSizing: 'border-box',
+    minHeight: sizes.bar,
     marginBlock: 0,
-    paddingInline: sizes.inset,
+    paddingBlock: space.button,
+    paddingInlineStart: sizes.inset,
+    paddingInlineEnd: space.choice,
     backgroundImage: `linear-gradient(90deg, color-mix(in srgb, ${colors.warm} 20%, transparent), color-mix(in srgb, ${colors.warm} 4%, transparent) 70%, transparent)`,
     boxShadow: `inset ${sizes.edge} 0 0 ${colors.warm}`,
     fontSize: sizes.title,
+    lineHeight: 1.2,
     letterSpacing: sizes.track,
+  },
+  reconnect: {
+    flexShrink: 0,
+    height: heights.pill,
+    paddingInline: space.choice,
+    borderWidth: sizes.line,
+    borderStyle: 'solid',
+    borderColor: colors.warm,
+    backgroundColor: 'transparent',
+    color: colors.warm,
+    fontWeight: 700,
+    cursor: { default: 'pointer', ':disabled': 'default' },
+    opacity: { default: 1, ':disabled': 0.5 },
   },
   updated: {
     justifySelf: 'start',

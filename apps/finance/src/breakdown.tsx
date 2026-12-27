@@ -5,7 +5,7 @@ import type { Asset } from './panel'
 import { settings } from './settings'
 import { chosen, colors, sizes } from './theme.stylex'
 
-type Account = Asset & { institution: string | null; site: string | null; mask: string | null; type: string }
+type Account = Asset & { institution: string | null; site: string | null; mask: string | null; type: string; late: string | undefined }
 
 const sum = (accounts: Account[]) => accounts.reduce((total, { amount }) => total + amount, 0)
 
@@ -72,15 +72,15 @@ export function Breakdown({
       {site ? <img {...stylex.props(styles.logo)} src={`${settings.logo.url}/${site}?token=${settings.logo.token}`} alt="" /> : name.slice(0, 2)}
     </span>
   )
-  const digits = (mask: string | null) =>
-    mask && (
-      <span {...stylex.props(styles.digits)}>
-        <span {...stylex.props(styles.dots)} />
-        {mask}
+  const digits = ({ mask, late }: Account) =>
+    (late || mask) && (
+      <span {...stylex.props(styles.digits, late ? styles.warm : null)}>
+        {!late && <span {...stylex.props(styles.dots)} />}
+        {late || mask}
       </span>
     )
   const line = (account: Account) => {
-    const { id, site, mask, amount } = account
+    const { id, site, amount, late } = account
     return (
       <button key={id} onClick={() => edit(account)} {...stylex.props(styles.plain, styles.row, styles.account)}>
         {badge(site, title(account))}
@@ -88,10 +88,10 @@ export function Breakdown({
           <span {...stylex.props(styles.name, styles.clip)}>{title(account)}</span>
           <span {...stylex.props(styles.sub, styles.label, styles.small, styles.quiet)}>
             <span {...stylex.props(styles.clip)}>{about(account)}</span>
-            {digits(mask)}
+            {digits(account)}
           </span>
         </span>
-        <span {...stylex.props(styles.amount, styles.soft)}>{show(amount)}</span>
+        <span {...stylex.props(styles.amount, late === undefined ? styles.soft : styles.quiet)}>{show(amount)}</span>
       </button>
     )
   }
@@ -163,7 +163,7 @@ export function Breakdown({
                       <button key={account.id} onClick={() => edit(account)} {...stylex.props(styles.plain, styles.row, styles.member, styles.quiet)}>
                         <span {...stylex.props(styles.sub, styles.label, styles.small, styles.grow)}>
                           <span {...stylex.props(styles.clip)}>{account.name}</span>
-                          {digits(account.mask)}
+                          {digits(account)}
                         </span>
                         <span {...stylex.props(styles.amount)}>{show(account.amount)}</span>
                       </button>

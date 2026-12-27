@@ -20,6 +20,7 @@ export const settings = {
     countries: ['US'],
     products: ['transactions'],
     consented: ['investments', 'liabilities'],
+    expired: 'ITEM_LOGIN_REQUIRED',
   },
   daily: { pattern: '0 22 * * *', timezone: 'UTC' },
   sorts: { money: 'Money', az: 'A–Z' },
