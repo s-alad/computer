@@ -2,7 +2,7 @@ import { zValidator } from '@hono/zod-validator'
 import { guard } from '@salad/auth/guard'
 import { open, seal } from '@salad/auth/seal'
 import { account, balance, connection, owners } from '@salad/db/finance'
-import { and, db, desc, eq, isNotNull, isNull, or, sql, within, type Tx } from '@salad/db/index'
+import { and, db, desc, eq, isNotNull, isNull, or, sql, within, type SQL, type Tx } from '@salad/db/index'
 import { fail, log, logger, requests } from '@salad/log/server'
 import { Hono } from 'hono'
 import type { JwtVariables } from 'hono/jwt'
@@ -22,6 +22,8 @@ const plaid = new PlaidClient({
 const origin = new URL(process.env['ORIGIN']!)
 
 const asset = z.object({ id: z.uuid() })
+
+const named = (timeZone: string) => Intl.DateTimeFormat('en', { timeZone }).resolvedOptions().timeZone
 
 const manual = (id: string) => and(eq(account.id, id), isNull(account.connection))
 
@@ -125,26 +127,30 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
           .innerJoin(account, eq(account.id, balance.account))
           .leftJoin(connection, eq(connection.id, account.connection))
           .where(or(isNull(account.connection), sql`${account.held} is distinct from 0`))
-          .orderBy(balance.account, desc(balance.day)),
+          .orderBy(balance.account, desc(balance.taken)),
       ),
     )
   })
-  .get('/history', async (c) =>
+  .get('/history', zValidator('query', z.object({ zone: z.string().transform(named) })), async (c) =>
     c.json(
       await within(c.get('jwtPayload').sub, async (tx) => {
+        const { rows: zones } = await tx.execute<{ name: string }>(sql`select name from pg_timezone_names where name ~ '^[A-Z].+/'`)
+        const zone = zones.find(({ name }) => named(name) === c.req.valid('query').zone)!.name
+        const day = (time: SQL) => sql`date_trunc('day', ${time} at time zone ${zone})`
+        const first = day(sql`min(${balance.taken})`)
         const { rows } = await tx.execute<{ day: string; type: string; amount: string }>(sql`
           select to_char(series.day, 'YYYY-MM-DD') as day, held.type, sum(latest.amount) as amount
-          from generate_series((select min(${balance.day}) from ${balance}), current_date, interval '1 day') as series(day)
+          from generate_series((select ${first} from ${balance}), ${day(sql`now()`)}, interval '1 day') as series(day)
           cross join (
             select ${account.id} as id, ${account.type} as type,
-              ${account.connection} is null or min(${balance.day}) = min(min(${balance.day})) over (partition by ${account.connection}) as original
+              case when ${account.connection} is null or ${first} = min(${first}) over (partition by ${account.connection}) then ${first} end as first
             from ${account} join ${balance} on ${balance.account} = ${account.id}
             group by ${account.id}
           ) as held
           cross join lateral (
             select ${balance.amount} as amount from ${balance}
-            where ${balance.account} = held.id and (${balance.day} <= series.day or held.original)
-            order by ${balance.day} <= series.day desc, abs(${balance.day} - series.day::date) limit 1
+            where ${balance.account} = held.id and ${balance.taken} < (greatest(series.day, held.first) + interval '1 day') at time zone ${zone}
+            order by ${balance.taken} desc limit 1
           ) as latest
           group by series.day, held.type order by series.day
         `)

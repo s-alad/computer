@@ -59,7 +59,10 @@ function Worth({ user }: { user: string }) {
   })
   const history = useQuery({
     queryKey: ['history', user, accounts.dataUpdatedAt],
-    queryFn: async () => (await (await api.history.$get()).json()).map((row) => ({ ...row, amount: Number(row.amount) })),
+    queryFn: async () => {
+      const { timeZone: zone } = Intl.DateTimeFormat().resolvedOptions()
+      return (await parseResponse(api.history.$get({ query: { zone } }))).map((row) => ({ ...row, amount: Number(row.amount) }))
+    },
     enabled: accounts.isSuccess,
     placeholderData: keepPreviousData,
   })

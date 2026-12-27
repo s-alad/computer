@@ -12,10 +12,8 @@ Leftovers from finished work. Work in progress stays in its thread.
 
 ## Next
 - Finance: look back at a past day on the chart
-- Finance: show when a bank needs a new sign-in (today it just stops updating, with only a log line)
 - Finance: switching apps
 - Finance: make the phone's back button leave "One kind of money" (needs the router we held off on)
-- Finance: date readings in local time (they are dated in UTC, so one taken after 7 PM Eastern counts as the next day)
 - Finance: handle accounts that aren't in US dollars (today they are added as if they were)
 
 ## Future

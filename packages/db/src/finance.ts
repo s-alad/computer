@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { date, numeric, pgRole, pgSchema, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+import { numeric, pgRole, pgSchema, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 import { own, owner } from './core'
 
 export const role = pgRole('finance')
@@ -48,12 +48,10 @@ export const balance = finance.table(
       .notNull()
       .references(() => account.id, { onDelete: 'cascade' }),
     owner: owner(),
-    day: date('day')
-      .notNull()
-      .default(sql`current_date`),
+    taken: timestamp('taken', { withTimezone: true }).defaultNow().notNull(),
     amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
   },
-  (table) => [primaryKey({ columns: [table.account, table.day] }), own()],
+  (table) => [primaryKey({ columns: [table.account, table.taken] }), own()],
 )
 
 export const owners = finance.view('owners').as((query) => query.selectDistinct({ owner: account.owner }).from(account))
