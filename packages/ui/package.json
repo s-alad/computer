@@ -1,7 +1,6 @@
 {
   "name": "@salad/ui",
   "version": "0.0.0",
-  "description": "",
   "private": true,
   "type": "module",
   "scripts": {

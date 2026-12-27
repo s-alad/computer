@@ -1,0 +1,9 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "includeEntryExports": true,
+  "workspaces": {
+    "packages/ui": { "ignoreDependencies": ["@base-ui/react"] },
+    "apps/paper": { "ignoreDependencies": ["@salad/ui", "@stylexjs/stylex", "@stylexjs/unplugin"] },
+    "apps/stocks": { "ignoreDependencies": ["@salad/ui", "@stylexjs/stylex", "@stylexjs/unplugin"] }
+  }
+}

@@ -1,4 +1,4 @@
-export type PaletteName = 'chlorophyll' | 'crt' | 'magenta' | 'spectrum' | 'casey'
+type PaletteName = 'chlorophyll' | 'crt' | 'magenta' | 'spectrum' | 'casey'
 
 const ROTATION: PaletteName[] = [
   'chlorophyll',

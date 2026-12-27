@@ -2,8 +2,6 @@
   "name": "computer",
   "version": "1.0.0",
   "private": true,
-  "description": "",
-  "main": "index.js",
   "scripts": {
     "build": "turbo build",
     "dev": "turbo dev",
@@ -13,12 +11,11 @@
     "finance": "pnpm -F @salad/finance dev",
     "index": "pnpm -F @salad/index dev",
     "lint": "turbo lint",
+    "knip": "knip",
     "lint:fix": "oxlint --fix",
     "type": "turbo type",
     "format": "oxfmt"
   },
-  "keywords": [],
-  "author": "",
   "license": "ISC",
   "packageManager": "pnpm@11.21.0",
   "engines": {
@@ -26,6 +23,7 @@
   },
   "type": "module",
   "devDependencies": {
+    "knip": "^6.58.0",
     "oxfmt": "^0.66.0",
     "oxlint": "^1.81.0",
     "railway": "^3.26.0",

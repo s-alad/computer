@@ -8,8 +8,7 @@
     "build": "vite build",
     "start": "tsx src/server.ts",
     "type": "tsc -b",
-    "lint": "oxlint",
-    "preview": "vite preview"
+    "lint": "oxlint"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.1",

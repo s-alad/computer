@@ -1,5 +1,5 @@
-export const CELL_SIZE = 20 // px per pixel-block; smaller = finer
-export const SPEED = 1 // 0..10; 0 freezes
+const CELL_SIZE = 20 // px per pixel-block; smaller = finer
+const SPEED = 1 // 0..10; 0 freezes
 
 const LATTICE = 4
 

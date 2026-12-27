@@ -13,7 +13,6 @@ const stylex = stylexPlugin as unknown as (
   options?: StylexViteOptions,
 ) => import('vite').PluginOption
 
-// https://vite.dev/config/
 export default defineConfig({
   plugins: [
     stylex({
