@@ -22,5 +22,9 @@ export const settings = {
     consented: ['investments', 'liabilities'],
   },
   daily: { pattern: '0 22 * * *', timezone: 'UTC' },
+  sorts: { money: 'Money', az: 'A–Z' },
+  order: 'money',
+  banked: 'Bank',
+  unlinked: 'Manual',
   logo: { url: 'https://img.logo.dev', token: 'pk_QXWl6Ea8TWi8Kv4NR4c91g' },
 } as const

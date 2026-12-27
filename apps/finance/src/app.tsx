@@ -14,7 +14,7 @@ import { History } from './history'
 import { Panel, type Asset } from './panel'
 import { settings } from './settings'
 import { shared } from './shared'
-import { colors, sizes } from './theme.stylex'
+import { chosen, colors, heights, sizes, space } from './theme.stylex'
 
 const relative = new Intl.RelativeTimeFormat(undefined, { style: 'narrow' })
 
@@ -46,6 +46,9 @@ function Worth({ user }: { user: string }) {
   const [hidden, setHidden] = useState(localStorage.getItem('hidden') === 'true')
   const [focus, setFocus] = useState<string>()
   const [panel, setPanel] = useState<{ open: boolean; asset?: Asset }>({ open: false })
+  const [sorting, setSorting] = useState(false)
+  const [banked, setBanked] = useState(localStorage.getItem('banked') === 'true')
+  const [order, setOrder] = useState(() => (localStorage.getItem('order') ?? settings.order).split(',').filter((key) => key in settings.sorts))
   const fresh = useQuery({ queryKey: ['fresh', user], queryFn: async () => (await api.refresh.$post()).status })
   const accounts = useQuery({
     queryKey: ['accounts', user, fresh.dataUpdatedAt],
@@ -123,18 +126,61 @@ function Worth({ user }: { user: string }) {
       )}
       <div {...stylex.props(styles.side)}>
         {connect.data === 409 && <p {...stylex.props(styles.notice)}>{connect.variables.bank} is already connected</p>}
-        <button onClick={() => setPanel({ open: true })} disabled={started.isPending || connect.isPending} {...stylex.props(shared.action)}>
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M12 4v16M4 12h16" />
-          </svg>
-          Add account
-        </button>
+        <div {...stylex.props(styles.tools)}>
+          <div {...stylex.props(styles.top)}>
+            <button onClick={() => setPanel({ open: true })} disabled={started.isPending || connect.isPending} {...stylex.props(shared.action, styles.wide)}>
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M12 4v16M4 12h16" />
+              </svg>
+              Add account
+            </button>
+            {accounts.data.length > 1 && (
+              <button aria-label="Sort" aria-pressed={sorting} onClick={() => setSorting(!sorting)} {...stylex.props(styles.sort, sorting && styles.open)}>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square">
+                  <path d="M4 7h16M4 12h11M4 17h6" />
+                </svg>
+              </button>
+            )}
+          </div>
+          {sorting && (
+            <div {...stylex.props(styles.tools, styles.across)}>
+              {Object.entries(settings.sorts).map(([key, name]) => (
+                <button
+                  key={key}
+                  aria-pressed={order.includes(key)}
+                  onClick={() => {
+                    const next = order.includes(key) ? order.filter((item) => item !== key) : [...order, key]
+                    if (!next.length) return
+                    localStorage.setItem('order', next.join())
+                    setOrder(next)
+                  }}
+                  {...stylex.props(shared.label, styles.option, order.includes(key) && styles.on)}
+                >
+                  {name}
+                  {order.length > 1 && order.includes(key) && <span>{order.indexOf(key) + 1}</span>}
+                </button>
+              ))}
+              <button
+                aria-pressed={banked}
+                onClick={() => {
+                  localStorage.setItem('banked', String(!banked))
+                  setBanked(!banked)
+                }}
+                {...stylex.props(shared.label, styles.option, banked && styles.on)}
+              >
+                {settings.banked}
+              </button>
+            </div>
+          )}
+        </div>
         {accounts.data.length > 0 && (
           <>
             <Breakdown
               accounts={accounts.data}
               hidden={hidden}
               focus={kind}
+              order={order}
+              banked={banked}
               pick={(type) => setFocus(type === kind ? undefined : type)}
               edit={(asset) => setPanel({ open: true, asset })}
             />
@@ -208,6 +254,56 @@ const styles = stylex.create({
       default: 2,
       '@media (max-width: 900px)': 1,
     },
+  },
+  tools: {
+    display: 'grid',
+    gap: space.button,
+  },
+  across: {
+    gridAutoFlow: 'column',
+    gridAutoColumns: 'minmax(0, 1fr)',
+  },
+  top: {
+    display: 'flex',
+    gap: space.button,
+  },
+  wide: { flexGrow: 1 },
+  sort: {
+    display: 'grid',
+    placeItems: 'center',
+    flexShrink: 0,
+    width: heights.button,
+    height: heights.button,
+    padding: 0,
+    borderWidth: '1px',
+    borderStyle: 'solid',
+    borderColor: colors.strong,
+    backgroundColor: 'transparent',
+    color: colors.ink,
+    cursor: 'pointer',
+  },
+  open: {
+    borderColor: colors.ink,
+    backgroundColor: colors.faint,
+  },
+  option: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    height: heights.button,
+    paddingInline: space.pill,
+    borderWidth: '1px',
+    borderStyle: 'solid',
+    borderColor: colors.faint,
+    backgroundColor: 'transparent',
+    fontWeight: 700,
+    cursor: 'pointer',
+  },
+  on: {
+    borderColor: 'transparent',
+    color: colors.ink,
+    backgroundImage: chosen.fill,
+    boxShadow: chosen.glow,
   },
   row: {
     display: 'flex',

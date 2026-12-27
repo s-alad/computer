@@ -10,6 +10,15 @@ const sum = (accounts: Account[]) => accounts.reduce((total, { amount }) => tota
 
 const owed = ({ type }: Account) => settings.kinds[type]?.owed ?? false
 
+const title = ({ institution, name }: Account) => institution ?? name
+
+const bank = ({ institution }: Account) => institution ?? settings.unlinked
+
+const rank = <Item extends { amount: number }>(items: Item[], keys: string[], name: (item: Item) => string, sign = 1) =>
+  items.toSorted((a, b) =>
+    keys.reduce((result, key) => result || (key === 'az' ? name(a).localeCompare(name(b)) : (b.amount - a.amount) * sign), 0),
+  )
+
 const group = (accounts: Account[]) =>
   [...new Set([...Object.keys(settings.kinds), ...accounts.map(({ type }) => type)])]
     .map((type) => ({ type, rows: accounts.filter((account) => account.type === type) }))
@@ -19,17 +28,67 @@ export function Breakdown({
   accounts,
   hidden,
   focus,
+  order,
+  banked,
   pick,
   edit,
 }: {
   accounts: Account[]
   hidden: boolean
   focus: string | undefined
+  order: string[]
+  banked: boolean
   pick: (type: string) => void
   edit: (account: Account) => void
 }) {
   const show = (amount: number) => (hidden ? <span {...stylex.props(styles.veil)} /> : money(amount))
   const narrowed = focus !== undefined
+  const keys = [...new Set([...order, ...Object.keys(settings.sorts)])]
+  const bundle = (rows: Account[], sign: number) =>
+    rank(
+      [...new Set(rows.map(bank))].map((name) => {
+        const members = rank(
+          rows.filter((row) => bank(row) === name),
+          order.length > 1 ? keys.toReversed() : keys,
+          ({ name }) => name,
+          sign,
+        )
+        return { name: members.length > 1 ? name : members.map(title).join(), rows: members, amount: sum(members) }
+      }),
+      keys,
+      ({ name }) => name,
+      sign,
+    )
+  const badge = (site: string | null | undefined, name: string) => (
+    <span {...stylex.props(styles.badge)}>
+      {site ? <img {...stylex.props(styles.logo)} src={`${settings.logo.url}/${site}?token=${settings.logo.token}`} alt="" /> : name.slice(0, 2)}
+    </span>
+  )
+  const digits = (mask: string | null) =>
+    mask && (
+      <span {...stylex.props(styles.digits)}>
+        <span {...stylex.props(styles.dots)} />
+        {mask}
+      </span>
+    )
+  const line = (account: Account) => {
+    const { id, connection, institution, site, name, mask, amount } = account
+    const Row = connection ? 'div' : 'button'
+    return (
+      <Row key={id} onClick={connection ? undefined : () => edit(account)} {...stylex.props(!connection && styles.plain, styles.row, styles.account)}>
+        {badge(site, title(account))}
+        <span {...stylex.props(styles.lines, styles.grow)}>
+          <span {...stylex.props(styles.name, styles.clip)}>{title(account)}</span>
+          <span {...stylex.props(styles.sub, styles.label, styles.small, styles.quiet)}>
+            {institution && <span {...stylex.props(styles.clip)}>{name}</span>}
+            {!connection && settings.unlinked}
+            {digits(mask)}
+          </span>
+        </span>
+        <span {...stylex.props(styles.amount, styles.soft)}>{show(amount)}</span>
+      </Row>
+    )
+  }
   const sections = [
     { name: 'Assets', tone: styles.ink, sign: 1, rows: accounts.filter((account) => !owed(account)) },
     { name: 'Debts', tone: styles.warm, sign: -1, rows: accounts.filter(owed) },
@@ -37,7 +96,13 @@ export function Breakdown({
     .filter(({ rows }) => rows.length)
     .map(({ sign, ...section }) => ({
       ...section,
-      groups: group(section.rows).map((kind) => ({ ...kind, size: Math.max(sum(kind.rows) * sign, 0) })),
+      groups: group(section.rows).map((kind) => ({
+        ...kind,
+        banks: banked
+          ? bundle(kind.rows, sign)
+          : rank(kind.rows, keys, title, sign).map((row) => ({ name: title(row), rows: [row], amount: row.amount })),
+        size: Math.max(sum(kind.rows) * sign, 0),
+      })),
     }))
   const sizes = sections.flatMap(({ groups }) => groups.map(({ size }) => size))
   const whole = sizes.reduce((total, size) => total + size, 0)
@@ -65,7 +130,7 @@ export function Breakdown({
             <span {...stylex.props(styles.label, styles.small, styles.quiet)}>{name}</span>
             <span {...stylex.props(styles.amount, styles.large)}>{show(sum(rows))}</span>
           </div>
-          {groups.map(({ type, size, rows: members }, index) => (
+          {groups.map(({ type, size, rows: members, banks }, index) => (
             <div key={type} {...stylex.props(narrowed && (type === focus ? styles.chosen : styles.dim))}>
               <button onClick={() => pick(type)} {...stylex.props(styles.plain, styles.row, styles.group, type === focus && styles.inset)}>
                 <span {...stylex.props(styles.swatch, tone, fills[index % fills.length])} />
@@ -77,39 +142,34 @@ export function Breakdown({
                 )}
                 <span {...stylex.props(styles.amount)}>{show(sum(members))}</span>
               </button>
-              {members.map((account) => {
-                const { id, connection, institution, site, name, mask, amount } = account
-                const Row = connection ? 'div' : 'button'
-                return (
-                  <Row
-                    key={id}
-                    onClick={connection ? undefined : () => edit(account)}
-                    {...stylex.props(!connection && styles.plain, styles.row, styles.account, type === focus && styles.inset)}
-                  >
-                    <span {...stylex.props(styles.badge)}>
-                      {site ? (
-                        <img {...stylex.props(styles.logo)} src={`${settings.logo.url}/${site}?token=${settings.logo.token}`} alt="" />
-                      ) : (
-                        (institution ?? name).slice(0, 2)
-                      )}
-                    </span>
-                    <span {...stylex.props(styles.lines, styles.grow)}>
-                      <span {...stylex.props(styles.name, styles.clip)}>{institution ?? name}</span>
-                      <span {...stylex.props(styles.sub, styles.label, styles.small, styles.quiet)}>
-                        {institution && <span {...stylex.props(styles.clip)}>{name}</span>}
-                        {!connection && 'Manual'}
-                        {mask && (
-                          <span {...stylex.props(styles.digits)}>
-                            <span {...stylex.props(styles.dots)} />
-                            {mask}
-                          </span>
-                        )}
-                      </span>
-                    </span>
-                    <span {...stylex.props(styles.amount, styles.soft)}>{show(amount)}</span>
-                  </Row>
-                )
-              })}
+              {banks.map(({ name, rows, amount }) => (
+                <div key={rows[0]?.id} {...stylex.props(type === focus && styles.inset)}>
+                  {rows.length > 1 && (
+                    <div {...stylex.props(styles.row, styles.account)}>
+                      {badge(rows[0]?.site, name)}
+                      <span {...stylex.props(styles.name, styles.clip, styles.grow)}>{name}</span>
+                      <span {...stylex.props(styles.amount, styles.soft)}>{show(amount)}</span>
+                    </div>
+                  )}
+                  {rows.map((account) => {
+                    if (rows.length === 1) return line(account)
+                    const Row = account.connection ? 'div' : 'button'
+                    return (
+                      <Row
+                        key={account.id}
+                        onClick={account.connection ? undefined : () => edit(account)}
+                        {...stylex.props(!account.connection && styles.plain, styles.row, styles.member, styles.quiet)}
+                      >
+                        <span {...stylex.props(styles.sub, styles.label, styles.small, styles.grow)}>
+                          <span {...stylex.props(styles.clip)}>{account.name}</span>
+                          {digits(account.mask)}
+                        </span>
+                        <span {...stylex.props(styles.amount)}>{show(account.amount)}</span>
+                      </Row>
+                    )
+                  })}
+                </div>
+              ))}
             </div>
           ))}
         </div>
@@ -190,6 +250,10 @@ const styles = stylex.create({
   },
   account: {
     height: '56px',
+  },
+  member: {
+    height: '40px',
+    paddingInlineStart: `calc(${sizes.tile} + 12px)`,
   },
   lines: {
     display: 'grid',
