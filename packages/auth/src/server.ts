@@ -7,8 +7,6 @@ import type { Db } from '@salad/db/index'
 
 export interface AuthConfig {
   db: Db
-  secret: string
-  baseURL: string
   trustedOrigins: string[]
   rpID: string
 }
@@ -16,8 +14,6 @@ export interface AuthConfig {
 export function createAuth(cfg: AuthConfig) {
   return betterAuth({
     database: drizzleAdapter(cfg.db, { provider: 'pg', schema }),
-    secret: cfg.secret,
-    baseURL: cfg.baseURL,
     trustedOrigins: cfg.trustedOrigins,
     plugins: [
       passkey({

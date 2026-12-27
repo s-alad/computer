@@ -2,10 +2,22 @@
 
 let
   port = "8080";
+  hosts = {
+    index = "salad.localhost";
+    todo = "todo.salad.localhost";
+    paper = "paper.salad.localhost";
+    stocks = "stocks.salad.localhost";
+    finance = "finance.salad.localhost";
+  };
+  origin = host: "http://${host}:${port}";
 in
 {
   # https://devenv.sh/basics/
-  env.GREET = "devenv";
+  env.DATABASE_URL = "postgresql://salad@127.0.0.1:5432/salad";
+  env.BETTER_AUTH_URL = "http://auth.salad.localhost:3001";
+  env.AUTH_RPID = hosts.index;
+  env.TRUSTED_ORIGINS = lib.concatMapStringsSep "," origin (lib.attrValues hosts);
+  env.PLAID_URL = "https://sandbox.plaid.com";
 
   # https://devenv.sh/packages/
   packages = [ pkgs.git pkgs.skopeo ];
@@ -30,17 +42,11 @@ in
   process.proxy.enable = true;
   processes = lib.mapAttrs (name: hostname: {
     exec = "pnpm -F @salad/${name} dev --port ${toString config.processes.${name}.ports.http.value} --strictPort";
-    env.ORIGIN = "http://${hostname}:${port}";
+    env.ORIGIN = origin hostname;
     env.DATABASE_URL = "postgresql://${name}@127.0.0.1:5432/salad";
     ports.http.allocate = 5173;
     proxy.hostname = hostname;
-  }) {
-    index = "salad.localhost";
-    todo = "todo.salad.localhost";
-    paper = "paper.salad.localhost";
-    stocks = "stocks.salad.localhost";
-    finance = "finance.salad.localhost";
-  } // {
+  }) hosts // {
     auth.exec = "pnpm -F @salad/api-auth dev";
   };
 
@@ -52,11 +58,6 @@ in
     port = 5432;
     initialDatabases = [ { name = "salad"; } ];
   };
-
-  # https://devenv.sh/scripts/
-  scripts.hello.exec = ''
-    echo hello from $GREET
-  '';
 
   # https://devenv.sh/basics/
   enterShell = ''

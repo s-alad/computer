@@ -11,7 +11,8 @@
   "scripts": {
     "type": "tsc",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate && tsx src/logins.ts"
+    "db:migrate": "drizzle-kit migrate",
+    "db:logins": "tsx src/logins.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.2",
