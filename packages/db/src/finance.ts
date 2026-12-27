@@ -12,6 +12,7 @@ export const connection = finance.table(
     id: uuid('id').primaryKey().defaultRandom(),
     owner: owner(),
     institution: text('institution'),
+    site: text('site'),
     token: text('token').notNull(),
     synced: timestamp('synced'),
   },

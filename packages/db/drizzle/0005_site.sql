@@ -1,0 +1,1 @@
+ALTER TABLE "finance"."connection" ADD COLUMN "site" text;

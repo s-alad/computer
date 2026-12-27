@@ -10,3 +10,10 @@ export const colors = stylex.defineVars({
   faint: 'rgba(255, 255, 255, 0.12)',
   strong: 'rgba(255, 255, 255, 0.3)',
 })
+
+export const sizes = stylex.defineVars({
+  line: '1px',
+  tick: '6px',
+  logo: '26px',
+  tile: '32px',
+})

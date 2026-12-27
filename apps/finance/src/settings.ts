@@ -21,4 +21,5 @@ export const settings = {
     products: ['transactions'],
     consented: ['investments', 'liabilities'],
   },
+  logo: { url: 'https://img.logo.dev', token: 'pk_QXWl6Ea8TWi8Kv4NR4c91g' },
 } as const

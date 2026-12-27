@@ -22,12 +22,20 @@ async function pull(access: string) {
     plaid.accounts.get({ access_token: access }),
     plaid.item.get({ access_token: access }),
   ])
+  const found = item.institution_id
+    ? await plaid.institutions.getById({
+        institution_id: item.institution_id,
+        country_codes: [...settings.plaid.countries],
+        options: { include_optional_metadata: true },
+      })
+    : undefined
   const read = status?.transactions?.last_successful_update
-  return { accounts, item, synced: read ? new Date(read) : null }
+  const url = found?.institution.url
+  return { accounts, item, synced: read ? new Date(read) : null, site: url ? new URL(url).hostname : null }
 }
 
-async function store(tx: Tx, owner: string, id: string, { accounts, synced }: Awaited<ReturnType<typeof pull>>) {
-  await tx.update(connection).set({ synced }).where(eq(connection.id, id))
+async function store(tx: Tx, owner: string, id: string, { accounts, synced, site }: Awaited<ReturnType<typeof pull>>) {
+  await tx.update(connection).set({ synced, site }).where(eq(connection.id, id))
   const found = accounts.map(({ account_id: plaid, name, mask, type, balances }) => ({
     row: { plaid, name, mask, type, owner, connection: id },
     amount: ((balances.current ?? 0) * (settings.kinds[type]?.owed ? -1 : 1)).toFixed(2),
@@ -65,6 +73,7 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
           .selectDistinctOn([balance.account], {
             id: account.id,
             institution: connection.institution,
+            site: connection.site,
             name: account.name,
             mask: account.mask,
             type: account.type,

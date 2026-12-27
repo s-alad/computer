@@ -2,9 +2,9 @@ import * as stylex from '@stylexjs/stylex'
 import { fonts } from '@salad/fonts/fonts.stylex'
 import { money } from './money'
 import { settings } from './settings'
-import { colors } from './theme.stylex'
+import { colors, sizes } from './theme.stylex'
 
-type Account = { id: string; institution: string | null; name: string; mask: string | null; type: string; amount: number }
+type Account = { id: string; institution: string | null; site: string | null; name: string; mask: string | null; type: string; amount: number }
 
 const sum = (accounts: Account[]) => accounts.reduce((total, { amount }) => total + amount, 0)
 
@@ -59,9 +59,15 @@ export function Breakdown({ accounts, hidden }: { accounts: Account[]; hidden: b
                 )}
                 <span {...stylex.props(styles.amount)}>{show(sum(members))}</span>
               </div>
-              {members.map(({ id, institution, name, mask, amount }) => (
+              {members.map(({ id, institution, site, name, mask, amount }) => (
                 <div key={id} {...stylex.props(styles.row, styles.account)}>
-                  <span {...stylex.props(styles.badge)}>{(institution ?? name).slice(0, 2)}</span>
+                  <span {...stylex.props(styles.badge)}>
+                    {site ? (
+                      <img {...stylex.props(styles.logo)} src={`${settings.logo.url}/${site}?token=${settings.logo.token}`} alt="" />
+                    ) : (
+                      (institution ?? name).slice(0, 2)
+                    )}
+                  </span>
                   <span {...stylex.props(styles.lines, styles.grow)}>
                     <span {...stylex.props(styles.name, styles.clip)}>{institution ?? name}</span>
                     <span {...stylex.props(styles.sub, styles.label, styles.small, styles.quiet)}>
@@ -201,17 +207,28 @@ const styles = stylex.create({
   badge: {
     display: 'grid',
     placeItems: 'center',
-    width: '24px',
-    height: '24px',
+    position: 'relative',
+    width: sizes.tile,
+    height: sizes.tile,
     flexShrink: 0,
-    boxSizing: 'border-box',
-    borderWidth: '1px',
-    borderStyle: 'solid',
-    borderColor: colors.strong,
     color: colors.soft,
     fontFamily: fonts.mono,
     fontSize: '9px',
     textTransform: 'uppercase',
+    '::before': {
+      content: '""',
+      position: 'absolute',
+      inset: 0,
+      borderWidth: sizes.line,
+      borderStyle: 'solid',
+      borderColor: colors.strong,
+      maskImage: `conic-gradient(at ${sizes.tick} ${sizes.tick}, transparent 75%, black 0)`,
+      maskSize: `calc(100% - ${sizes.tick}) calc(100% - ${sizes.tick})`,
+    },
+  },
+  logo: {
+    width: sizes.logo,
+    height: sizes.logo,
   },
   name: {
     fontSize: '17px',
