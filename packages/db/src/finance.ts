@@ -49,3 +49,5 @@ export const balance = finance.table(
   },
   (table) => [primaryKey({ columns: [table.account, table.day] }), own()],
 )
+
+export const owners = finance.view('owners').as((query) => query.selectDistinct({ owner: account.owner }).from(account))

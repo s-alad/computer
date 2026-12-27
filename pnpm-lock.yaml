@@ -90,6 +90,9 @@ importers:
       '@tanstack/react-query':
         specifier: ^5.108.10
         version: 5.108.10(@types/react@19.2.18)(react@19.2.8)
+      croner:
+        specifier: ^11.2.1
+        version: 11.2.1
       hono:
         specifier: ^4.13.7
         version: 4.13.7
@@ -2587,6 +2590,10 @@ packages:
 
   convert-source-map@2.0.0:
     resolution: {integrity: sha512-Kvp459HrV2FEJ1CAsi1Ku+MY3kasH19TFykTz2xWmMeq6bk2NU3XXvfJ+Q61m0xktWwt+1HSYf3JZsTms3aRJg==}
+
+  croner@11.2.1:
+    resolution: {integrity: sha512-hjI6YpuuHXKEuNp6JvNqqtz0KUxgTFGBoqQQ9A77kN5kF+INZdQoqFI9J7nQF8H9LXK/vKMVBt27X2qSljrd5A==}
+    engines: {node: '>=18.0'}
 
   cross-spawn@7.0.6:
     resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
@@ -5448,6 +5455,8 @@ snapshots:
   content-disposition@0.5.2: {}
 
   convert-source-map@2.0.0: {}
+
+  croner@11.2.1: {}
 
   cross-spawn@7.0.6:
     dependencies:

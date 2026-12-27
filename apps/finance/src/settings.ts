@@ -21,5 +21,6 @@ export const settings = {
     products: ['transactions'],
     consented: ['investments', 'liabilities'],
   },
+  daily: { pattern: '0 22 * * *', timezone: 'UTC' },
   logo: { url: 'https://img.logo.dev', token: 'pk_QXWl6Ea8TWi8Kv4NR4c91g' },
 } as const

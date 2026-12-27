@@ -1,9 +1,9 @@
 import { zValidator } from '@hono/zod-validator'
 import { guard } from '@salad/auth/guard'
 import { open, seal } from '@salad/auth/seal'
-import { account, balance, connection } from '@salad/db/finance'
-import { desc, eq, sql, within, type Tx } from '@salad/db/index'
-import { fail, logger, requests } from '@salad/log/server'
+import { account, balance, connection, owners } from '@salad/db/finance'
+import { db, desc, eq, sql, within, type Tx } from '@salad/db/index'
+import { fail, log, logger, requests } from '@salad/log/server'
 import { Hono } from 'hono'
 import type { JwtVariables } from 'hono/jwt'
 import { PlaidClient } from 'plaid'
@@ -62,16 +62,18 @@ async function sync(owner: string) {
   const failed = pulled.flatMap((result, index) =>
     result.status === 'rejected' ? [{ connection: held[index]?.id, institution: held[index]?.institution, error: result.reason }] : [],
   )
-  if (failed.length) {
-    const request = logger()
-    request.set({ refresh: { failed } })
-    request.setLevel('error')
-  }
   await within(owner, (tx) =>
     Promise.all(
       pulled.flatMap((result) => (result.status === 'fulfilled' ? [store(tx, owner, result.value.id, result.value.pulled)] : [])),
     ),
   )
+  return failed
+}
+
+export async function daily() {
+  const everyone = await db.select().from(owners)
+  const failed = (await Promise.all(everyone.map(({ owner }) => sync(owner)))).flat()
+  if (failed.length) log.error({ action: 'daily', failed })
 }
 
 const linked = z.object({
@@ -124,7 +126,12 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
     ),
   )
   .post('/refresh', async (c) => {
-    await sync(c.get('jwtPayload').sub)
+    const failed = await sync(c.get('jwtPayload').sub)
+    if (failed.length) {
+      const request = logger()
+      request.set({ refresh: { failed } })
+      request.setLevel('error')
+    }
     return c.body(null, 204)
   })
   .post('/link', async (c) => {

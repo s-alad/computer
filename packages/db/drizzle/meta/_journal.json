@@ -43,6 +43,13 @@
       "when": 1798360800451,
       "tag": "0005_site",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798366005973,
+      "tag": "0006_owners",
+      "breakpoints": true
     }
   ]
 }

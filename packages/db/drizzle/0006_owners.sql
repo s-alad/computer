@@ -1,0 +1,1 @@
+CREATE VIEW "finance"."owners" AS (select distinct "owner" from "finance"."account");
