@@ -3,6 +3,7 @@ import { guard } from '@salad/auth/guard'
 import { open, seal } from '@salad/auth/seal'
 import { account, balance, connection } from '@salad/db/finance'
 import { desc, eq, sql, within, type Tx } from '@salad/db/index'
+import { fail, logger, requests } from '@salad/log/server'
 import { Hono } from 'hono'
 import type { JwtVariables } from 'hono/jwt'
 import { PlaidClient } from 'plaid'
@@ -58,9 +59,14 @@ async function sync(owner: string) {
     tx.select({ id: connection.id, token: connection.token, institution: connection.institution }).from(connection),
   )
   const pulled = await Promise.allSettled(held.map(async ({ id, token }) => ({ id, pulled: await pull(await open(token)) })))
-  pulled.forEach((result, index) => {
-    if (result.status === 'rejected') console.error('refresh failed', held[index]?.institution, String(result.reason))
-  })
+  const failed = pulled.flatMap((result, index) =>
+    result.status === 'rejected' ? [{ connection: held[index]?.id, institution: held[index]?.institution, error: result.reason }] : [],
+  )
+  if (failed.length) {
+    const request = logger()
+    request.set({ refresh: { failed } })
+    request.setLevel('error')
+  }
   await within(owner, (tx) =>
     Promise.all(
       pulled.flatMap((result) => (result.status === 'fulfilled' ? [store(tx, owner, result.value.id, result.value.pulled)] : [])),
@@ -70,6 +76,7 @@ async function sync(owner: string) {
 
 const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
   .basePath('/api')
+  .use(requests)
   .use(guard)
   .get('/accounts', async (c) => {
     return c.json(
@@ -139,6 +146,7 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
     })
     return c.body(null, 204)
   })
+  .onError(fail)
 
 export type Api = typeof app
 export default app

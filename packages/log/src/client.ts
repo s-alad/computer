@@ -5,3 +5,5 @@ initLog({ service: location.hostname, transport: { enabled: true, endpoint: `${u
 
 addEventListener('error', ({ message, error }) => log.error({ action: 'uncaught', message, error }))
 addEventListener('unhandledrejection', ({ reason }) => log.error({ action: 'rejected', message: String(reason), error: reason }))
+
+export { log }

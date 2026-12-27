@@ -78,6 +78,9 @@ importers:
       '@salad/fonts':
         specifier: workspace:*
         version: link:../../packages/fonts
+      '@salad/log':
+        specifier: workspace:*
+        version: link:../../packages/log
       '@salad/ui':
         specifier: workspace:*
         version: link:../../packages/ui

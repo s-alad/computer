@@ -2,6 +2,7 @@ import * as stylex from '@stylexjs/stylex'
 import { Avatar } from '@salad/auth/avatar'
 import { authClient, pass } from '@salad/auth/client'
 import { fonts } from '@salad/fonts/fonts.stylex'
+import { log } from '@salad/log/client'
 import mark from '@salad/ui/mark.svg'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { hc } from 'hono/client'
@@ -80,6 +81,7 @@ function Worth({ user }: { user: string }) {
     onSuccess: (token) => {
       if (token) connect.mutate(token)
     },
+    onEvent: (event, detail) => log.info({ action: 'plaid', message: event, detail }),
   })
   useEffect(() => {
     if (token && ready) open()
