@@ -17,6 +17,7 @@ export function createAuth(cfg: AuthConfig) {
     database: drizzleAdapter(cfg.db, { provider: 'pg', schema }),
     trustedOrigins: cfg.trustedOrigins,
     logger: cfg.logger,
+    advanced: { ipAddress: { ipAddressHeaders: ['x-real-ip'] } },
     plugins: [
       passkey({
         rpID: cfg.rpID,
