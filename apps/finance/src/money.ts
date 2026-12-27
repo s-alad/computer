@@ -6,6 +6,10 @@ const plain = new Intl.NumberFormat(undefined, cents)
 
 export const money = (amount: number) => plain.format(amount).replace('-', '−')
 
+export const fraction = { maximumFractionDigits: 8 }
+
+export const quantity = new Intl.NumberFormat(undefined, fraction)
+
 export const currency = new Intl.NumberFormat(undefined, {
   style: 'currency',
   currency: settings.currency,

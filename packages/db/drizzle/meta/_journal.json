@@ -57,6 +57,13 @@
       "when": 1798366344385,
       "tag": "0007_manual",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798366345647,
+      "tag": "0008_crypto",
+      "breakpoints": true
     }
   ]
 }

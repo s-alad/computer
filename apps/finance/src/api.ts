@@ -2,12 +2,15 @@ import { zValidator } from '@hono/zod-validator'
 import { guard } from '@salad/auth/guard'
 import { open, seal } from '@salad/auth/seal'
 import { account, balance, connection, owners } from '@salad/db/finance'
-import { and, db, desc, eq, isNull, sql, within, type Tx } from '@salad/db/index'
+import { and, db, desc, eq, isNull, or, sql, within, type Tx } from '@salad/db/index'
 import { fail, log, logger, requests } from '@salad/log/server'
 import { Hono } from 'hono'
 import type { JwtVariables } from 'hono/jwt'
 import { PlaidClient } from 'plaid'
 import { z } from 'zod'
+import { crypto, keep, reprice } from './crypto'
+import { record, signed } from './ledger'
+import { prices, wallet } from './okx'
 import { settings } from './settings'
 
 const plaid = new PlaidClient({
@@ -17,14 +20,6 @@ const plaid = new PlaidClient({
 })
 
 const origin = new URL(process.env['ORIGIN']!)
-
-const signed = (type: string, amount: number) => (amount * (settings.kinds[type]?.owed ? -1 : 1)).toFixed(2)
-
-const record = (tx: Tx, rows: (typeof balance.$inferInsert)[]) =>
-  tx
-    .insert(balance)
-    .values(rows)
-    .onConflictDoUpdate({ target: [balance.account, balance.day], set: { amount: sql`excluded.amount` } })
 
 const asset = z.object({ id: z.uuid() })
 
@@ -65,16 +60,26 @@ async function store(tx: Tx, owner: string, id: string, { accounts, synced, site
 
 async function sync(owner: string) {
   const held = await within(owner, (tx) =>
-    tx.select({ id: connection.id, token: connection.token, institution: connection.institution }).from(connection),
+    tx
+      .select({ id: connection.id, token: connection.token, address: connection.address, institution: connection.institution })
+      .from(connection),
   )
-  const pulled = await Promise.allSettled(held.map(async ({ id, token }) => ({ id, pulled: await pull(await open(token)) })))
+  const pulled = await Promise.allSettled([
+    ...held.map(async ({ id, token, address }) => {
+      if (address) {
+        const coins = await wallet(address)
+        return (tx: Tx) => keep(tx, owner, id, coins)
+      }
+      const read = await pull(await open(token!))
+      return (tx: Tx) => store(tx, owner, id, read)
+    }),
+    reprice(owner),
+  ])
   const failed = pulled.flatMap((result, index) =>
     result.status === 'rejected' ? [{ connection: held[index]?.id, institution: held[index]?.institution, error: result.reason }] : [],
   )
   await within(owner, (tx) =>
-    Promise.all(
-      pulled.flatMap((result) => (result.status === 'fulfilled' ? [store(tx, owner, result.value.id, result.value.pulled)] : [])),
-    ),
+    Promise.all(pulled.flatMap((result) => (result.status === 'fulfilled' ? [result.value(tx)] : []))),
   )
   return failed
 }
@@ -95,6 +100,7 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
   .basePath('/api')
   .use(requests)
   .use(guard)
+  .route('/', crypto)
   .get('/accounts', async (c) => {
     return c.json(
       await within(c.get('jwtPayload').sub, (tx) =>
@@ -107,12 +113,16 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
             name: account.name,
             mask: account.mask,
             type: account.type,
+            ticker: account.ticker,
+            held: account.held,
+            address: connection.address,
             amount: balance.amount,
             synced: connection.synced,
           })
           .from(balance)
           .innerJoin(account, eq(account.id, balance.account))
           .leftJoin(connection, eq(connection.id, account.connection))
+          .where(or(isNull(account.connection), sql`${account.held} is distinct from 0`))
           .orderBy(balance.account, desc(balance.day)),
       ),
     )
@@ -194,11 +204,15 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
   .put('/assets/:id', zValidator('param', asset), zValidator('json', z.object({ amount: z.coerce.number().nonnegative() })), async (c) => {
     const owner = c.get('jwtPayload').sub
     const { id } = c.req.valid('param')
-    const saved = await within(owner, async (tx) => {
-      const [row] = await tx.select({ type: account.type }).from(account).where(manual(id))
-      return row && record(tx, [{ account: id, owner, amount: signed(row.type, c.req.valid('json').amount) }])
+    const { amount } = c.req.valid('json')
+    const [row] = await within(owner, (tx) => tx.select({ type: account.type, coin: account.coin }).from(account).where(manual(id)))
+    const price = row?.coin ? (await prices([row.coin])).get(row.coin) : 1
+    if (!row || !price) return c.notFound()
+    await within(owner, async (tx) => {
+      if (row.coin) await tx.update(account).set({ held: String(amount) }).where(manual(id))
+      await record(tx, [{ account: id, owner, amount: signed(row.type, amount * price) }])
     })
-    return saved ? c.body(null, 204) : c.notFound()
+    return c.body(null, 204)
   })
   .delete('/assets/:id', zValidator('param', asset), async (c) => {
     await within(c.get('jwtPayload').sub, (tx) => tx.delete(account).where(manual(c.req.valid('param').id)))

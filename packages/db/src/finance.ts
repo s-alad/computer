@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { date, numeric, pgRole, pgSchema, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { date, numeric, pgRole, pgSchema, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 import { own, owner } from './core'
 
 export const role = pgRole('finance')
@@ -13,10 +13,11 @@ export const connection = finance.table(
     owner: owner(),
     institution: text('institution'),
     site: text('site'),
-    token: text('token').notNull(),
+    token: text('token'),
+    address: text('address'),
     synced: timestamp('synced'),
   },
-  () => [own()],
+  (table) => [unique().on(table.owner, table.address), own()],
 )
 
 export const account = finance.table(
@@ -29,8 +30,11 @@ export const account = finance.table(
     name: text('name').notNull(),
     mask: text('mask'),
     type: text('type').notNull(),
+    coin: text('coin'),
+    ticker: text('ticker'),
+    held: numeric('held'),
   },
-  () => [own()],
+  (table) => [unique().on(table.connection, table.coin), own()],
 )
 
 export const balance = finance.table(

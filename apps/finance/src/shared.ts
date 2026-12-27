@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex'
 import { fonts } from '@salad/fonts/fonts.stylex'
-import { colors, heights, space, text } from './theme.stylex'
+import { chosen, colors, glass, heights, sizes, space, text } from './theme.stylex'
 
 export const shared = stylex.create({
   label: {
@@ -34,5 +34,205 @@ export const shared = stylex.create({
     letterSpacing: '0.12em',
     cursor: { default: 'pointer', ':disabled': 'default' },
     opacity: { default: 1, ':disabled': 0.5 },
+  },
+})
+
+export const styles = stylex.create({
+  panel: {
+    backgroundColor: colors.ground,
+    color: colors.ink,
+    fontFamily: fonts.display,
+  },
+  heading: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: space.heading,
+    height: heights.heading,
+    marginBottom: space.title,
+  },
+  title: {
+    flexGrow: 1,
+    minWidth: 0,
+    marginTop: 0,
+    marginBottom: 0,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+    fontWeight: 400,
+    fontSize: text.title,
+    lineHeight: 1.1,
+    letterSpacing: '-0.01em',
+  },
+  choice: {
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.choice,
+    width: '100%',
+    height: heights.choice,
+    borderTopWidth: sizes.line,
+    borderTopStyle: 'solid',
+    borderTopColor: { default: colors.faint, ':first-of-type': colors.strong },
+    color: colors.ink,
+  },
+  words: {
+    fontFamily: fonts.display,
+    fontSize: text.name,
+    lineHeight: 1,
+    letterSpacing: '0.01em',
+  },
+  figures: {
+    fontFamily: fonts.mono,
+    fontSize: text.figure,
+    letterSpacing: '0.02em',
+  },
+  quiet: { color: colors.quiet },
+  fields: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr)',
+    gap: space.form,
+  },
+  field: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr)',
+    gap: space.label,
+    margin: 0,
+    padding: 0,
+    borderWidth: 0,
+    lineHeight: 1,
+  },
+  legend: {
+    marginBottom: space.label,
+    padding: 0,
+  },
+  box: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: space.label,
+    boxSizing: 'border-box',
+    height: heights.field,
+    paddingInline: space.field,
+    backgroundImage: glass.fill,
+    boxShadow: {
+      default: glass.glow,
+      ':focus-within': chosen.glow,
+    },
+  },
+  input: {
+    flexGrow: 1,
+    minWidth: 0,
+    width: 0,
+    height: '100%',
+    padding: 0,
+    borderWidth: 0,
+    outlineStyle: 'none',
+    backgroundColor: 'transparent',
+    color: colors.ink,
+  },
+  options: {
+    display: 'flex',
+    gap: space.pills,
+  },
+  option: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    height: heights.pill,
+    paddingInline: space.pill,
+    fontWeight: 700,
+    cursor: 'pointer',
+    outline: { default: 'none', ':has(:focus-visible)': `${sizes.line} solid ${colors.strong}` },
+  },
+  chosen: {
+    color: colors.ink,
+    backgroundImage: chosen.fill,
+    boxShadow: chosen.glow,
+  },
+  radio: {
+    position: 'absolute',
+    opacity: 0,
+    pointerEvents: 'none',
+  },
+  total: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    height: heights.button,
+    marginTop: 0,
+    marginBottom: 0,
+    borderTopWidth: sizes.line,
+    borderTopStyle: 'solid',
+    borderTopColor: colors.strong,
+  },
+  icon: {
+    flexShrink: 0,
+    width: sizes.icon,
+    height: sizes.icon,
+  },
+  small: {
+    width: sizes.chevron,
+    height: sizes.chevron,
+    color: colors.quiet,
+  },
+  address: { fontSize: text.address },
+  pick: {
+    flexGrow: 1,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    height: '100%',
+    color: colors.ink,
+  },
+  results: {
+    display: 'grid',
+    marginTop: space.choice,
+  },
+  result: {
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.choice,
+    height: heights.field,
+    marginInline: `calc(-1 * ${space.field})`,
+    paddingInline: space.field,
+    color: colors.ink,
+    backgroundImage: { default: 'none', ':hover': glass.fill },
+    boxShadow: { default: 'none', ':hover': glass.glow },
+  },
+  coin: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: space.choice,
+    height: heights.coin,
+  },
+  lines: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr)',
+    flexGrow: 1,
+    minWidth: 0,
+    gap: space.lines,
+  },
+  owned: {
+    fontSize: text.coin,
+    letterSpacing: '0.01em',
+  },
+  soft: { color: colors.soft },
+  clip: {
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  },
+  actions: {
+    display: 'grid',
+    gap: space.button,
+  },
+  remove: {
+    alignItems: 'center',
+    justifySelf: 'center',
+    height: heights.button,
+    paddingInline: space.field,
+    color: colors.warm,
+    fontWeight: 700,
+  },
+  note: {
+    marginTop: 0,
+    marginBottom: 0,
+    color: colors.warm,
   },
 })

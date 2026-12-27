@@ -1,10 +1,11 @@
 import * as stylex from '@stylexjs/stylex'
 import { fonts } from '@salad/fonts/fonts.stylex'
-import { money } from './money'
+import { money, quantity } from './money'
+import type { Asset } from './panel'
 import { settings } from './settings'
 import { chosen, colors, sizes } from './theme.stylex'
 
-type Account = { id: string; connection: string | null; institution: string | null; site: string | null; name: string; mask: string | null; type: string; amount: number }
+type Account = Asset & { institution: string | null; site: string | null; mask: string | null; type: string }
 
 const sum = (accounts: Account[]) => accounts.reduce((total, { amount }) => total + amount, 0)
 
@@ -12,7 +13,14 @@ const owed = ({ type }: Account) => settings.kinds[type]?.owed ?? false
 
 const title = ({ institution, name }: Account) => institution ?? name
 
-const bank = ({ institution }: Account) => institution ?? settings.unlinked
+const bank = ({ institution, address }: Account) => institution ?? (address ? settings.wallet : settings.unlinked)
+
+const linked = ({ connection, address }: Account) => connection && !address
+
+const about = (account: Account) => {
+  if (account.held) return `${quantity.format(Number(account.held))} ${account.ticker}`
+  return linked(account) ? account.institution && account.name : settings.unlinked
+}
 
 const rank = <Item extends { amount: number }>(items: Item[], keys: string[], name: (item: Item) => string, sign = 1) =>
   items.toSorted((a, b) =>
@@ -72,16 +80,15 @@ export function Breakdown({
       </span>
     )
   const line = (account: Account) => {
-    const { id, connection, institution, site, name, mask, amount } = account
-    const Row = connection ? 'div' : 'button'
+    const { id, site, mask, amount } = account
+    const Row = linked(account) ? 'div' : 'button'
     return (
-      <Row key={id} onClick={connection ? undefined : () => edit(account)} {...stylex.props(!connection && styles.plain, styles.row, styles.account)}>
+      <Row key={id} onClick={linked(account) ? undefined : () => edit(account)} {...stylex.props(!linked(account) && styles.plain, styles.row, styles.account)}>
         {badge(site, title(account))}
         <span {...stylex.props(styles.lines, styles.grow)}>
           <span {...stylex.props(styles.name, styles.clip)}>{title(account)}</span>
           <span {...stylex.props(styles.sub, styles.label, styles.small, styles.quiet)}>
-            {institution && <span {...stylex.props(styles.clip)}>{name}</span>}
-            {!connection && settings.unlinked}
+            <span {...stylex.props(styles.clip)}>{about(account)}</span>
             {digits(mask)}
           </span>
         </span>
@@ -153,12 +160,12 @@ export function Breakdown({
                   )}
                   {rows.map((account) => {
                     if (rows.length === 1) return line(account)
-                    const Row = account.connection ? 'div' : 'button'
+                    const Row = linked(account) ? 'div' : 'button'
                     return (
                       <Row
                         key={account.id}
-                        onClick={account.connection ? undefined : () => edit(account)}
-                        {...stylex.props(!account.connection && styles.plain, styles.row, styles.member, styles.quiet)}
+                        onClick={linked(account) ? undefined : () => edit(account)}
+                        {...stylex.props(!linked(account) && styles.plain, styles.row, styles.member, styles.quiet)}
                       >
                         <span {...stylex.props(styles.sub, styles.label, styles.small, styles.grow)}>
                           <span {...stylex.props(styles.clip)}>{account.name}</span>

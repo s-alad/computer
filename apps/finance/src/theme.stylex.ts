@@ -14,6 +14,8 @@ export const colors = stylex.defineVars({
 export const sizes = stylex.defineVars({
   line: '1px',
   tick: '6px',
+  icon: '18px',
+  chevron: '12px',
   tile: '32px',
   edge: '3px',
   inset: '16px',
@@ -37,7 +39,9 @@ const phone = '@media (max-width: 600px)'
 export const text = stylex.defineVars({
   label: '11px',
   figure: '15px',
+  coin: '17px',
   name: '19px',
+  address: { default: '13px', [phone]: '11px' },
   title: { default: '34px', [phone]: '26px' },
 })
 
@@ -46,12 +50,14 @@ export const heights = stylex.defineVars({
   heading: '36px',
   button: '44px',
   field: '52px',
+  coin: '56px',
   choice: '64px',
 })
 
 export const space = stylex.defineVars({
   pills: { default: '4px', [phone]: '0px' },
   pill: { default: '14px', [phone]: '9px' },
+  lines: '7px',
   button: '8px',
   label: '10px',
   choice: '12px',

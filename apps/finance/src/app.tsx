@@ -198,6 +198,7 @@ function Worth({ user }: { user: string }) {
       <Panel
         open={panel.open}
         asset={panel.asset}
+        assets={accounts.data}
         bank={() => {
           setPanel({ open: false })
           started.mutate()
