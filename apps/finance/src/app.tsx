@@ -13,7 +13,7 @@ import { Breakdown } from './breakdown'
 import { Figure } from './figure'
 import { History } from './history'
 import { settings } from './settings'
-import { colors } from './theme.stylex'
+import { colors, sizes } from './theme.stylex'
 
 const { api } = hc<Api>('/', { headers: async () => ({ authorization: `Bearer ${await pass()}` }) })
 
@@ -68,7 +68,7 @@ function Worth({ user }: { user: string }) {
     },
   })
   const connect = useMutation({
-    mutationFn: (token: string) => api.connect.$post({ json: { token } }),
+    mutationFn: async (json: Parameters<typeof api.connect.$post>[0]['json']) => (await api.connect.$post({ json })).status,
     onSuccess: () => {
       window.history.replaceState(null, '', location.pathname)
       return queries.invalidateQueries()
@@ -78,8 +78,8 @@ function Worth({ user }: { user: string }) {
   const { open, ready } = usePlaidLink({
     token,
     ...(returned && { receivedRedirectUri: location.href }),
-    onSuccess: (token) => {
-      if (token) connect.mutate(token)
+    onSuccess: (token, { institution, accounts }) => {
+      if (token) connect.mutate({ token, bank: institution?.name ?? '', accounts: accounts.map(({ name, mask }) => ({ name, mask })) })
     },
     onEvent: (event, detail) => log.info({ action: 'plaid', message: event, detail }),
   })
@@ -122,6 +122,7 @@ function Worth({ user }: { user: string }) {
         </div>
       )}
       <div {...stylex.props(styles.side)}>
+        {connect.data === 409 && <p {...stylex.props(styles.notice)}>{connect.variables.bank} is already connected</p>}
         <button onClick={() => started.mutate()} disabled={started.isPending || connect.isPending} {...stylex.props(styles.action)}>
           <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M12 4v16M4 12h16" />
@@ -205,6 +206,17 @@ const styles = stylex.create({
     cursor: 'pointer',
   },
   ink: { color: colors.ink },
+  notice: {
+    display: 'flex',
+    alignItems: 'center',
+    height: sizes.bar,
+    marginBlock: 0,
+    paddingInline: sizes.inset,
+    backgroundImage: `linear-gradient(90deg, color-mix(in srgb, ${colors.warm} 20%, transparent), color-mix(in srgb, ${colors.warm} 4%, transparent) 70%, transparent)`,
+    boxShadow: `inset ${sizes.edge} 0 0 ${colors.warm}`,
+    fontSize: sizes.title,
+    letterSpacing: sizes.track,
+  },
   chip: {
     display: 'inline-flex',
     alignItems: 'center',

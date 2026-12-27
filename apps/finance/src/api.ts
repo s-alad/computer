@@ -74,6 +74,12 @@ async function sync(owner: string) {
   )
 }
 
+const linked = z.object({
+  token: z.string(),
+  bank: z.string(),
+  accounts: z.array(z.object({ name: z.string(), mask: z.string().nullable() })),
+})
+
 const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
   .basePath('/api')
   .use(requests)
@@ -133,9 +139,18 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
     })
     return c.json({ token })
   })
-  .post('/connect', zValidator('json', z.object({ token: z.string() })), async (c) => {
+  .post('/connect', zValidator('json', linked), async (c) => {
     const owner = c.get('jwtPayload').sub
-    const { access_token: access } = await plaid.item.exchangePublicToken({ public_token: c.req.valid('json').token })
+    const { bank, accounts, token: code } = c.req.valid('json')
+    const held = await within(owner, (tx) =>
+      tx
+        .select({ name: account.name, mask: account.mask })
+        .from(account)
+        .innerJoin(connection, eq(connection.id, account.connection))
+        .where(eq(connection.institution, bank)),
+    )
+    if (held.some((mine) => accounts.some((theirs) => theirs.name === mine.name && theirs.mask === mine.mask))) return c.body(null, 409)
+    const { access_token: access } = await plaid.item.exchangePublicToken({ public_token: code })
     const [pulled, token] = await Promise.all([pull(access), seal(access)])
     await within(owner, async (tx) => {
       const [row] = await tx

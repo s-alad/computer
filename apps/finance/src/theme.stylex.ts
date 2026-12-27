@@ -16,6 +16,11 @@ export const sizes = stylex.defineVars({
   tick: '6px',
   logo: '26px',
   tile: '32px',
+  edge: '3px',
+  inset: '16px',
+  title: '17px',
+  bar: '52px',
+  track: '0.01em',
 })
 
 export const chosen = stylex.defineVars({
