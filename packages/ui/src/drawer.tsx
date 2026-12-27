@@ -2,7 +2,7 @@ import { Drawer as Base } from '@base-ui/react/drawer'
 import { useMediaQuery } from '@base-ui/react/unstable-use-media-query'
 import * as stylex from '@stylexjs/stylex'
 import type { ReactNode } from 'react'
-import { drawer, screens } from './tokens.stylex'
+import { drawer, motion, screens } from './tokens.stylex'
 
 export const Title = Base.Title
 export const Close = Base.Close
@@ -26,8 +26,6 @@ export function Drawer({ open, close, style, children }: { open: boolean; close:
   )
 }
 
-const ease = 'cubic-bezier(0.32, 0.72, 0, 1)'
-
 const styles = stylex.create({
   cover: {
     position: 'fixed',
@@ -41,8 +39,8 @@ const styles = stylex.create({
       ':is([data-starting-style], [data-ending-style])': 0,
     },
     transitionProperty: 'opacity',
-    transitionDuration: { default: drawer.speed, ':is([data-swiping])': '0ms' },
-    transitionTimingFunction: ease,
+    transitionDuration: { default: motion.speed, ':is([data-swiping])': '0ms' },
+    transitionTimingFunction: motion.ease,
   },
   viewport: {
     display: 'flex',
@@ -56,8 +54,8 @@ const styles = stylex.create({
     overscrollBehavior: 'contain',
     outlineStyle: 'none',
     transitionProperty: 'transform',
-    transitionDuration: { default: drawer.speed, ':is([data-swiping])': '0ms' },
-    transitionTimingFunction: ease,
+    transitionDuration: { default: motion.speed, ':is([data-swiping])': '0ms' },
+    transitionTimingFunction: motion.ease,
   },
   panel: {
     maxWidth: drawer.width,

@@ -3,6 +3,7 @@ import { Avatar } from '@salad/auth/avatar'
 import { authClient } from '@salad/auth/client'
 import { fonts } from '@salad/fonts/fonts.stylex'
 import { log } from '@salad/log/client'
+import { Fold } from '@salad/ui/fold'
 import mark from '@salad/ui/mark.svg'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
@@ -126,7 +127,7 @@ function Worth({ user }: { user: string }) {
       )}
       <div {...stylex.props(styles.side)}>
         {connect.data === 409 && <p {...stylex.props(styles.notice)}>{connect.variables.bank} is already connected</p>}
-        <div {...stylex.props(styles.tools)}>
+        <div>
           <div {...stylex.props(styles.top)}>
             <button onClick={() => setPanel({ open: true })} disabled={started.isPending || connect.isPending} {...stylex.props(shared.action, styles.wide)}>
               <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2">
@@ -142,8 +143,8 @@ function Worth({ user }: { user: string }) {
               </button>
             )}
           </div>
-          {sorting && (
-            <div {...stylex.props(styles.tools, styles.across)}>
+          <Fold open={sorting}>
+            <div {...stylex.props(styles.across)}>
               {Object.entries(settings.sorts).map(([key, name]) => (
                 <button
                   key={key}
@@ -171,7 +172,7 @@ function Worth({ user }: { user: string }) {
                 {settings.banked}
               </button>
             </div>
-          )}
+          </Fold>
         </div>
         {accounts.data.length > 0 && (
           <>
@@ -256,13 +257,12 @@ const styles = stylex.create({
       '@media (max-width: 900px)': 1,
     },
   },
-  tools: {
-    display: 'grid',
-    gap: space.button,
-  },
   across: {
+    display: 'grid',
     gridAutoFlow: 'column',
     gridAutoColumns: 'minmax(0, 1fr)',
+    gap: space.button,
+    marginTop: space.button,
   },
   top: {
     display: 'flex',
@@ -293,6 +293,7 @@ const styles = stylex.create({
     justifyContent: 'space-between',
     height: heights.button,
     paddingInline: space.pill,
+    outlineOffset: '-2px',
     borderWidth: '1px',
     borderStyle: 'solid',
     borderColor: colors.faint,
