@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { CSSProperties } from 'react'
-import markUrl from './assets/mark.svg'
+import markUrl from '@salad/ui/mark.svg'
 
 // Glass menu config — edit these.
 const ITEMS = ['index', 'paper', 'todo', 'stocks', 'finance']

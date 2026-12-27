@@ -10,6 +10,7 @@
   },
   "exports": {
     "./palettes": "./src/palettes.ts",
+    "./mark.svg": "./src/mark.svg",
     "./*": [
       "./src/*.tsx",
       "./src/*.ts"

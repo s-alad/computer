@@ -1,6 +1,7 @@
 import * as stylex from '@stylexjs/stylex'
 import { fonts } from '@salad/fonts/fonts.stylex'
 import { money } from './money'
+import { settings } from './settings'
 import { colors } from './theme.stylex'
 
 type Account = { id: string; institution: string | null; name: string; mask: string | null; type: string; amount: number }
@@ -8,16 +9,15 @@ type Account = { id: string; institution: string | null; name: string; mask: str
 const sum = (accounts: Account[]) => accounts.reduce((total, { amount }) => total + amount, 0)
 
 const group = (accounts: Account[]) =>
-  [...new Set(accounts.map(({ type }) => type))].map((type) => ({
-    type,
-    rows: accounts.filter((account) => account.type === type),
-  }))
+  [...new Set([...Object.keys(settings.labels), ...accounts.map(({ type }) => type)])]
+    .map((type) => ({ type, rows: accounts.filter((account) => account.type === type) }))
+    .filter(({ rows }) => rows.length)
 
 export function Breakdown({ accounts }: { accounts: Account[] }) {
   const assets = accounts.filter(({ amount }) => amount >= 0)
   const sections = [
-    { name: 'Assets', tone: styles.ink, rows: assets },
-    { name: 'Debts', tone: styles.warm, rows: accounts.filter(({ amount }) => amount < 0) },
+    { name: 'Assets', tone: styles.ink, share: true, rows: assets },
+    { name: 'Debts', tone: styles.warm, share: false, rows: accounts.filter(({ amount }) => amount < 0) },
   ].filter(({ rows }) => rows.length)
 
   return (
@@ -27,20 +27,22 @@ export function Breakdown({ accounts }: { accounts: Account[] }) {
           <span key={type} {...stylex.props(fills[index % fills.length], styles.share(sum(rows)))} />
         ))}
       </div>
-      {sections.map(({ name, tone, rows }) => (
+      {sections.map(({ name, tone, share, rows }) => (
         <div key={name}>
           <div {...stylex.props(styles.row, styles.section)}>
-            <span {...stylex.props(styles.label, styles.quiet)}>{name}</span>
+            <span {...stylex.props(styles.label, styles.small, styles.quiet)}>{name}</span>
             <span {...stylex.props(styles.amount, styles.large)}>{money(sum(rows))}</span>
           </div>
           {group(rows).map(({ type, rows: members }, index) => (
             <div key={type}>
               <div {...stylex.props(styles.row, styles.group)}>
                 <span {...stylex.props(styles.swatch, tone, fills[index % fills.length])} />
-                <span {...stylex.props(styles.label, styles.grow)}>{type}</span>
-                <span {...stylex.props(styles.amount, styles.small, styles.quiet)}>
-                  {((sum(members) / sum(rows)) * 100).toFixed(1)}%
-                </span>
+                <span {...stylex.props(styles.label, styles.bold, styles.grow)}>{settings.labels[type] ?? type}</span>
+                {share && (
+                  <span {...stylex.props(styles.amount, styles.small, styles.quiet)}>
+                    {((sum(members) / sum(rows)) * 100).toFixed(1)}%
+                  </span>
+                )}
                 <span {...stylex.props(styles.amount)}>{money(sum(members))}</span>
               </div>
               {members.map(({ id, institution, name, mask, amount }) => (
@@ -48,7 +50,10 @@ export function Breakdown({ accounts }: { accounts: Account[] }) {
                   <span {...stylex.props(styles.badge)}>{(institution ?? name).slice(0, 2)}</span>
                   <span {...stylex.props(styles.name, styles.grow)}>
                     {institution} <span {...stylex.props(styles.quiet)}>{name}</span>{' '}
-                    <span {...stylex.props(styles.amount, styles.small, styles.quiet)}>{mask}</span>
+                    <span {...stylex.props(styles.amount, styles.small, styles.quiet)}>
+                      {mask && <span {...stylex.props(styles.dots)} />}
+                      {mask}
+                    </span>
                   </span>
                   <span {...stylex.props(styles.amount, styles.soft)}>{money(amount)}</span>
                 </div>
@@ -132,6 +137,15 @@ const styles = stylex.create({
     fontSize: '14px',
     letterSpacing: '0.02em',
     whiteSpace: 'nowrap',
+  },
+  bold: { fontWeight: 700 },
+  dots: {
+    display: 'inline-block',
+    width: '6px',
+    height: '2px',
+    marginRight: '4px',
+    verticalAlign: 'middle',
+    backgroundImage: 'linear-gradient(90deg, currentColor 2px, transparent 2px 4px, currentColor 4px)',
   },
   large: { fontSize: '15px' },
   small: { fontSize: '11px' },

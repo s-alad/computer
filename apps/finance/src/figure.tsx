@@ -6,8 +6,8 @@ import { currency } from './money'
 
 const bright = () => rpalette().slice(3)
 
-export function Figure({ amount }: { amount: number }) {
-  const parts = currency.formatToParts(amount)
+export function Figure({ amount }: { amount?: number }) {
+  const parts = currency.formatToParts(amount ?? 0)
   const cut = parts.findIndex(({ type }) => type === 'decimal')
   const text = (from: number, to?: number) => parts.slice(from, to).map(({ value }) => value).join('')
 
@@ -16,10 +16,19 @@ export function Figure({ amount }: { amount: number }) {
       <Aurora palette={bright} {...stylex.props(styles.fill)} />
       <div {...stylex.props(styles.fill, styles.fine)} />
       <div {...stylex.props(styles.fill, styles.coarse)} />
-      <div {...stylex.props(styles.mask)}>
-        {text(0, cut)}
-        <span {...stylex.props(styles.cents)}>{text(cut)}</span>
-      </div>
+      {amount === undefined ? (
+        <div {...stylex.props(styles.mask, styles.blank)}>
+          {parts.find(({ type }) => type === 'currency')?.value}
+          {Array.from({ length: 6 }, (_, index) => (
+            <span key={index} {...stylex.props(styles.block, index === 3 && styles.apart)} />
+          ))}
+        </div>
+      ) : (
+        <div {...stylex.props(styles.mask)}>
+          {text(0, cut)}
+          <span {...stylex.props(styles.cents)}>{text(cut)}</span>
+        </div>
+      )}
     </div>
   )
 }
@@ -55,6 +64,19 @@ const styles = stylex.create({
     lineHeight: 1,
     letterSpacing: '-0.02em',
     whiteSpace: 'nowrap',
+  },
+  blank: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.07em',
+  },
+  block: {
+    width: '0.46em',
+    height: '0.7em',
+    backgroundColor: '#ffffff',
+  },
+  apart: {
+    marginLeft: '0.16em',
   },
   cents: {
     fontSize: '0.42em',
