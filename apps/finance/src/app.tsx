@@ -102,15 +102,7 @@ function Worth({ user }: { user: string }) {
       {accounts.data.length > 0 && (
         <div>
           {kind && (
-            <p {...stylex.props(shared.label, styles.heading, styles.row, styles.ink)}>
-              {settings.kinds[kind]?.label ?? kind}
-              <button onClick={() => setFocus(undefined)} {...stylex.props(shared.label, styles.chip)}>
-                <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M5 5l14 14M19 5L5 19" />
-                </svg>
-                Show everything
-              </button>
-            </p>
+            <p {...stylex.props(shared.label, styles.heading, styles.ink)}>{settings.kinds[kind]?.label ?? kind}</p>
           )}
           <button
             aria-label={hidden ? 'Show balances' : 'Hide balances'}
@@ -323,18 +315,6 @@ const styles = stylex.create({
     boxShadow: `inset ${sizes.edge} 0 0 ${colors.warm}`,
     fontSize: sizes.title,
     letterSpacing: sizes.track,
-  },
-  chip: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '6px',
-    paddingBlock: '4px',
-    paddingInlineStart: '6px',
-    paddingInlineEnd: '8px',
-    borderWidth: 0,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    color: colors.soft,
-    cursor: 'pointer',
   },
   updated: {
     justifySelf: 'start',
