@@ -131,15 +131,20 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
     c.json(
       await within(c.get('jwtPayload').sub, async (tx) => {
         const { rows } = await tx.execute<{ day: string; type: string; amount: string }>(sql`
-          select to_char(series.day, 'YYYY-MM-DD') as day, ${account.type} as type, sum(latest.amount) as amount
+          select to_char(series.day, 'YYYY-MM-DD') as day, held.type, sum(latest.amount) as amount
           from generate_series((select min(${balance.day}) from ${balance}), current_date, interval '1 day') as series(day)
-          cross join ${account}
+          cross join (
+            select ${account.id} as id, ${account.type} as type,
+              ${account.connection} is null or min(${balance.day}) = min(min(${balance.day})) over (partition by ${account.connection}) as original
+            from ${account} join ${balance} on ${balance.account} = ${account.id}
+            group by ${account.id}
+          ) as held
           cross join lateral (
             select ${balance.amount} as amount from ${balance}
-            where ${balance.account} = ${account.id}
+            where ${balance.account} = held.id and (${balance.day} <= series.day or held.original)
             order by ${balance.day} <= series.day desc, abs(${balance.day} - series.day::date) limit 1
           ) as latest
-          group by series.day, ${account.type} order by series.day
+          group by series.day, held.type order by series.day
         `)
         return rows
       }),
