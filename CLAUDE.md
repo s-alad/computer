@@ -20,6 +20,7 @@
 - OUR PACKAGES OWN THEIR CONCERNS. Apps import from the package that owns the concern, such as the database or auth package, and never import the library behind it directly.
 - DO NOT SCATTER HARDCODED VALUES. Take a value from the source that owns it. When a fixed value makes sense, put it in one easy to read settings file, never inline in the code.
 - MOCKUPS ARE THE CONTRACT. Build every screen and state a mockup shows, one to one. Reopen the mockup while building. Before reporting a screen done, put a screenshot of it next to its mockup and list every difference. Never leave out something a mockup shows without my yes to a picture of the result.
+- WALK THE LIFE OF THE DATA. Before building anything that computes or shows a value, list what happens when its data is new, added later, missing, zero, negative, duplicated, stale or removed. Say how each case is handled, show me that list with the plan, and test with data like that, not only the tidy case.
 
 ## Working with me
 
