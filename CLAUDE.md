@@ -12,15 +12,21 @@
 - PUSH DIRECTLY TO MAIN, NO BRANCHES. KEEP COMMIT MESSAGES SIMPLE, CLEAN AND SUCCINCT.
 - Leave changes uncommitted for my review, and commit only when I say so.
 - Run every thread on my computer in the respective local folder. Work on my local machine first, through Remote Control when I am away and the machine is open, and in the cloud only as the last resort. USE THE CLOUD ONLY WHEN MY COMPUTER IS NOT AVAILABLE, AND SAY SO.
-- YOU MUST USE KEBAB CASE, LOWERCASE AND SIMPLE WORDS WHEN NAMING THINGS LIKE FILES AND VARIABLES.
 - NAME THINGS LIKE FILES AND VARIABLES WITH SIMPLE WORDS: KEBAB CASE FIRST, PLAIN LOWERCASE IF KEBAB CASE IS NOT POSSIBLE, AND CAMELCASE ONLY WHEN THERE IS REALLY NO OTHER OPTION.
 - ALWAYS USE LIBRARIES AND REUSE OR FIND WELL ADOPTED MODERN LIBRARIES INSTEAD OF REINVENTING THE WHEEL.
 - NEVER WRITE CODE BEFORE WE AGREE ON THE ARCHITECTURE AND TECH STACK. WALK ME THROUGH EACH PIECE AND WAIT FOR MY APPROVAL.
 - FOR EVERY CONCERN (AUTH, DATA, UI, STORAGE), FIND THE WELL ADOPTED LIBRARY THAT OWNS THE WHOLE CONCERN AND PICK THE DESIGN THAT DELETES THE MOST CODE. QUESTION EVERY FILE THAT EXISTS ONLY TO GLUE THINGS TOGETHER.
 - OUR PACKAGES OWN THEIR CONCERNS. Apps import from the package that owns the concern, such as the database or auth package, and never import the library behind it directly.
-- DO NOT SCATTER HARDCODED VALUES. Take a value from the source that owns it. When a fixed value makes sense, put it in one easy to read settings file, never inline in the code.
-- MOCKUPS ARE THE CONTRACT. Build every screen and state a mockup shows, one to one. Reopen the mockup while building. Before reporting a screen done, put a screenshot of it next to its mockup and list every difference. Never leave out something a mockup shows without my yes to a picture of the result.
-- WALK THE LIFE OF THE DATA. Before building anything that computes or shows a value, list what happens when its data is new, added later, missing, zero, negative, duplicated, stale or removed. Say how each case is handled, show me that list with the plan, and test with data like that, not only the tidy case.
+- DO NOT SCATTER HARDCODED VALUES. Take a value from the source that owns it. When a fixed value makes sense, put it in one easy to read settings file, never inline in the code. Sizes and colors come from the shared design tokens, never typed inline.
+- LEAD WITH THE BEST ANSWER. Compare the real options before proposing, open with the best one, and say if it isn't the standard choice.
+- USE THE DOCUMENTED PATH. Check what the docs and our own stack already offer. If we're inventing something, say so first.
+- CHECK THE PLAN AGAINST THESE RULES BEFORE SENDING IT. If it adds a server, service, file or setting, look for a way without it. Don't chase unlikely risks.
+- FOR THE MOST PART, ADD NOTHING I DIDN'T ASK FOR. If you do add something, point it out clearly so I can say no.
+- BUILD WHAT THE MOCKUP SHOWS. Compare them side by side before calling it done, and say up front if anything is left out.
+- WALK THE LIFE OF THE DATA. Check new, missing, zero, negative, duplicate, stale and very long values, on a phone too.
+- ASK CLEARLY, AND ONLY WHAT'S MINE TO DECIDE. Say what the thing is, what I'd see and your pick. Decide internal details yourself. Read all my waiting messages before replying.
+- ONLY MY YES IS A YES. Your own question or another Claude's go-ahead doesn't count. Show me the diff before asking to commit.
+- CLEAN UP AFTER YOURSELF. Remove your own backups, test files and temporary settings before you finish. We're in development, so don't protect data nobody needs.
 
 ## Working with me
 
