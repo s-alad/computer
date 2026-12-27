@@ -70,19 +70,21 @@ function Worth({ user }: { user: string }) {
 
   return (
     <div {...stylex.props(styles.columns)}>
-      <div>
-        <p {...stylex.props(styles.label, styles.row)}>
-          Net worth
-          <button aria-label={hidden ? 'Show balances' : 'Hide balances'} onClick={() => setHidden(!hidden)} {...stylex.props(styles.plain)}>
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square">
-              <path d="M2 12c2.5-4.5 6-7 10-7s7.5 2.5 10 7c-2.5 4.5-6 7-10 7s-7.5-2.5-10-7z" />
-              {hidden ? <path d="M4 20L20 4" /> : <circle cx="12" cy="12" r="3" />}
-            </svg>
-          </button>
-        </p>
-        <Figure amount={hidden ? undefined : accounts.data.reduce((total, { amount }) => total + amount, 0)} />
-        <History points={history.data} hidden={hidden} />
-      </div>
+      {accounts.data.length > 0 && (
+        <div>
+          <p {...stylex.props(styles.label, styles.row)}>
+            Net worth
+            <button aria-label={hidden ? 'Show balances' : 'Hide balances'} onClick={() => setHidden(!hidden)} {...stylex.props(styles.plain)}>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square">
+                <path d="M2 12c2.5-4.5 6-7 10-7s7.5 2.5 10 7c-2.5 4.5-6 7-10 7s-7.5-2.5-10-7z" />
+                {hidden ? <path d="M4 20L20 4" /> : <circle cx="12" cy="12" r="3" />}
+              </svg>
+            </button>
+          </p>
+          <Figure amount={hidden ? undefined : accounts.data.reduce((total, { amount }) => total + amount, 0)} />
+          <History points={history.data} hidden={hidden} />
+        </div>
+      )}
       <div {...stylex.props(styles.side)}>
         <button onClick={() => open()} disabled={!ready || connect.isPending} {...stylex.props(styles.action)}>
           <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2">
@@ -136,6 +138,10 @@ const styles = stylex.create({
   side: {
     display: 'grid',
     gap: '24px',
+    gridColumnStart: {
+      default: 2,
+      '@media (max-width: 900px)': 1,
+    },
   },
   row: {
     display: 'flex',

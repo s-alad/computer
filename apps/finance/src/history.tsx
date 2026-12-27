@@ -29,37 +29,28 @@ export function History({ points, hidden }: { points: Point[]; hidden: boolean }
 
   return (
     <>
-      {shown.length > 0 && (
-        <p {...stylex.props(styles.figures, styles.change)}>
-          <span {...stylex.props(styles.tone, change < 0 && styles.down)}>
-            <svg viewBox="0 0 10 10" width="9" height="9" {...stylex.props(change < 0 && styles.flip)}>
-              <path d="M5 1l4.5 8h-9z" fill="currentColor" />
-            </svg>
-            {!hidden && currency.format(Math.abs(change))}
-          </span>
-          <span {...stylex.props(styles.tone, change < 0 && styles.down)}>
-            {change < 0 ? '−' : '+'}
-            {(first ? Math.abs(change / first) * 100 : 0).toFixed(2)}%
-          </span>
-          <span {...stylex.props(styles.label)}>{words}</span>
-        </p>
-      )}
-      <div {...stylex.props(styles.frame, shown.length === 0 && styles.spaced)}>
-        {shown.length > 0 && (
-          <Window style={styles.plot}>
-            <Chart values={values} />
-          </Window>
-        )}
+      <p {...stylex.props(styles.figures, styles.change)}>
+        <span {...stylex.props(styles.tone, change < 0 && styles.down)}>
+          <svg viewBox="0 0 10 10" width="9" height="9" {...stylex.props(change < 0 && styles.flip)}>
+            <path d="M5 1l4.5 8h-9z" fill="currentColor" />
+          </svg>
+          {!hidden && currency.format(Math.abs(change))}
+        </span>
+        <span {...stylex.props(styles.tone, change < 0 && styles.down)}>
+          {change < 0 ? '−' : '+'}
+          {(first ? Math.abs(change / first) * 100 : 0).toFixed(2)}%
+        </span>
+        <span {...stylex.props(styles.label)}>{words}</span>
+      </p>
+      <div {...stylex.props(styles.frame)}>
+        <Window style={styles.plot}>
+          <Chart values={values} />
+        </Window>
         {[25, 50, 75].map((top) => (
           <i key={top} {...stylex.props(styles.rule, styles.at(`${top}%`))} />
         ))}
         <i {...stylex.props(styles.cross, styles.left)} />
         <i {...stylex.props(styles.cross, styles.right)} />
-        {shown.length === 0 && (
-          <p {...stylex.props(styles.empty)}>
-            <span {...stylex.props(styles.patch)}>Your history starts the day you connect.</span>
-          </p>
-        )}
         {!hidden &&
           high !== low &&
           [
@@ -77,23 +68,19 @@ export function History({ points, hidden }: { points: Point[]; hidden: boolean }
               {compact.format(values[index]!)}
             </span>
           ))}
-        {shown.length > 0 && <i {...stylex.props(styles.now, styles.at(`${level(values, values.at(-1)!) * 100}%`))} />}
+        <i {...stylex.props(styles.now, styles.at(`${level(values, values.at(-1)!) * 100}%`))} />
       </div>
-      {shown.length > 0 && (
-        <>
-          <p {...stylex.props(styles.label, styles.dates)}>
-            <span>{short(shown[0]!.day)}</span>
-            <span>{short(shown.at(-1)!.day)}</span>
-          </p>
-          <nav {...stylex.props(styles.ranges)}>
-            {Object.keys(settings.ranges).map((name) => (
-              <button key={name} onClick={() => setRange(name)} {...stylex.props(styles.label, styles.tab, name === range && styles.on)}>
-                {name}
-              </button>
-            ))}
-          </nav>
-        </>
-      )}
+      <p {...stylex.props(styles.label, styles.dates)}>
+        <span>{short(shown[0]!.day)}</span>
+        <span>{short(shown.at(-1)!.day)}</span>
+      </p>
+      <nav {...stylex.props(styles.ranges)}>
+        {Object.keys(settings.ranges).map((name) => (
+          <button key={name} onClick={() => setRange(name)} {...stylex.props(styles.label, styles.tab, name === range && styles.on)}>
+            {name}
+          </button>
+        ))}
+      </nav>
     </>
   )
 }
@@ -137,7 +124,6 @@ const styles = stylex.create({
     borderBottomStyle: 'solid',
     borderBottomColor: colors.strong,
   },
-  spaced: { marginTop: '68px' },
   plot: {
     height: '100%',
     shapeRendering: 'crispEdges',
@@ -163,22 +149,6 @@ const styles = stylex.create({
   },
   left: { left: '-4px' },
   right: { right: '-4px' },
-  empty: {
-    position: 'absolute',
-    insetInline: 0,
-    top: '50%',
-    margin: 0,
-    transform: 'translateY(-50%)',
-    textAlign: 'center',
-    color: colors.quiet,
-    fontSize: '20px',
-    letterSpacing: '0.01em',
-  },
-  patch: {
-    paddingBlock: '6px',
-    paddingInline: '16px',
-    backgroundColor: colors.ground,
-  },
   extreme: {
     position: 'absolute',
     paddingBlock: '3px',
