@@ -25,18 +25,18 @@ export default defineRailway(() => {
     preDeploy: ['pnpm --filter @salad/db db:migrate', 'pnpm --filter @salad/db db:logins'],
     env: {
       DATABASE_URL: db.env.DATABASE_URL,
-      BETTER_AUTH_SECRET: { generator: '${{secret(64)}}', isSealed: true },
+      BETTER_AUTH_SECRET: preserve(),
       BETTER_AUTH_URL: 'https://auth.salad.computer',
       AUTH_RPID: apps.index,
       TRUSTED_ORIGINS: Object.values(apps).map((host) => `https://${host}`).join(','),
-      FINANCE_DB_PASSWORD: { generator: '${{secret(48, "abcdef0123456789")}}', isSealed: true },
+      FINANCE_DB_PASSWORD: preserve(),
     },
   })
 
   const finance = site('finance', {
     DATABASE_URL: `postgresql://finance:${auth.env.FINANCE_DB_PASSWORD}@${db.env.PGHOST}:${db.env.PGPORT}/${db.env.PGDATABASE}`,
     BETTER_AUTH_URL: auth.env.BETTER_AUTH_URL,
-    SEAL_KEY: { generator: '${{secret(64)}}', isSealed: true },
+    SEAL_KEY: preserve(),
     PLAID_URL: 'https://production.plaid.com',
     PLAID_CLIENT_ID: preserve(),
     PLAID_SECRET: preserve(),
