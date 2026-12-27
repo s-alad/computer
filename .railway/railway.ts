@@ -22,7 +22,7 @@ export default defineRailway(() => {
   const auth = service('auth', {
     source,
     start: 'pnpm --filter @salad/api-auth start',
-    preDeploy: ['pnpm --filter @salad/db db:migrate', 'pnpm --filter @salad/db db:logins'],
+    preDeploy: 'pnpm --filter @salad/db db:migrate && pnpm --filter @salad/db db:logins',
     env: {
       DATABASE_URL: db.env.DATABASE_URL,
       BETTER_AUTH_SECRET: preserve(),
