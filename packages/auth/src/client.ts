@@ -1,7 +1,6 @@
 import { createAuthClient } from 'better-auth/react'
 import { passkeyClient } from '@better-auth/passkey/client'
-
-const url = import.meta.env.DEV ? 'http://auth.salad.localhost:3001' : 'https://auth.salad.computer'
+import { url } from './url'
 
 export const authClient = createAuthClient({ baseURL: url, plugins: [passkeyClient()] })
 

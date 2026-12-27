@@ -1,4 +1,4 @@
-import { betterAuth } from 'better-auth'
+import { betterAuth, type BetterAuthOptions } from 'better-auth'
 import { jwt, openAPI } from 'better-auth/plugins'
 import { passkey } from '@better-auth/passkey'
 import { drizzleAdapter } from '@better-auth/drizzle-adapter'
@@ -9,12 +9,14 @@ export interface AuthConfig {
   db: Db
   trustedOrigins: string[]
   rpID: string
+  logger: NonNullable<BetterAuthOptions['logger']>
 }
 
 export function createAuth(cfg: AuthConfig) {
   return betterAuth({
     database: drizzleAdapter(cfg.db, { provider: 'pg', schema }),
     trustedOrigins: cfg.trustedOrigins,
+    logger: cfg.logger,
     plugins: [
       passkey({
         rpID: cfg.rpID,

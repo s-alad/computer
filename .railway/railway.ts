@@ -12,7 +12,7 @@ const site = (name: keyof typeof apps, env = {}) =>
   service(name, {
     source,
     build: `pnpm --filter @salad/${name} build`,
-    start: `pnpm --filter @salad/${name} start`,
+    start: `pnpm --silent --filter @salad/${name} start`,
     env: { ORIGIN: `https://${apps[name]}`, ...env },
   })
 
@@ -21,8 +21,8 @@ export default defineRailway(() => {
 
   const auth = service('auth', {
     source,
-    start: 'pnpm --filter @salad/api-auth start',
-    preDeploy: 'pnpm --filter @salad/db db:migrate && pnpm --filter @salad/db db:logins',
+    start: 'pnpm --silent --filter @salad/api-auth start',
+    preDeploy: 'pnpm --silent --filter @salad/db db:migrate && pnpm --silent --filter @salad/db db:logins',
     env: {
       DATABASE_URL: db.env.DATABASE_URL,
       BETTER_AUTH_SECRET: preserve(),
