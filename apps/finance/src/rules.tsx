@@ -7,6 +7,7 @@ import { monthly, move, short, today } from './dates'
 import { label, sentence, sides, sum, type Charge, type Stream } from './flows'
 import { Fact, Field, Form, Heading, Icon, Options, Remove, Save, Total, Value } from './form'
 import { Mask, Row } from './list'
+import { useLogo } from './logo'
 import { money } from './money'
 import { settings } from './settings'
 import { styles } from './shared'
@@ -37,13 +38,16 @@ export function Rule({ rows, heading, merchant, show }: { rows: Charge[]; headin
     () => {},
     'charges',
   )
+  const logo = useLogo({ id: first?.group ?? '', name: first?.name ?? '', site: rows.find(({ site }) => site)?.site, list: 'charges' })
   if (!first) return null
+  if (logo.search) return logo.search
 
   return (
     <>
       <Heading title={first.name} />
       <div {...stylex.props(styles.fields)}>
         {!merchant && <Name value={first.label} hint={first.memo ?? first.name} save={(label) => save.mutate({ label })} />}
+        {logo.field}
         <Field label="Category">
           <select value={first.category} onChange={(event) => save.mutate({ category: event.target.value })} {...stylex.props(text.name, tones.ink, styles.input, local.select)}>
             {[...new Set([first.category, ...categories])].map((name) => (
@@ -114,12 +118,15 @@ export function Target({ category, goal, close }: { category: string | undefined
 export function Billing({ stream, close }: { stream: Stream; close: () => void }) {
   const flip = useSave(() => parseResponse(api.streams.$put({ json: { id: stream.id, hidden: !stream.hidden } })), close, 'streams')
   const name = useSave((label: string) => parseResponse(api.streams.$put({ json: { id: stream.id, label } })), () => {}, 'streams')
+  const logo = useLogo({ id: stream.group, name: stream.name, site: stream.site, list: 'streams' })
+  if (logo.search) return logo.search
 
   return (
     <>
       <Heading title={stream.name} />
       <div {...stylex.props(styles.fields)}>
         <Name value={stream.label} hint={stream.paid[0]?.memo ?? stream.name} save={(label) => name.mutate(label)} />
+        {logo.field}
         <div>
           <Fact label="From">
             {[stream.bank, stream.account].filter(Boolean).join(' ')} {stream.mask && <Mask mask={stream.mask} />}

@@ -9,9 +9,7 @@ import { settings } from './settings'
 type Account = Asset & {
   institution: string | null
   mask: string | null
-  coin: string | null
   network: string | null
-  logo: string | null
   late: string | undefined
 }
 
@@ -20,8 +18,6 @@ const sum = (accounts: Account[]) => accounts.reduce((total, { amount }) => tota
 const owed = ({ type }: Account) => settings.kinds[type]?.owed ?? false
 
 const title = ({ institution, name }: Account) => institution ?? name
-
-const bundled = ({ id, institution, logo, coin }: Account) => institution ?? logo ?? coin ?? id
 
 const linked = ({ connection, address }: Account) => connection && !address
 
@@ -77,9 +73,9 @@ export function Breakdown({
   const keys = [...new Set([...order, ...Object.keys(settings.sorts)])]
   const bundle = (rows: Account[], sign: number) =>
     rank(
-      [...new Set(rows.map(bundled))].map((key) => {
+      [...new Set(rows.map(({ bundle }) => bundle))].map((key) => {
         const members = rank(
-          rows.filter((row) => bundled(row) === key),
+          rows.filter(({ bundle }) => bundle === key),
           order.length > 1 ? keys.toReversed() : keys,
           line,
           sign,

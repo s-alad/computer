@@ -12,7 +12,6 @@ export const connection = finance.table(
     id: uuid('id').primaryKey().defaultRandom(),
     owner: owner(),
     institution: text('institution'),
-    site: text('site'),
     token: text('token'),
     address: text('address'),
     removed: text('removed')
@@ -41,7 +40,6 @@ export const account = finance.table(
     network: text('network'),
     logo: text('logo'),
     context: text('context').notNull().default(''),
-    site: text('site'),
   },
   (table) => [unique().on(table.connection, table.coin), own()],
 )
@@ -72,7 +70,6 @@ export const transaction = finance.table(
     name: text('name').notNull(),
     memo: text('memo'),
     merchant: text('merchant').notNull(),
-    site: text('site'),
     broad: text('broad'),
     fine: text('fine'),
     pending: boolean('pending').notNull(),
@@ -90,6 +87,16 @@ export const merchant = finance.table(
     id: text('id').notNull(),
     category: text('category'),
     counted: boolean('counted'),
+  },
+  (table) => [primaryKey({ columns: [table.owner, table.id] }), own()],
+)
+
+export const logo = finance.table(
+  'logo',
+  {
+    owner: owner(),
+    id: text('id').notNull(),
+    site: text('site'),
   },
   (table) => [primaryKey({ columns: [table.owner, table.id] }), own()],
 )

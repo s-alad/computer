@@ -4,9 +4,10 @@ import { looks, text, tones } from '@salad/ui/styles'
 import { useMutation } from '@tanstack/react-query'
 import { parseResponse } from 'hono/client'
 import { useState } from 'react'
-import { api, branded, useSave } from './client'
+import { api, useSave } from './client'
 import { Coins, Crypto, Held } from './coins'
-import { Choice, Field, Form, Heading, Icon, Options, Remove, Result, Save, Search, Total, Value } from './form'
+import { Choice, Field, Form, Heading, Options, Remove, Save, Total, Value } from './form'
+import { useLogo } from './logo'
 import { settings } from './settings'
 import { styles } from './shared'
 
@@ -23,7 +24,9 @@ export type Asset = {
   name: string
   type: string
   context: string
+  bundle: string
   site: string | null
+  logo: string | null
   ticker: string | null
   held: string | null
   amount: number
@@ -167,46 +170,25 @@ function Edit({ asset, close }: { asset: Asset; close: () => void }) {
   const [amount, setAmount] = useState<number | null>(held ?? Math.abs(asset.amount))
   const [name, setName] = useState(asset.name)
   const [context, setContext] = useState(asset.context)
-  const [site, setSite] = useState(asset.site)
-  const [picking, setPicking] = useState(false)
+  const [site, setSite] = useState<string | null>(null)
+  const logo = useLogo({ ...asset, id: asset.bundle, site: asset.site ?? site })
   const param = { id: asset.id }
   const save = useSave(() => parseResponse(api.assets[':id'].$put({ param, json: { name, context, site, amount } })), close)
   const remove = useSave(() => parseResponse(api.assets[':id'].$delete({ param })), close)
-  const pick = (site: string | null) => {
-    setSite(site)
-    setPicking(false)
-  }
-  if (picking) {
-    return (
-      <Search
-        title="Logo"
-        hint="Search companies"
-        find={(text) => parseResponse(api.logos.$get({ query: { text } }))}
-        back={() => setPicking(false)}
-        empty={site && <Result name="No logo" pick={() => pick(null)} />}
-      >
-        {({ name, domain }) => <Result key={domain} site={domain} name={name} label={domain} pick={() => pick(domain)} />}
-      </Search>
-    )
-  }
+  if (logo.search) return logo.search
 
   return (
     <Form title={asset.name} save={() => save.mutate()}>
       {held === undefined ? (
         <>
           <Name value={name} change={setName} />
-          <Field label="Logo">
-            <button type="button" onClick={() => setPicking(true)} {...stylex.props(text.name, tones.ink, looks.plain, looks.inline, styles.pick)}>
-              {site && <img src={branded(site)} alt="" {...stylex.props(styles.tile)} />}
-              <span {...stylex.props(looks.clip, styles.found)}>{site}</span>
-              <Icon small path="M5 9l7 7 7-7" />
-            </button>
-          </Field>
+          {logo.field}
           <Context value={context} change={setContext} />
-          <Price name={name} context={context} amount={amount} change={setAmount} brand={(found) => setSite((old) => old ?? found)} />
+          <Price name={name} context={context} amount={amount} change={setAmount} brand={setSite} />
         </>
       ) : (
         <>
+          {logo.field}
           <Held ticker={asset.ticker} amount={amount} change={setAmount} />
           {held > 0 && <Total amount={((amount ?? 0) * asset.amount) / held} />}
         </>
@@ -220,12 +202,15 @@ function Edit({ asset, close }: { asset: Asset; close: () => void }) {
 }
 
 function Bank({ asset, close }: { asset: Asset; close: () => void }) {
+  const logo = useLogo({ ...asset, id: asset.bundle })
   const remove = useSave(() => parseResponse(api.assets[':id'].$delete({ param: { id: asset.id } })), close)
+  if (logo.search) return logo.search
 
   return (
     <>
       <Heading title={asset.name} />
       <div {...stylex.props(styles.fields)}>
+        {logo.field}
         <Total amount={asset.amount} />
         <Remove remove={remove} />
       </div>
@@ -234,7 +219,9 @@ function Bank({ asset, close }: { asset: Asset; close: () => void }) {
 }
 
 function Wallet({ asset, coins, close }: { asset: Asset; coins: Asset[]; close: () => void }) {
+  const logo = useLogo({ ...asset, id: asset.bundle, label: `${asset.name} logo` })
   const remove = useSave(() => parseResponse(api.wallets[':id'].$delete({ param: { id: asset.connection! } })), close)
+  if (logo.search) return logo.search
 
   return (
     <>
@@ -243,6 +230,7 @@ function Wallet({ asset, coins, close }: { asset: Asset; coins: Asset[]; close: 
         <Field label="Public address">
           <input readOnly value={asset.address ?? ''} {...stylex.props(text.figure, tones.ink, styles.input, styles.address)} />
         </Field>
+        {logo.field}
         <Coins coins={coins} />
         <Total amount={coins.reduce((total, { amount }) => total + amount, 0)} />
         <Remove remove={remove} />

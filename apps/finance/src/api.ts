@@ -1,7 +1,7 @@
 import { zValidator } from '@hono/zod-validator'
 import { guard } from '@salad/auth/guard'
 import { open, seal } from '@salad/auth/seal'
-import { account, balance, connection, owners } from '@salad/db/finance'
+import { account, balance, connection, logo, owners } from '@salad/db/finance'
 import { and, db, desc, eq, isNotNull, isNull, or, sql, within, type SQL, type Tx } from '@salad/db/index'
 import { fail, log, logger, requests } from '@salad/log/server'
 import { Hono } from 'hono'
@@ -11,6 +11,7 @@ import { z } from 'zod'
 import { budget, track } from './budget'
 import { crypto, keep, reprice } from './crypto'
 import { record, signed } from './ledger'
+import { fill, logos } from './logos'
 import { lookup } from './lookup'
 import { prices, wallet } from './okx'
 import { settings } from './settings'
@@ -37,9 +38,9 @@ const kind = z
   .max(settings.name.long)
   .transform((text) => Object.keys(settings.kinds).find((key) => settings.kinds[key]?.label.toLowerCase() === text) ?? text)
 
-const brands = z.object({ data: z.array(z.object({ name: z.string(), domain: z.string() })) })
-
 const named = (timeZone: string) => Intl.DateTimeFormat('en', { timeZone }).resolvedOptions().timeZone
+
+const bundle = sql<string>`coalesce(${connection.institution}, ${account.logo}, ${account.coin}, ${account.id}::text)`
 
 const manual = (id: string) => and(eq(account.id, id), isNull(account.connection))
 
@@ -60,8 +61,9 @@ async function pull(access: string) {
   return { accounts, item, synced: read ? new Date(read) : null, site: url ? new URL(url).hostname : null }
 }
 
-async function store(tx: Tx, owner: string, id: string, { accounts, synced, site }: Awaited<ReturnType<typeof pull>>) {
-  const [bank] = await tx.update(connection).set({ synced, site }).where(eq(connection.id, id)).returning({ removed: connection.removed })
+async function store(tx: Tx, owner: string, id: string, { accounts, item, synced, site }: Awaited<ReturnType<typeof pull>>) {
+  if (item.institution_name && site) await fill(tx, [{ owner, id: item.institution_name, site }])
+  const [bank] = await tx.update(connection).set({ synced }).where(eq(connection.id, id)).returning({ removed: connection.removed })
   const found = accounts
     .filter(({ account_id: plaid }) => !bank?.removed.includes(plaid))
     .map(({ account_id: plaid, name, mask, type, balances }) => ({
@@ -123,6 +125,7 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
   .use(guard)
   .route('/', crypto)
   .route('/', budget)
+  .route('/', logos)
   .get('/accounts', async (c) => {
     return c.json(
       await within(c.get('jwtPayload').sub, (tx) =>
@@ -131,7 +134,8 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
             id: account.id,
             connection: account.connection,
             institution: connection.institution,
-            site: sql<string | null>`coalesce(${connection.site}, ${account.site})`,
+            bundle,
+            site: logo.site,
             name: account.name,
             mask: account.mask,
             type: account.type,
@@ -139,7 +143,7 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
             coin: account.coin,
             held: account.held,
             network: account.network,
-            logo: account.logo,
+            logo: sql<string | null>`case when ${logo.id} is null then ${account.logo} end`,
             context: account.context,
             address: connection.address,
             amount: balance.amount,
@@ -148,6 +152,7 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
           .from(balance)
           .innerJoin(account, eq(account.id, balance.account))
           .leftJoin(connection, eq(connection.id, account.connection))
+          .leftJoin(logo, eq(logo.id, bundle))
           .where(or(isNull(account.connection), sql`${account.held} is distinct from 0`))
           .orderBy(balance.account, desc(balance.taken)),
       ),
@@ -236,19 +241,15 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
     const { name, context } = c.req.valid('json')
     return c.json(await lookup(name, context))
   })
-  .get('/logos', zValidator('query', z.object({ text: z.string().trim().min(1) })), async (c) => {
-    const query = new URLSearchParams({ q: c.req.valid('query').text, method: 'typeahead' })
-    const response = await fetch(`${settings.logo.search}?${query}`, { headers: { authorization: `Bearer ${process.env['LOGO']}` } })
-    return c.json(brands.parse(await response.json()).data)
-  })
   .post(
     '/assets',
     zValidator('json', thing.extend({ type: kind, amount: z.coerce.number().positive() })),
     async (c) => {
       const owner = c.get('jwtPayload').sub
-      const { amount, ...row } = c.req.valid('json')
+      const { amount, site, ...row } = c.req.valid('json')
       await within(owner, async (tx) => {
         const [added] = await tx.insert(account).values({ owner, ...row }).returning({ id: account.id })
+        if (site) await fill(tx, [{ owner, id: added!.id, site }])
         await record(tx, [{ account: added!.id, owner, amount: signed(row.type, amount) }])
       })
       return c.body(null, 204)
@@ -257,12 +258,13 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
   .put('/assets/:id', zValidator('param', asset), zValidator('json', thing.extend({ amount: z.coerce.number().nonnegative() })), async (c) => {
     const owner = c.get('jwtPayload').sub
     const { id } = c.req.valid('param')
-    const { amount, ...text } = c.req.valid('json')
+    const { amount, site, ...text } = c.req.valid('json')
     const [row] = await within(owner, (tx) => tx.select({ type: account.type, coin: account.coin }).from(account).where(manual(id)))
     const price = row?.coin ? (await prices([row.coin])).get(row.coin) : 1
     if (!row || !price) return c.notFound()
     await within(owner, async (tx) => {
       await tx.update(account).set({ ...text, ...(row.coin && { held: String(amount) }) }).where(manual(id))
+      if (site) await fill(tx, [{ owner, id, site }])
       await record(tx, [{ account: id, owner, amount: signed(row.type, amount * price) }])
     })
     return c.body(null, 204)
@@ -280,7 +282,10 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
     })
     if (bank?.last) await plaid.item.remove({ access_token: await open(bank.token!) })
     await within(owner, async (tx) => {
-      if (!bank) return tx.delete(account).where(manual(id))
+      if (!bank) {
+        await tx.delete(logo).where(eq(logo.id, id))
+        return tx.delete(account).where(manual(id))
+      }
       if (bank.last) return tx.delete(connection).where(eq(connection.id, bank.id))
       await tx.delete(account).where(eq(account.id, id))
       return tx

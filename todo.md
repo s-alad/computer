@@ -13,6 +13,7 @@ Leftovers from finished work. Work in progress stays in its thread.
 ## Next
 - Finance: switching apps
 - Finance: handle accounts that aren't in US dollars (today they are added as if they were)
+- Finance: save the logo images ourselves with Logo.dev's download API, so its free limits (100 images a minute, 500 credits a month) stop mattering
 
 ## Future
 - Move scheduled jobs to one small scheduler service using `croner`, once a second app such as notes needs one. It calls each app at the set time, and the app does the work.

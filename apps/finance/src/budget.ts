@@ -1,12 +1,13 @@
 import { zValidator } from '@hono/zod-validator'
 import { open } from '@salad/auth/seal'
-import { account, connection, merchant, stream, target, transaction } from '@salad/db/finance'
-import { and, between, desc, eq, inArray, isNotNull, min, notInArray, or, sql, within, type Tx } from '@salad/db/index'
+import { account, connection, logo, merchant, stream, target, transaction } from '@salad/db/finance'
+import { and, between, desc, eq, inArray, isNotNull, min, notInArray, or, sql, within, type SQLWrapper, type Tx } from '@salad/db/index'
 import { log } from '@salad/log/server'
 import { Hono } from 'hono'
 import type { JwtVariables } from 'hono/jwt'
 import type { Plaid, PlaidClient } from 'plaid'
 import { z } from 'zod'
+import { fill, find } from './logos'
 import { settings } from './settings'
 
 type Bank = { id: string; token: string | null; cursor: string | null }
@@ -21,10 +22,24 @@ async function pages(plaid: PlaidClient, access: string, cursor: string | null):
   return page.has_more ? [page, ...(await pages(plaid, access, page.next_cursor))] : [page]
 }
 
+const given = ({ website, counterparties }: Plaid.Transaction) => (website ?? counterparties[0]?.website)?.split('/')[0]
+
+const payee = (charge: Plaid.Transaction) => charge.merchant_entity_id ?? charge.merchant_name ?? charge.name
+
 async function charges(plaid: PlaidClient, owner: string, { id, token, cursor }: Bank) {
   const read = await pages(plaid, await open(token!), cursor)
   const found = [...new Map(read.flatMap(({ added, modified }) => [...added, ...modified]).map((charge) => [charge.transaction_id, charge])).values()]
+  const sites = await find(
+    owner,
+    new Map(
+      found.flatMap((charge) => {
+        const store = { name: charge.merchant_name ?? undefined, given: given(charge) }
+        return store.name || store.given ? [[payee(charge), store]] : []
+      }),
+    ),
+  )
   return async (tx: Tx) => {
+    await fill(tx, sites)
     const accounts = await held(tx, id)
     const corrected = await tx
       .select({ id: transaction.id, category: transaction.category, counted: transaction.counted })
@@ -33,7 +48,6 @@ async function charges(plaid: PlaidClient, owner: string, { id, token, cursor }:
     const kept = new Map(corrected.map(({ id, ...mine }) => [id, mine]))
     const rows = found.flatMap((charge) => {
       const mine = accounts.get(charge.account_id)
-      const name = charge.merchant_name ?? charge.name
       if (!mine) return []
       return {
         ...kept.get(charge.pending_transaction_id ?? ''),
@@ -42,10 +56,9 @@ async function charges(plaid: PlaidClient, owner: string, { id, token, cursor }:
         account: mine,
         day: charge.authorized_date ?? charge.date,
         amount: String(charge.amount),
-        name,
+        name: charge.merchant_name ?? charge.name,
         memo: charge.name,
-        merchant: charge.merchant_entity_id ?? name,
-        site: (charge.website ?? charge.counterparties[0]?.website)?.split('/')[0],
+        merchant: payee(charge),
         broad: charge.personal_finance_category?.primary,
         fine: charge.personal_finance_category?.detailed,
         pending: charge.pending,
@@ -55,7 +68,7 @@ async function charges(plaid: PlaidClient, owner: string, { id, token, cursor }:
       await tx
         .insert(transaction)
         .values(rows)
-        .onConflictDoUpdate({ target: transaction.id, set: excluded('account', 'day', 'amount', 'name', 'memo', 'merchant', 'site', 'broad', 'fine', 'pending') })
+        .onConflictDoUpdate({ target: transaction.id, set: excluded('account', 'day', 'amount', 'name', 'memo', 'merchant', 'broad', 'fine', 'pending') })
     await tx.delete(transaction).where(inArray(transaction.id, read.flatMap(({ removed }) => removed.map(({ transaction_id: gone }) => gone))))
     await tx.update(connection).set({ cursor: read.at(-1)?.next_cursor }).where(eq(connection.id, id))
   }
@@ -100,6 +113,13 @@ export async function track(plaid: PlaidClient, owner: string) {
   await within(owner, (tx) => Promise.all(read.flatMap((result) => (result.status === 'fulfilled' ? [result.value(tx)] : []))))
 }
 
+const called = sql<string | null>`coalesce(${transaction.label}, (select named.label from ${stream} as named where ${transaction.id} = any(named.charges) and named.label is not null limit 1))`
+
+const paid = sql<string>`coalesce((select ${transaction.merchant} from ${transaction} where ${transaction.id} = any(${stream.charges}) limit 1), ${stream.id})`
+
+const site = (label: SQLWrapper, merchant: SQLWrapper) =>
+  sql<string | null>`(select ${logo.site} from ${logo} where ${logo.id} in (${label}, ${merchant}) order by ${logo.id} = ${label} desc nulls last limit 1)`
+
 const rule = z.object({ id: z.string(), category: z.string().optional(), counted: z.boolean().optional() })
 const named = z.string().trim().max(settings.name.long).optional()
 
@@ -117,7 +137,7 @@ export const budget = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
           name: transaction.name,
           memo: transaction.memo,
           merchant: transaction.merchant,
-          site: transaction.site,
+          site: site(called, transaction.merchant),
           pending: transaction.pending,
           mask: account.mask,
           account: account.name,
@@ -125,7 +145,7 @@ export const budget = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
           detail: sql<string | null>`substr(${transaction.fine}, length(${transaction.broad}) + 2)`,
           category: sql<string>`coalesce(${transaction.category}, ${merchant.category}, ${transaction.broad}, ${settings.uncategorized})`,
           counted: sql<boolean>`coalesce(${transaction.counted}, ${merchant.counted}, (${moved}) is not true)`,
-          label: sql<string | null>`coalesce(${transaction.label}, (select named.label from ${stream} as named where ${transaction.id} = any(named.charges) and named.label is not null limit 1))`,
+          label: called,
         })
         .from(transaction)
         .innerJoin(account, eq(account.id, transaction.account))
@@ -188,7 +208,8 @@ export const budget = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
             mask: account.mask,
             account: account.name,
             bank: connection.institution,
-            site: sql<string | null>`(select ${transaction.site} from ${transaction} where ${transaction.id} = any(${stream.charges}) and ${transaction.site} is not null limit 1)`,
+            group: sql<string>`coalesce(${stream.label}, ${paid})`,
+            site: site(stream.label, paid),
             paid: sql<{ id: string; day: string; amount: number; memo: string | null }[]>`(
               select coalesce(json_agg(json_build_object('id', ${transaction.id}, 'day', ${transaction.day}, 'amount', ${transaction.amount}, 'memo', ${transaction.memo}) order by ${transaction.day} desc), '[]')
               from ${transaction} where ${transaction.id} = any(${stream.charges})
