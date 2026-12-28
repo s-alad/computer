@@ -2,7 +2,7 @@ import * as stylex from '@stylexjs/stylex'
 import { fonts } from '@salad/fonts/fonts.stylex'
 import { Chart, fit, level } from '@salad/ui/chart'
 import { Window } from '@salad/ui/window'
-import { use, type ReactNode } from 'react'
+import { use, type PointerEvent, type ReactNode } from 'react'
 import { marks } from './dates'
 import { running } from './flows'
 import { Icon } from './form'
@@ -86,8 +86,17 @@ export const Axis = ({ marks, slots }: Ticks) => (
   </p>
 )
 
-export const Frame = ({ ticks, children }: { ticks?: Ticks; children: ReactNode }) => (
-  <div {...stylex.props(styles.frame)}>
+export const Frame = ({ ticks, read, children }: { ticks?: Ticks; read?: (share: number | undefined) => void; children: ReactNode }) => (
+  <div
+    {...(read && {
+      onPointerMove: ({ currentTarget, clientX }: PointerEvent<HTMLDivElement>) => {
+        const { left, width } = currentTarget.getBoundingClientRect()
+        read((clientX - left) / width)
+      },
+      onPointerLeave: () => read(undefined),
+    })}
+    {...stylex.props(styles.frame, read && styles.read)}
+  >
     {ticks && <Posts {...ticks} />}
     {[25, 50, 75].map((top) => (
       <i key={top} {...stylex.props(styles.rule, styles.at('0', `${top}%`))} />
@@ -465,6 +474,10 @@ const styles = stylex.create({
     borderBottomWidth: lines.thin,
     borderBottomStyle: 'solid',
     borderBottomColor: colors.strong,
+  },
+  read: {
+    touchAction: 'pan-y',
+    cursor: 'crosshair',
   },
   fill: {
     position: 'absolute',

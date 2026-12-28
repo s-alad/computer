@@ -7,11 +7,11 @@ import { useCalendar, useGo, usePeriod } from './route'
 import { settings } from './settings'
 import { lines, tags } from './theme.stylex'
 
-type Point = { day: string; amount: number }
+export type Point = { day: string; amount: number }
 
 const signed = (amount: number) => `${amount < 0 ? '−' : '+'}${money(Math.abs(amount))}`
 
-export function History({ points }: { points: Point[] }) {
+export function History({ points, read, pick: choose }: { points: Point[]; read: Point | undefined; pick: (point: Point | undefined) => void }) {
   const { hidden } = use(Veil)
   const [calendar, show] = useCalendar()
   const go = useGo()
@@ -24,10 +24,16 @@ export function History({ points }: { points: Point[] }) {
   const ticks = { marks: marks(keys), slots: keys.length }
   const [first = 0, last = 0] = [values[0], values.at(-1)]
   const domain = fit(values.length ? values : [0])
-  const spot = (amount: number, shift: string) => ({
-    left: `clamp(0px, calc(${((values.indexOf(amount) + 0.5) / values.length) * 100}% - ${tags.centre}), calc(100% - ${tags.room}))`,
-    top: `calc(${level(domain, amount) * 100}% + ${shift})`,
+  const spot = (index: number, shift: string) => ({
+    left: `clamp(0px, calc(${((index + 0.5) / values.length) * 100}% - ${tags.centre}), calc(100% - ${tags.room}))`,
+    top: `calc(${level(domain, values[index]!) * 100}% + ${shift})`,
   })
+  const at = read && !calendar ? keys.indexOf(read.day) : -1
+  const shown = values[at] ?? last
+  const point = (share: number | undefined) => {
+    const index = Math.min(values.length - 1, Math.max(0, Math.floor((share ?? 0) * values.length)))
+    choose(share === undefined || values[index] === undefined ? undefined : { day: keys[index]!, amount: values[index] })
+  }
   const [high, low] = [Math.max(...values), Math.min(...values)]
   const grid = cells(from, to)
   const daily = grid[0]!.length === now.length
@@ -35,7 +41,7 @@ export function History({ points }: { points: Point[] }) {
   return (
     <>
       <Under>
-        <Change change={last - first} base={first} good={last >= first} />
+        <Change change={shown - first} base={first} good={shown >= first} />
         <Switch on={rolling} flip={roll}>
           {settings.rolling}
         </Switch>
@@ -64,17 +70,18 @@ export function History({ points }: { points: Point[] }) {
         />
       ) : (
         <Picture>
-          <Frame ticks={ticks}>
+          <Frame ticks={ticks} read={point}>
             <Layer lit>
               <Chart slots={values.length} domain={domain} series={[{ values, line: lines.bold, dots: true }]} />
             </Layer>
-            {!hidden && high > low && (
+            {!hidden && high > low && at < 0 && (
               <>
-                <Tag {...spot(high, `calc(-1 * ${tags.above})`)}>{compact.format(high).replace('-', '−')}</Tag>
-                <Tag {...spot(low, tags.below)}>{compact.format(low).replace('-', '−')}</Tag>
+                <Tag {...spot(values.indexOf(high), `calc(-1 * ${tags.above})`)}>{compact.format(high).replace('-', '−')}</Tag>
+                <Tag {...spot(values.indexOf(low), tags.below)}>{compact.format(low).replace('-', '−')}</Tag>
               </>
             )}
-            {values.length > 0 && <Mark left="100%" top={`${level(domain, last) * 100}%`} />}
+            {at >= 0 && <Tag {...spot(at, `calc(-1 * ${tags.above})`)}>{dated(keys[at]!, now)}</Tag>}
+            {values.length > 0 && <Mark left={at < 0 ? '100%' : `${((at + 1) / values.length) * 100}%`} top={`${level(domain, shown) * 100}%`} />}
           </Frame>
         </Picture>
       )}

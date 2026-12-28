@@ -5,7 +5,7 @@ import { Breakdown } from './breakdown'
 import { useAccounts, useFresh, useHistory } from './client'
 import { ago } from './dates'
 import { sum } from './flows'
-import { History } from './history'
+import { History, type Point } from './history'
 import { Panel, type Asset } from './panel'
 import { route, useGo } from './route'
 import { settings } from './settings'
@@ -17,6 +17,7 @@ export function Worth({ bank }: { bank: Bank }) {
   const go = useGo()
   const [panel, setPanel] = useState<{ open: boolean; asset?: Asset }>({ open: false })
   const [sorting, setSorting] = useState(false)
+  const [read, setRead] = useState<Point>()
   const [banked, setBanked] = useState(localStorage.getItem('banked') === 'true')
   const [order, setOrder] = useState(() => (localStorage.getItem('order') ?? settings.order).split(',').filter((key) => key in settings.sorts))
   const fresh = useFresh()
@@ -38,8 +39,10 @@ export function Worth({ bank }: { bank: Bank }) {
     <>
       {accounts.data.length > 0 && (
         <Main>
-          <Head amount={sum(accounts.data.filter(shown))} />
-          {days.size > 0 && <History points={[...days].map(([day, amount]) => ({ day, amount }))} />}
+          <Head amount={read?.amount ?? sum(accounts.data.filter(shown))} />
+          {days.size > 0 && (
+            <History points={[...days].map(([day, amount]) => ({ day, amount }))} read={read} pick={(point) => setRead((old) => (old?.day === point?.day ? old : point))} />
+          )}
         </Main>
       )}
       <Side bank={bank}>
