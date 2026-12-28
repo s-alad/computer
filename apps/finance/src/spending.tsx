@@ -171,9 +171,11 @@ export function Spending({ bank }: { bank: Bank }) {
         {showing === 'target' && <Target key={category} category={category} goal={budget} close={close} />}
         {showing && showing !== 'target' && (
           <Rule
+            key={chosen}
             merchant={showing === 'merchant'}
             heading={named({ from, to })}
-            rows={[...all.out, ...all.in, ...all.moved].filter((row) => (showing === 'merchant' ? row.merchant : row.id) === chosen)}
+            rows={[...all.out, ...all.in, ...all.moved].filter((row) => (showing === 'merchant' ? row.group : row.id) === chosen)}
+            show={(id) => setPanel({ open: true, view: { kind: 'charge', id } })}
           />
         )}
       </Drawer>
@@ -241,13 +243,13 @@ function Ledger({
   show: (kind: 'merchant' | 'charge', id: string) => void
 }) {
   const shops = (kind: Kind, found: Charge[], inset = false) =>
-    bunch(found, (row) => row.merchant).map(({ key, rows: [first, ...more], amount }) => (
+    bunch(found, (row) => row.group).map(({ key, rows: [first, ...more], amount }) => (
       <Row
         key={key}
         site={[first, ...more].find((row) => row?.site)?.site}
         name={first!.name}
-        sub={first!.detail && label(first!.detail)}
-        digits={more.length ? `${more.length + 1} ${kind.word}` : first!.pending && 'Pending'}
+        sub={first!.memo && first!.memo !== first!.name ? first!.memo : first!.detail && label(first!.detail)}
+        digits={more.length ? `${more.length + 1} ${kind.word}` : first!.pending ? 'Pending' : first!.other?.mask && <Mask mask={first!.other.mask} />}
         amount={amount}
         tone={!more.length && first!.pending ? 'quiet' : kind.row}
         inset={inset}

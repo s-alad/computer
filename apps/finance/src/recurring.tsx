@@ -131,7 +131,11 @@ export function Recurring({ bank }: { bank: Bank }) {
         </List>
       </Side>
       <Drawer open={panel.open} close={() => setPanel((panel) => ({ ...panel, open: false }))} style={shell.panel}>
-        {panel.stream && <Billing stream={panel.stream} close={() => setPanel((panel) => ({ ...panel, open: false }))} />}
+        {streams
+          .filter(({ id }) => id === panel.stream?.id)
+          .map((stream) => (
+            <Billing key={stream.id} stream={stream} close={() => setPanel((panel) => ({ ...panel, open: false }))} />
+          ))}
       </Drawer>
     </>
   )

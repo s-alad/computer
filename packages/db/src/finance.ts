@@ -74,6 +74,7 @@ export const transaction = finance.table(
     pending: boolean('pending').notNull(),
     category: text('category'),
     counted: boolean('counted'),
+    label: text('label'),
   },
   () => [own()],
 )
@@ -104,6 +105,7 @@ export const stream = finance.table(
     next: date('next'),
     charges: text('charges').array().notNull(),
     hidden: boolean('hidden').notNull().default(false),
+    label: text('label'),
   },
   () => [own()],
 )
