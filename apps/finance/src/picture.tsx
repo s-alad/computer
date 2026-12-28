@@ -239,7 +239,7 @@ export function Flows({
             </Tag>
           )}
           {(past.at(-1) ?? 0) > 0 && (
-            <Tag left={`calc(${(past.length / keys.length) * 100}% - ${tags.past})`} top={y(past.at(-1)!, tags.near)} tone={colors.quiet}>
+            <Tag left={`calc(${(past.length / keys.length) * 100}% - ${tags.past})`} top={`min(${y(past.at(-1)!, tags.near)}, calc(100% - ${tags.tall} - ${tags.near}))`} tone={colors.quiet}>
               {before}
             </Tag>
           )}
