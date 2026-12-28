@@ -3,21 +3,22 @@ import { createHmac } from 'node:crypto'
 import PQueue from 'p-queue'
 import { z } from 'zod'
 import { settings } from './settings'
-import { beyond } from './zerion'
+import { picture, positions } from './zerion'
 
-export type Holding = { coin: string; name: string; ticker: string; held: string; amount: number }
+export type Holding = { coin: string; name: string; ticker: string; held: string; amount: number; network: string; logo: string | null }
 
 const queue = new PQueue(settings.okx.limit)
 
 const chain = z.object({ chainIndex: z.string() })
 const place = chain.extend({ tokenContractAddress: z.string() })
-const network = chain.extend({ name: z.string(), shortName: z.string() })
+const network = chain.extend({ name: z.string(), shortName: z.string(), logoUrl: z.string() })
 const token = place.extend({ symbol: z.string(), balance: z.string(), tokenPrice: z.string() })
 const quote = place.extend({ price: z.string() })
 const market = place.extend({ liquidity: z.string() })
 const listing = place.extend({
   tokenName: z.string(),
   tokenSymbol: z.string(),
+  tokenLogoUrl: z.string(),
   tagList: z.object({ communityRecognized: z.boolean().optional() }).optional(),
 })
 const result = listing.extend({ price: z.string(), marketCap: z.string() })
@@ -40,14 +41,30 @@ export async function wallet(address: string): Promise<Holding[]> {
     .filter(({ amount }) => amount >= settings.okx.least)
   const listed = await describe(worth.filter(({ tokenContractAddress }) => tokenContractAddress).map(coin))
   const depth = await liquidity([...listed].flatMap(([id, { verified }]) => (verified ? [] : [id])))
-  const native = (symbol: string) => networks.find(({ shortName }) => shortName.toLowerCase() === symbol.toLowerCase())?.name ?? symbol
-  const rest = fits(settings.okx.evm, address) ? await beyond(address, networks.map(({ chainIndex }) => chainIndex)) : []
+  const native = (symbol: string) => {
+    const found = networks.find(({ shortName }) => shortName.toLowerCase() === symbol.toLowerCase())
+    return { name: found?.name ?? symbol, logo: found?.logoUrl, verified: true }
+  }
+  const names = new Map(networks.map(({ chainIndex, name }) => [chainIndex, name]))
+  const seen = settings.zerion.families.some((family) => fits(family, address)) ? await positions(address, networks) : []
+  const logos = new Map(seen.map(({ coin, logo }) => [coin, logo]))
   return worth.flatMap((item) => {
     const id = coin(item)
-    const token = item.tokenContractAddress ? listed.get(id) : { name: native(item.symbol), verified: true }
+    const token = item.tokenContractAddress ? listed.get(id) : native(item.symbol)
     const real = token?.verified || (depth.get(id) ?? 0) >= item.amount * settings.okx.depth
-    return token && real ? [{ coin: id, name: token.name, ticker: item.symbol, held: item.balance, amount: item.amount }] : []
-  }).concat(rest)
+    if (!token || !real) return []
+    return [
+      {
+        coin: id,
+        name: token.name,
+        ticker: item.symbol,
+        held: item.balance,
+        amount: item.amount,
+        network: names.get(item.chainIndex)!,
+        logo: logos.get(id) || token.logo || null,
+      },
+    ]
+  }).concat(seen.filter(({ coin, amount }) => amount >= settings.okx.least && !names.has(locate(coin).chainIndex)))
 }
 
 export async function search(text: string) {
@@ -73,12 +90,20 @@ export async function prices(coins: string[]) {
   return new Map(quotes.filter(({ price }) => Number(price)).map((item) => [coin(item), Number(item.price)]))
 }
 
-export async function describe(coins: string[]) {
+export async function pick(id: string) {
+  const [networks, listed, quotes] = await Promise.all([ask(z.array(network), '/dex/balance/supported/chain'), describe([id]), prices([id])])
+  const [found, price] = [listed.get(id), quotes.get(id)]
+  if (!found?.verified || !price) return undefined
+  const logo = (await picture(locate(id), found.ticker, networks)) || networks.find(({ name }) => name === found.name)?.logoUrl || found.logo
+  return { name: found.name, ticker: found.ticker, price, logo }
+}
+
+async function describe(coins: string[]) {
   const found = await Promise.all(
     pages(coins, settings.okx.batch).map((page) => ask(z.array(listing), '/dex/market/token/basic-info', page.map(locate))),
   )
   return new Map(
-    found.flatMap((page) => page.map((item) => [coin(item), { name: item.tokenName || item.tokenSymbol, ticker: item.tokenSymbol, verified: verified(item) }])),
+    found.flatMap((page) => page.map((item) => [coin(item), { name: item.tokenName || item.tokenSymbol, ticker: item.tokenSymbol, logo: item.tokenLogoUrl, verified: verified(item) }])),
   )
 }
 

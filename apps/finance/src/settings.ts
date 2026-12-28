@@ -55,7 +55,6 @@ export const settings = {
   order: 'money',
   banked: 'Group',
   rolling: 'Last',
-  wallet: 'Wallet',
   pause: 300,
   notes: {
     failed: 'Not saved, try again',
@@ -97,6 +96,6 @@ export const settings = {
     digits: 4,
     address: '[0-9A-Za-z]{26,50}|(bc|ltc)1[02-9ac-hj-np-z]{38,59}',
   },
-  zerion: { url: 'https://api.zerion.io/v1', limit: { interval: 1100, intervalCap: 1 } },
+  zerion: { url: 'https://api.zerion.io/v1', limit: { interval: 1100, intervalCap: 3 }, families: ['eth', 'sol'] },
   logo: { url: 'https://img.logo.dev', token: 'pk_QXWl6Ea8TWi8Kv4NR4c91g' },
 } as const

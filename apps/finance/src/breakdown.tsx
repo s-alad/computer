@@ -5,7 +5,14 @@ import type { Asset } from './panel'
 import { settings } from './settings'
 import { tones } from './shared'
 
-type Account = Asset & { institution: string | null; mask: string | null; type: string; late: string | undefined }
+type Account = Asset & {
+  institution: string | null
+  mask: string | null
+  coin: string | null
+  network: string | null
+  logo: string | null
+  late: string | undefined
+}
 
 const sum = (accounts: Account[]) => accounts.reduce((total, { amount }) => total + amount, 0)
 
@@ -13,12 +20,16 @@ const owed = ({ type }: Account) => settings.kinds[type]?.owed ?? false
 
 const title = ({ institution, name }: Account) => institution ?? name
 
-const bank = ({ id, institution, address }: Account) => institution ?? (address ? settings.wallet : id)
+const bundled = ({ id, institution, logo, coin }: Account) => institution ?? logo ?? coin ?? id
 
 const linked = ({ connection, address }: Account) => connection && !address
 
+const owned = (coins: Account[]) => `${quantity.format(coins.reduce((total, { held }) => total + Number(held), 0))} ${coins[0]?.ticker}`
+
+const line = (account: Account) => (account.held ? (account.network ?? owned([account])) : account.name)
+
 const about = (account: Account) => {
-  if (account.held) return `${quantity.format(Number(account.held))} ${account.ticker}`
+  if (account.held) return [owned([account]), account.network].filter(Boolean).join(' · ')
   return linked(account) ? account.institution && account.name : account.context.split('\n')[0]
 }
 
@@ -53,14 +64,14 @@ export function Breakdown({
   const keys = [...new Set([...order, ...Object.keys(settings.sorts)])]
   const bundle = (rows: Account[], sign: number) =>
     rank(
-      [...new Set(rows.map(bank))].map((name) => {
+      [...new Set(rows.map(bundled))].map((key) => {
         const members = rank(
-          rows.filter((row) => bank(row) === name),
+          rows.filter((row) => bundled(row) === key),
           order.length > 1 ? keys.toReversed() : keys,
-          ({ name }) => name,
+          line,
           sign,
         )
-        return { name: members.length > 1 ? name : members.map(title).join(), rows: members, amount: sum(members) }
+        return { name: title(members[0]!), rows: members, amount: sum(members) }
       }),
       keys,
       ({ name }) => name,
@@ -104,12 +115,13 @@ export function Breakdown({
               <Group name={named(type)} amount={sum(members)} fill={fill} tone={tone} share={split && size / whole} inset={type === focus} pick={() => pick(type)} />
               {banks.map(({ name, rows, amount }) => (
                 <div key={rows[0]?.id}>
-                  {rows.length > 1 && <Row site={rows[0]?.site} name={name} amount={amount} inset={type === focus} />}
+                  {rows.length > 1 && <Row site={rows[0]?.site} logo={rows[0]?.logo} name={name} sub={rows[0]?.held && owned(rows)} amount={amount} inset={type === focus} />}
                   {rows.map((account) =>
                     rows.length === 1 ? (
                       <Row
                         key={account.id}
                         site={account.site}
+                        logo={account.logo}
                         name={title(account)}
                         sub={about(account)}
                         digits={digits(account)}
@@ -119,7 +131,7 @@ export function Breakdown({
                         pick={() => edit(account)}
                       />
                     ) : (
-                      <Member key={account.id} name={account.name} digits={digits(account)} amount={account.amount} indent inset={type === focus} pick={() => edit(account)} />
+                      <Member key={account.id} name={line(account)} digits={digits(account)} amount={account.amount} indent inset={type === focus} pick={() => edit(account)} />
                     ),
                   )}
                 </div>

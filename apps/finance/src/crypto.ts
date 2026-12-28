@@ -5,7 +5,7 @@ import { Hono } from 'hono'
 import type { JwtVariables } from 'hono/jwt'
 import { z } from 'zod'
 import { record, signed } from './ledger'
-import { describe, prices, search, wallet, type Holding } from './okx'
+import { pick, prices, search, wallet, type Holding } from './okx'
 import { settings } from './settings'
 
 const { kind, address: shape } = settings.okx
@@ -16,10 +16,10 @@ export async function keep(tx: Tx, owner: string, id: string, coins: Holding[]) 
   const saved = coins.length
     ? await tx
         .insert(account)
-        .values(coins.map(({ coin, name, ticker, held }) => ({ owner, connection: id, type: kind, mask, coin, name, ticker, held })))
+        .values(coins.map(({ coin, name, ticker, held, network, logo }) => ({ owner, connection: id, type: kind, mask, coin, name, ticker, held, network, logo })))
         .onConflictDoUpdate({
           target: [account.connection, account.coin],
-          set: { name: sql`excluded.name`, ticker: sql`excluded.ticker`, held: sql`excluded.held` },
+          set: { name: sql`excluded.name`, ticker: sql`excluded.ticker`, held: sql`excluded.held`, network: sql`excluded.network`, logo: sql`excluded.logo` },
         })
         .returning({ id: account.id, coin: account.coin })
     : []
@@ -68,15 +68,15 @@ export const crypto = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
   .post('/coins', zValidator('json', z.object({ coin: z.string(), amount: z.coerce.number().positive() })), async (c) => {
     const owner = c.get('jwtPayload').sub
     const { coin, amount } = c.req.valid('json')
-    const [listed, quotes] = await Promise.all([describe([coin]), prices([coin])])
-    const [found, price] = [listed.get(coin), quotes.get(coin)]
-    if (!found?.verified || !price) return c.notFound()
+    const found = await pick(coin)
+    if (!found) return c.notFound()
+    const { price, ...row } = found
     await within(owner, async (tx) => {
-      const [row] = await tx
+      const [added] = await tx
         .insert(account)
-        .values({ owner, type: kind, coin, held: String(amount), name: found.name, ticker: found.ticker })
+        .values({ owner, type: kind, coin, held: String(amount), ...row })
         .returning({ id: account.id })
-      await record(tx, [{ account: row!.id, owner, amount: signed(kind, amount * price) }])
+      await record(tx, [{ account: added!.id, owner, amount: signed(kind, amount * price) }])
     })
     return c.body(null, 204)
   })

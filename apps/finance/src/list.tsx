@@ -100,6 +100,7 @@ export function Group({
 
 export function Row({
   site,
+  logo,
   name,
   sub,
   digits,
@@ -110,6 +111,7 @@ export function Row({
   pick,
 }: {
   site?: string | null | undefined
+  logo?: string | null | undefined
   name: string
   sub?: ReactNode
   digits?: ReactNode
@@ -119,11 +121,13 @@ export function Row({
   bare?: boolean
   pick?: Pick
 }) {
+  const picture = logo ?? (site && `${settings.logo.url}/${site}?token=${settings.logo.token}`)
+
   return (
     <Line pick={pick} style={[styles.account, inset && styles.inset]}>
       {!bare && (
         <span {...stylex.props(styles.badge)}>
-          {site ? <img {...stylex.props(styles.logo)} src={`${settings.logo.url}/${site}?token=${settings.logo.token}`} alt="" /> : name.slice(0, 2)}
+          {picture ? <img {...stylex.props(styles.logo)} src={picture} alt="" /> : name.slice(0, 2)}
         </span>
       )}
       <span {...stylex.props(styles.lines, styles.grow)}>
