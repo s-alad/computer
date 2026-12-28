@@ -1,6 +1,6 @@
 import { zValidator } from '@hono/zod-validator'
 import { open } from '@salad/auth/seal'
-import { account, connection, logo, merchant, stream, target, transaction } from '@salad/db/finance'
+import { account, connection, image, logo, merchant, stream, target, transaction } from '@salad/db/finance'
 import { and, between, desc, eq, inArray, isNotNull, min, notInArray, or, sql, within, type SQLWrapper, type Tx } from '@salad/db/index'
 import { log } from '@salad/log/server'
 import { Hono } from 'hono'
@@ -120,6 +120,9 @@ const paid = sql<string>`coalesce((select ${transaction.merchant} from ${transac
 const site = (label: SQLWrapper, merchant: SQLWrapper) =>
   sql<string | null>`(select ${logo.site} from ${logo} where ${logo.id} in (${label}, ${merchant}) order by ${logo.id} = ${label} desc nulls last limit 1)`
 
+const drawn = (label: SQLWrapper, merchant: SQLWrapper) =>
+  sql<string | null>`(select ${image.id} from ${image} where ${image.source} = ${site(label, merchant)})`
+
 const rule = z.object({ id: z.string(), category: z.string().optional(), counted: z.boolean().optional() })
 const named = z.string().trim().max(settings.name.long).optional()
 
@@ -138,6 +141,7 @@ export const budget = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
           memo: transaction.memo,
           merchant: transaction.merchant,
           site: site(called, transaction.merchant),
+          image: drawn(called, transaction.merchant),
           pending: transaction.pending,
           mask: account.mask,
           account: account.name,
@@ -210,6 +214,7 @@ export const budget = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
             bank: connection.institution,
             group: sql<string>`coalesce(${stream.label}, ${paid})`,
             site: site(stream.label, paid),
+            image: drawn(stream.label, paid),
             paid: sql<{ id: string; day: string; amount: number; memo: string | null }[]>`(
               select coalesce(json_agg(json_build_object('id', ${transaction.id}, 'day', ${transaction.day}, 'amount', ${transaction.amount}, 'memo', ${transaction.memo}) order by ${transaction.day} desc), '[]')
               from ${transaction} where ${transaction.id} = any(${stream.charges})

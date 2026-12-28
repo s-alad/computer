@@ -29,7 +29,7 @@ export type Asset = {
   context: string
   bundle: string
   site: string | null
-  logo: string | null
+  image: string | null
   ticker: string | null
   held: string | null
   amount: number

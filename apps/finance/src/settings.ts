@@ -102,5 +102,7 @@ export const settings = {
     api: 'https://api.logo.dev/v2',
     token: 'pk_QXWl6Ea8TWi8Kv4NR4c91g',
     limit: { concurrency: 5, interval: 60_000, intervalCap: 100 },
+    file: { format: 'jpg', size: '128' },
+    kept: 'public, max-age=31536000, immutable',
   },
 } as const

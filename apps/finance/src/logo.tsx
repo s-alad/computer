@@ -1,6 +1,6 @@
 import { parseResponse } from 'hono/client'
 import { useState } from 'react'
-import { api, branded, useSave } from './client'
+import { api, branded, saved, useSave } from './client'
 import { Picked, Result, Search } from './form'
 import { settings } from './settings'
 
@@ -8,14 +8,14 @@ export function useLogo({
   id,
   name,
   site,
-  logo,
+  image,
   label = 'Logo',
   list = 'accounts',
 }: {
   id: string
   name: string
   site: string | null | undefined
-  logo?: string | null
+  image?: string | null | undefined
   label?: string
   list?: string
 }) {
@@ -23,7 +23,7 @@ export function useLogo({
   const save = useSave((site: string | null) => parseResponse(api.logos.$put({ json: { id, site } })), () => {}, list)
   const picked = save.isError ? undefined : save.variables
   const shown = picked === undefined ? site : picked
-  const picture = (picked === undefined && logo) || (shown && branded(shown))
+  const picture = (picked === undefined && image && saved(image)) || (shown && branded(shown))
   const pick = (site: string | null) => {
     save.mutate(site)
     setPicking(false)

@@ -5,6 +5,7 @@ import { Hono } from 'hono'
 import type { JwtVariables } from 'hono/jwt'
 import { z } from 'zod'
 import { record, signed } from './ledger'
+import { register } from './logos'
 import { pick, prices, search, wallet, type Holding } from './okx'
 import { settings } from './settings'
 
@@ -28,6 +29,7 @@ export async function keep(tx: Tx, owner: string, id: string, coins: Holding[]) 
     .set({ held: '0' })
     .where(and(eq(account.connection, id), notInArray(account.coin, coins.map(({ coin }) => coin))))
     .returning({ id: account.id })
+  await register(tx, coins.map(({ logo }) => logo))
   const amounts = new Map<string | null, number>(coins.map(({ coin, amount }) => [coin, amount]))
   await record(tx, [
     ...saved.map(({ id, coin }) => ({ account: id, owner, amount: signed(kind, amounts.get(coin) ?? 0) })),
@@ -76,6 +78,7 @@ export const crypto = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
         .insert(account)
         .values({ owner, type: kind, coin, held: String(amount), ...row })
         .returning({ id: account.id })
+      await register(tx, [row.logo])
       await record(tx, [{ account: added!.id, owner, amount: signed(kind, amount * price) }])
     })
     return c.body(null, 204)

@@ -1,7 +1,7 @@
 import { zValidator } from '@hono/zod-validator'
 import { guard } from '@salad/auth/guard'
 import { open, seal } from '@salad/auth/seal'
-import { account, balance, connection, logo, owners } from '@salad/db/finance'
+import { account, balance, connection, image, logo, owners } from '@salad/db/finance'
 import { and, db, desc, eq, isNotNull, isNull, or, sql, within, type SQL, type Tx } from '@salad/db/index'
 import { fail, log, logger, requests } from '@salad/log/server'
 import { Hono } from 'hono'
@@ -11,7 +11,7 @@ import { z } from 'zod'
 import { budget, track } from './budget'
 import { crypto, keep, reprice } from './crypto'
 import { record, signed } from './ledger'
-import { fill, logos } from './logos'
+import { fill, images, logos } from './logos'
 import { lookup } from './lookup'
 import { prices, wallet } from './okx'
 import { settings } from './settings'
@@ -122,6 +122,7 @@ const linked = z.object({
 const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
   .basePath('/api')
   .use(requests)
+  .route('/', images)
   .use(guard)
   .route('/', crypto)
   .route('/', budget)
@@ -143,7 +144,7 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
             coin: account.coin,
             held: account.held,
             network: account.network,
-            logo: sql<string | null>`case when ${logo.id} is null then ${account.logo} end`,
+            image: image.id,
             context: account.context,
             address: connection.address,
             amount: balance.amount,
@@ -153,6 +154,7 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
           .innerJoin(account, eq(account.id, balance.account))
           .leftJoin(connection, eq(connection.id, account.connection))
           .leftJoin(logo, eq(logo.id, bundle))
+          .leftJoin(image, eq(image.source, sql`case when ${logo.id} is null then ${account.logo} else ${logo.site} end`))
           .where(or(isNull(account.connection), sql`${account.held} is distinct from 0`))
           .orderBy(balance.account, desc(balance.taken)),
       ),

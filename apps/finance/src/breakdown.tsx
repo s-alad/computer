@@ -136,15 +136,14 @@ export function Breakdown({
                   return (
                     <div key={rows[0]?.id}>
                       {rows.length > 1 && (
-                        <Row site={rows[0]?.site} logo={rows[0]?.logo} name={name} sub={rows[0]?.held ? owned(rows) : `${rows.length} accounts`} amount={amount} {...folded} />
+                        <Row image={rows[0]?.image} name={name} sub={rows[0]?.held ? owned(rows) : `${rows.length} accounts`} amount={amount} {...folded} />
                       )}
                       {(rows.length === 1 || folded.open) &&
                         rows.map((account) =>
                           rows.length === 1 ? (
                             <Row
                               key={account.id}
-                              site={account.site}
-                              logo={account.logo}
+                              image={account.image}
                               name={title(account)}
                               sub={about(account)}
                               digits={digits(account)}

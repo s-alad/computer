@@ -222,7 +222,7 @@ function Ledger({
     bunch(found, (row) => row.group).map(({ key, rows: [first, ...more], amount }) => (
       <Row
         key={key}
-        site={[first, ...more].find((row) => row?.site)?.site}
+        image={[first, ...more].find((row) => row?.image)?.image}
         name={first!.name}
         sub={first!.memo && first!.memo !== first!.name ? first!.memo : first!.detail && label(first!.detail)}
         digits={more.length ? `${more.length + 1} ${kind.word}` : first!.pending && 'Pending'}
@@ -263,7 +263,7 @@ function Ledger({
             {rows.map((row) => (
               <Row
                 key={row.id}
-                site={row.site}
+                image={row.image}
                 name={row.name}
                 sub={row.detail && label(row.detail)}
                 digits={row.pending ? 'Pending' : row.mask && <Mask mask={row.mask} />}

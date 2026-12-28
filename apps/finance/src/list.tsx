@@ -3,7 +3,7 @@ import { Icon } from '@salad/ui/icon'
 import { looks, text, tones } from '@salad/ui/styles'
 import { colors, fades, heights, icons, lights, lines, screens, space } from '@salad/ui/tokens.stylex'
 import { use, type ReactNode } from 'react'
-import { branded } from './client'
+import { saved } from './client'
 import { money, Veil } from './money'
 import { chart } from './theme.stylex'
 
@@ -124,8 +124,7 @@ export function Group({
 }
 
 export function Row({
-  site,
-  logo,
+  image,
   name,
   sub,
   digits,
@@ -135,8 +134,7 @@ export function Row({
   open,
   pick,
 }: {
-  site?: string | null | undefined
-  logo?: string | null | undefined
+  image?: string | null | undefined
   name: string
   sub?: ReactNode
   digits?: ReactNode
@@ -146,7 +144,7 @@ export function Row({
   open?: boolean | undefined
   pick?: Pick
 }) {
-  const picture = logo ?? (site && branded(site))
+  const picture = image && saved(image)
 
   return (
     <Line pick={pick} style={styles.account}>

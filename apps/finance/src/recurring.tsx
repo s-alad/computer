@@ -80,7 +80,7 @@ export function Recurring({ bank }: { bank: Bank }) {
                 {coming
                   .toSorted((a, b) => a.day.localeCompare(b.day))
                   .map(({ stream, day, amount }) => (
-                    <Row key={stream.id + day} site={stream.site} name={stream.name} sub={<span {...stylex.props(tones.soft)}>{short(day)}</span>} digits={about(stream)} amount={amount} pick={open(stream)} />
+                    <Row key={stream.id + day} image={stream.image} name={stream.name} sub={<span {...stylex.props(tones.soft)}>{short(day)}</span>} digits={about(stream)} amount={amount} pick={open(stream)} />
                   ))}
               </Group>
             )}
@@ -89,7 +89,7 @@ export function Recurring({ bank }: { bank: Bank }) {
                 {bunch(sent, ({ stream }) => stream.id)
                   .toSorted((a, b) => a.rows[0]!.day.localeCompare(b.rows[0]!.day))
                   .map(({ key, rows, amount }) => (
-                    <Row key={key} site={rows[0]!.stream.site} name={rows[0]!.stream.name} sub={short(rows[0]!.day)} digits={about(rows[0]!.stream)} amount={amount} tone="quiet" pick={open(rows[0]!.stream)} />
+                    <Row key={key} image={rows[0]!.stream.image} name={rows[0]!.stream.name} sub={short(rows[0]!.day)} digits={about(rows[0]!.stream)} amount={amount} tone="quiet" pick={open(rows[0]!.stream)} />
                   ))}
               </Group>
             )}
@@ -98,7 +98,7 @@ export function Recurring({ bank }: { bank: Bank }) {
             <Section name="In" amount={sum(earned)}>
               <Group fill={0} tone="accent">
                 {earned.map(({ key, rows, amount }) => (
-                  <Row key={key} site={rows[0]!.stream.site} name={rows[0]!.stream.name} sub={label(rows[0]!.stream.frequency)} digits={`${rows.length} paid`} amount={amount} tone="quiet" pick={open(rows[0]!.stream)} />
+                  <Row key={key} image={rows[0]!.stream.image} name={rows[0]!.stream.name} sub={label(rows[0]!.stream.frequency)} digits={`${rows.length} paid`} amount={amount} tone="quiet" pick={open(rows[0]!.stream)} />
                 ))}
               </Group>
             </Section>
@@ -109,7 +109,7 @@ export function Recurring({ bank }: { bank: Bank }) {
                 {streams
                   .filter(({ hidden }) => hidden)
                   .map((stream) => (
-                    <Row key={stream.id} site={stream.site} name={stream.name} sub={label(stream.frequency)} amount={Math.abs(stream.last)} tone="quiet" pick={open(stream)} />
+                    <Row key={stream.id} image={stream.image} name={stream.name} sub={label(stream.frequency)} amount={Math.abs(stream.last)} tone="quiet" pick={open(stream)} />
                   ))}
               </Group>
             </Section>

@@ -8,6 +8,8 @@ export const { api } = hc<Api>('/', { headers: async () => ({ authorization: `Be
 
 export const branded = (site: string) => `${settings.logo.url}/${site}?token=${settings.logo.token}`
 
+export const saved = (image: string) => `/api/images/${image}`
+
 const useUser = () => authClient.useSession().data?.user.id
 
 export const useFresh = () => useQuery({ queryKey: ['fresh', useUser()], queryFn: () => parseResponse(api.refresh.$post()) })

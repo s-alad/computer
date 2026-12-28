@@ -37,7 +37,8 @@ export function Rule({ rows, heading, merchant, show }: { rows: Charge[]; headin
     () => {},
     'charges',
   )
-  const logo = useLogo({ id: first?.group ?? '', name: first?.name ?? '', site: rows.find(({ site }) => site)?.site, list: 'charges' })
+  const drawn = rows.find(({ site }) => site)
+  const logo = useLogo({ id: first?.group ?? '', name: first?.name ?? '', site: drawn?.site, image: drawn?.image, list: 'charges' })
   if (!first) return null
   if (logo.search) return logo.search
 
@@ -115,7 +116,7 @@ export function Target({ category, goal, close }: { category: string | undefined
 export function Billing({ stream, close }: { stream: Stream; close: () => void }) {
   const flip = useSave(() => parseResponse(api.streams.$put({ json: { id: stream.id, hidden: !stream.hidden } })), close, 'streams')
   const name = useSave((label: string) => parseResponse(api.streams.$put({ json: { id: stream.id, label } })), () => {}, 'streams')
-  const logo = useLogo({ id: stream.group, name: stream.name, site: stream.site, list: 'streams' })
+  const logo = useLogo({ id: stream.group, name: stream.name, site: stream.site, image: stream.image, list: 'streams' })
   if (logo.search) return logo.search
 
   return (
