@@ -18,7 +18,7 @@ export const Toasts = () => (
 
 const List = () =>
   Toast.useToastManager().toasts.map((toast) => (
-    <Toast.Root key={toast.id} toast={toast} swipeDirection={['up', 'right']} {...stylex.props(toast.type === 'saved' ? looks.chosen : looks.alert, styles.toast)}>
+    <Toast.Root key={toast.id} toast={toast} swipeDirection={['up', 'left']} {...stylex.props(toast.type === 'saved' ? looks.chosen : looks.alert, styles.toast)}>
       <Toast.Content {...stylex.props(styles.content)}>
         <Toast.Title {...stylex.props(text.name, tones.ink, styles.title)} />
         <Toast.Action render={<Button look="line" small />} />
@@ -35,7 +35,7 @@ const styles = stylex.create({
     zIndex: 3,
     top: { default: 'auto', [screens.phone]: space.large },
     bottom: { default: space.huge, [screens.phone]: 'auto' },
-    right: { default: space.huge, [screens.phone]: space.large },
+    left: page.gutter,
     width: { default: page.column, [screens.phone]: `calc(100% - 2 * ${space.large})` },
     display: 'grid',
     gap: space.small,
