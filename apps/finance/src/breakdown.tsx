@@ -5,7 +5,7 @@ import type { Asset } from './panel'
 import { settings } from './settings'
 import { tones } from './shared'
 
-type Account = Asset & { institution: string | null; site: string | null; mask: string | null; type: string; late: string | undefined }
+type Account = Asset & { institution: string | null; mask: string | null; type: string; late: string | undefined }
 
 const sum = (accounts: Account[]) => accounts.reduce((total, { amount }) => total + amount, 0)
 
@@ -13,13 +13,13 @@ const owed = ({ type }: Account) => settings.kinds[type]?.owed ?? false
 
 const title = ({ institution, name }: Account) => institution ?? name
 
-const bank = ({ institution, address }: Account) => institution ?? (address ? settings.wallet : settings.unlinked)
+const bank = ({ id, institution, address }: Account) => institution ?? (address ? settings.wallet : id)
 
 const linked = ({ connection, address }: Account) => connection && !address
 
 const about = (account: Account) => {
   if (account.held) return `${quantity.format(Number(account.held))} ${account.ticker}`
-  return linked(account) ? account.institution && account.name : settings.unlinked
+  return linked(account) ? account.institution && account.name : account.context
 }
 
 const digits = ({ mask, late }: Account) => (late ? <span {...stylex.props(tones.warm)}>{late}</span> : mask && <Mask mask={mask} />)

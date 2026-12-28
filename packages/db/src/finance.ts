@@ -39,6 +39,7 @@ export const account = finance.table(
     ticker: text('ticker'),
     held: numeric('held'),
     context: text('context').notNull().default(''),
+    site: text('site'),
   },
   (table) => [unique().on(table.connection, table.coin), own()],
 )

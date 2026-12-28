@@ -27,6 +27,8 @@ const asset = z.object({ id: z.uuid() })
 
 const words = z.object({ name: z.string().trim().min(1), context: z.string().trim() })
 
+const thing = words.extend({ site: z.hostname().nullable() })
+
 const kind = z
   .string()
   .trim()
@@ -127,7 +129,7 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
             id: account.id,
             connection: account.connection,
             institution: connection.institution,
-            site: connection.site,
+            site: sql<string | null>`coalesce(${connection.site}, ${account.site})`,
             name: account.name,
             mask: account.mask,
             type: account.type,
@@ -231,7 +233,7 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
   })
   .post(
     '/assets',
-    zValidator('json', words.extend({ type: kind, amount: z.coerce.number().positive() })),
+    zValidator('json', thing.extend({ type: kind, amount: z.coerce.number().positive() })),
     async (c) => {
       const owner = c.get('jwtPayload').sub
       const { amount, ...row } = c.req.valid('json')
@@ -242,7 +244,7 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
       return c.body(null, 204)
     },
   )
-  .put('/assets/:id', zValidator('param', asset), zValidator('json', words.extend({ amount: z.coerce.number().nonnegative() })), async (c) => {
+  .put('/assets/:id', zValidator('param', asset), zValidator('json', thing.extend({ amount: z.coerce.number().nonnegative() })), async (c) => {
     const owner = c.get('jwtPayload').sub
     const { id } = c.req.valid('param')
     const { amount, ...text } = c.req.valid('json')

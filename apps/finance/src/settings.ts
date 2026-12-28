@@ -55,7 +55,6 @@ export const settings = {
   order: 'money',
   banked: 'Group',
   rolling: 'Last',
-  unlinked: 'Manual',
   wallet: 'Wallet',
   pause: 300,
   notes: {
@@ -69,17 +68,20 @@ export const settings = {
     rough: 'Rough guess, prices vary a lot',
   },
   lookup: {
-    url: 'https://api.parallel.ai/v1/decisions',
-    state: { condition: 'used, good, working', country: 'United States' },
+    url: 'https://api.parallel.ai/v1',
+    state: { condition: 'used, good, working', country: 'United States', look: 'used, refurbished and sold prices' },
     known:
       'Could a stranger look up a price for `item`, because its name or `context` gives a brand, a model, an address, or the area and size of a home, rather than only a type of thing?',
     price:
       'What do buyers pay today for a used `item` that matches `context`, in this country? Leave out trade-in and buyback offers, and leave out new prices.',
+    made: 'Is `item` a product that a company makes and sells under its own brand?',
+    maker: 'official website of the company that makes',
     low: 10,
     high: 10_000_000,
     step: 1.07,
     near: 2,
     sure: 0.8,
+    likely: 0.5,
     digits: 3,
   },
   okx: {

@@ -22,6 +22,7 @@ export type Asset = {
   name: string
   type: string
   context: string
+  site: string | null
   ticker: string | null
   held: string | null
   amount: number
@@ -70,8 +71,9 @@ function Manual({ assets, back, close }: { assets: Asset[]; back: () => void; cl
   const [type, setType] = useState(kinds[0]!.key)
   const [own, setOwn] = useState('')
   const [context, setContext] = useState('')
+  const [site, setSite] = useState<string | null>(null)
   const [amount, setAmount] = useState<number | null>(null)
-  const add = useSave(() => parseResponse(api.assets.$post({ json: { name, type: own.trim() || type, context, amount } })), close)
+  const add = useSave(() => parseResponse(api.assets.$post({ json: { name, type: own.trim() || type, context, site, amount } })), close)
   const added = [...new Set(assets.map(({ type }) => type))].filter((type) => !settings.kinds[type]).toSorted().map((type) => ({ key: type, label: type }))
 
   return (
@@ -100,7 +102,7 @@ function Manual({ assets, back, close }: { assets: Asset[]; back: () => void; cl
         </Options>
       </fieldset>
       <Context text={context} change={setContext} />
-      <Price name={name} context={context} amount={amount} change={setAmount} />
+      <Price name={name} context={context} amount={amount} change={setAmount} brand={setSite} />
       <Save label="Add" pending={add.isPending} note={add.isError && notes.failed} />
     </Form>
   )
@@ -118,10 +120,26 @@ const Context = ({ text, change }: { text: string; change: (text: string) => voi
   </Field>
 )
 
-function Price({ name, context, amount, change }: { name: string; context: string; amount: number | null; change: (amount: number | null) => void }) {
+function Price({
+  name,
+  context,
+  amount,
+  change,
+  brand,
+}: {
+  name: string
+  context: string
+  amount: number | null
+  change: (amount: number | null) => void
+  brand: (site: string | null) => void
+}) {
   const look = useMutation({
     mutationFn: (json: { name: string; context: string }) => parseResponse(api.lookup.$post({ json })),
-    onSuccess: ({ value }) => value && change(value),
+    onSuccess: ({ value, site }) => {
+      if (!value) return
+      change(value)
+      brand(site)
+    },
   })
   const current = look.variables?.name === name && look.variables.context === context
   const found = current ? look.data : undefined
@@ -148,8 +166,9 @@ function Edit({ asset, close }: { asset: Asset; close: () => void }) {
   const [amount, setAmount] = useState<number | null>(held ?? Math.abs(asset.amount))
   const [name, setName] = useState(asset.name)
   const [context, setContext] = useState(asset.context)
+  const [site, setSite] = useState(asset.site)
   const param = { id: asset.id }
-  const save = useSave(() => parseResponse(api.assets[':id'].$put({ param, json: { name, context, amount } })), close)
+  const save = useSave(() => parseResponse(api.assets[':id'].$put({ param, json: { name, context, site, amount } })), close)
   const remove = useSave(() => parseResponse(api.assets[':id'].$delete({ param })), close)
 
   return (
@@ -158,7 +177,7 @@ function Edit({ asset, close }: { asset: Asset; close: () => void }) {
         <>
           <Name text={name} change={setName} />
           <Context text={context} change={setContext} />
-          <Price name={name} context={context} amount={amount} change={setAmount} />
+          <Price name={name} context={context} amount={amount} change={setAmount} brand={setSite} />
         </>
       ) : (
         <>
