@@ -1,9 +1,9 @@
 import * as stylex from '@stylexjs/stylex'
 import { fonts } from '@salad/fonts/fonts.stylex'
+import { Account } from '@salad/ui/account'
 import { Aurora } from '@salad/ui/aurora'
 import { rpalette } from '@salad/ui/palettes'
 import { Menu } from '@salad/ui/menu'
-import { Avatar } from '@salad/auth/avatar'
 
 const styles = stylex.create({
   page: {
@@ -71,7 +71,7 @@ function App() {
       <div {...stylex.props(styles.wordmark)}>
         <Menu />
       </div>
-      <Avatar />
+      <Account />
     </div>
   )
 }

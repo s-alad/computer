@@ -1,9 +1,9 @@
 import * as stylex from '@stylexjs/stylex'
-import { Avatar } from '@salad/auth/avatar'
 import { authClient } from '@salad/auth/client'
 import { fonts } from '@salad/fonts/fonts.stylex'
 import { log } from '@salad/log/client'
 import { Outlet } from '@salad/state/router'
+import { Account } from '@salad/ui/account'
 import mark from '@salad/ui/mark.svg'
 import { Menu } from '@salad/ui/menu'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -30,7 +30,7 @@ export function App() {
           <img src={mark} alt="" {...stylex.props(styles.mark)} />
           <Menu />
         </h1>
-        <Avatar />
+        <Account />
       </header>
       {session && <Outlet />}
     </main>

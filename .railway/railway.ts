@@ -28,6 +28,8 @@ export default defineRailway(() => {
       BETTER_AUTH_SECRET: preserve(),
       BETTER_AUTH_URL: 'https://auth.salad.computer',
       AUTH_RPID: apps.index,
+      GITHUB_CLIENT_ID: preserve(),
+      GITHUB_CLIENT_SECRET: preserve(),
       TRUSTED_ORIGINS: Object.values(apps).map((host) => `https://${host}`).join(','),
       FINANCE_DB_PASSWORD: preserve(),
     },

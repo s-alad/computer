@@ -54,6 +54,42 @@ export const menu = stylex.defineVars({
   glow: "inset 3px 0 0 #7fd9ff, inset 12px 0 20px -10px rgba(127,217,255,0.7)",
 });
 
+export const account = stylex.defineVars({
+  avatar: "clamp(26px, 3vw, 40px)",
+  edge: "28px",
+  corner: "2px",
+  line: "1px",
+  heading: "36px",
+  button: "44px",
+  row: "64px",
+  cross: "18px",
+  title: { default: "34px", [phone]: "26px" },
+  name: "19px",
+  email: "13px",
+  label: "11px",
+  tight: "-0.01em",
+  loose: "0.01em",
+  track: "0.12em",
+  under: { default: "28px", [phone]: "20px" },
+  over: "24px",
+  inset: "16px",
+  gap: "12px",
+  near: "4px",
+  ground: "#111213",
+  ink: "#f1f1ee",
+  soft: "#c9cdd4",
+  quiet: "#8d939b",
+  accent: "#7fd9ff",
+  warm: "#f4a05a",
+  strong: "rgba(255, 255, 255, 0.3)",
+  guest: "rgba(255, 255, 255, 0.85)",
+  guestglow: "0 0 10px rgba(255, 255, 255, 0.5), 0 0 3px rgba(255, 255, 255, 0.65)",
+  member: "rgba(74, 158, 255, 0.95)",
+  memberglow: "0 0 12px rgba(74, 158, 255, 0.6), 0 0 3px rgba(140, 190, 255, 0.7)",
+  fill: "linear-gradient(90deg, rgba(127,217,255,0.34), rgba(127,217,255,0.1) 55%, rgba(127,217,255,0))",
+  glow: "inset 3px 0 0 #7fd9ff, inset 12px 0 20px -10px rgba(127,217,255,0.6)",
+});
+
 export const radius = stylex.defineVars({
   md: "8px",
 });

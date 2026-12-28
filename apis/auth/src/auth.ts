@@ -8,5 +8,6 @@ export const auth = createAuth({
   db,
   trustedOrigins,
   rpID: process.env['AUTH_RPID']!,
+  github: { clientId: process.env['GITHUB_CLIENT_ID']!, clientSecret: process.env['GITHUB_CLIENT_SECRET']! },
   logger: { log: (level, message, ...detail) => log[level]({ message, detail }) },
 })

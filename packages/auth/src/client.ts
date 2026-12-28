@@ -4,8 +4,10 @@ import { url } from './url'
 
 export const authClient = createAuthClient({ baseURL: url, plugins: [passkeyClient()] })
 
-export const enter = (fresh: boolean) =>
-  fresh ? authClient.passkey.addPasskey({ createSession: true }) : authClient.signIn.passkey()
+export const github = () => {
+  const page = `${location.origin}${location.pathname}`
+  return authClient.signIn.social({ provider: 'github', callbackURL: page, errorCallbackURL: page })
+}
 
 export const pass = () =>
   fetch(`${url}/api/pass`, { credentials: 'include' })
