@@ -103,8 +103,24 @@ export const short = (day: string) => {
 
 export const dated = (day: string, other: string) => (day.slice(0, 4) === other.slice(0, 4) ? short(day) : `${short(day)} ${day.slice(0, 4)}`)
 
-export const named = ({ from, to }: { from: string; to: string }) => (from === monthly(from).from && to === monthly(from).to ? month(from) : short(from))
+type Range = { from: string; to: string }
+
+const whole = ({ from, to }: Range) => from === monthly(from).from && to === monthly(from).to
+
+export const named = (range: Range) => (whole(range) ? month(range.from) : short(range.from))
+
+export const neighbor = (range: Range, beside: Range) => {
+  if (whole(range)) return long(range.from)
+  return short(range.from) === short(beside.from) ? dated(range.from, beside.from) : short(range.from)
+}
+
+export const titled = (range: Range, { from, to }: Range = range) => {
+  if (whole(range)) return full(range.from)
+  return from === to ? `${weekday(from)} ${short(from)}` : `${dated(from, to)} to ${dated(to, from)}`
+}
 
 export const weekday = part({ weekday: 'short' })
 export const month = part({ month: 'short' })
+const long = part({ month: 'long' })
+const full = part({ month: 'long', year: 'numeric' })
 export const number = part({ day: 'numeric' })

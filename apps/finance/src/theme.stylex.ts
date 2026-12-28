@@ -16,7 +16,6 @@ export const colors = stylex.defineVars({
 
 export const fades = stylex.defineVars({
   dim: '0.38',
-  spent: '0.3',
   faint: '0.25',
 })
 

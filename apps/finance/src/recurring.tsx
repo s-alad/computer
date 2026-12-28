@@ -2,7 +2,7 @@ import * as stylex from '@stylexjs/stylex'
 import { Drawer } from '@salad/ui/drawer'
 import { useState } from 'react'
 import { useStreams, useTargets } from './client'
-import { cells, dated, month, monthly, named, number, short, slots, spans, weekday } from './dates'
+import { cells, month, monthly, named, number, short, slots, spans, weekday } from './dates'
 import { bills, bunch, each, label, owed, running, sum, type Stream } from './flows'
 import { Group, List, Row, Section } from './list'
 import { money } from './money'
@@ -18,7 +18,7 @@ export function Recurring({ bank }: { bank: Bank }) {
   const [calendar, show] = useCalendar()
   const go = useGo()
   const [panel, setPanel] = useState<{ open: boolean; stream?: Stream }>({ open: false })
-  const { span, rolling, roll, now, from, to, day, before, pick: turn, earlier, later } = usePeriod(useTargets().data?.since)
+  const { span, rolling, roll, now, from, to, day, before, pick: turn, dates } = usePeriod(useTargets().data?.since)
   const keys = slots(from, to)
   const grid = cells(from, to)
   const daily = grid[0]!.length === now.length
@@ -91,7 +91,7 @@ export function Recurring({ bank }: { bank: Bank }) {
             })}
           />
         )}
-        <Dates from={day ? `${weekday(day)} ${short(day)}` : dated(from, to)} to={day ? '' : dated(to, from)} earlier={earlier} later={later} />
+        <Dates {...dates} />
       </Main>
       <Side bank={bank}>
         <List>

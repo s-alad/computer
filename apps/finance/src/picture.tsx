@@ -338,26 +338,26 @@ export function Calendar({
   )
 }
 
-export function Dates({ from, to, earlier, later }: { from: string; to: string; earlier: (() => void) | undefined; later: (() => void) | undefined }) {
+type Step = { name: string; go: (() => void) | undefined } | undefined
+
+export function Dates({ name, earlier, later }: { name: string; earlier: Step; later: Step }) {
+  const steps = Boolean(earlier?.go || later?.go)
   return (
-    <p {...stylex.props(shared.label, styles.tiny, styles.dates)}>
-      <span {...stylex.props(styles.edge)}>
-        {(earlier || later) && (
-          <button aria-label="Earlier" disabled={!earlier} onClick={earlier} {...stylex.props(shared.plain, !earlier && styles.spent)}>
-            <Icon small path="M15 5l-7 7 7 7" />
-          </button>
-        )}
-        {from}
-      </span>
-      <span {...stylex.props(styles.edge)}>
-        {to}
-        {(earlier || later) && (
-          <button aria-label="Later" disabled={!later} onClick={later} {...stylex.props(shared.plain, !later && styles.spent)}>
-            <Icon small path="M9 5l7 7-7 7" />
-          </button>
-        )}
-      </span>
-    </p>
+    <div {...stylex.props(styles.dates)}>
+      {steps && (
+        <button disabled={!earlier?.go} onClick={earlier?.go} {...stylex.props(shared.label, styles.step)}>
+          <Icon path="M15 5l-7 7 7 7" />
+          {earlier?.name}
+        </button>
+      )}
+      <span {...stylex.props(shared.label, styles.period)}>{name}</span>
+      {steps && (
+        <button disabled={!later?.go} onClick={later?.go} {...stylex.props(shared.label, styles.step, styles.end)}>
+          {later?.name}
+          <Icon path="M9 5l7 7-7 7" />
+        </button>
+      )}
+    </div>
   )
 }
 
@@ -697,19 +697,32 @@ const styles = stylex.create({
     display: { default: 'none', [phone]: 'block' },
   },
   dates: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    marginTop: space.choice,
-    marginBottom: 0,
-    lineHeight: 1,
-  },
-  edge: {
-    display: 'inline-flex',
+    display: 'grid',
+    gridTemplateColumns: 'minmax(max-content, 1fr) auto minmax(max-content, 1fr)',
     alignItems: 'center',
     gap: space.button,
+    marginTop: space.under,
   },
-  spent: {
-    opacity: fades.spent,
-    cursor: 'default',
+  period: {
+    gridColumn: 2,
+    color: colors.ink,
+    fontWeight: 700,
+    textAlign: 'center',
   },
+  step: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifySelf: 'start',
+    gap: space.button,
+    height: heights.pill,
+    paddingInline: space.pill,
+    borderWidth: sizes.line,
+    borderStyle: 'solid',
+    borderColor: { default: colors.strong, ':disabled': colors.faint },
+    backgroundColor: 'transparent',
+    color: { default: colors.ink, ':disabled': colors.strong },
+    fontWeight: 700,
+    cursor: { default: 'pointer', ':disabled': 'default' },
+  },
+  end: { justifySelf: 'end' },
 })

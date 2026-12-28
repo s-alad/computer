@@ -4,7 +4,7 @@ import { Drawer } from '@salad/ui/drawer'
 import { Fold } from '@salad/ui/fold'
 import { useState } from 'react'
 import { useCharges, useStreams, useTargets } from './client'
-import { cells, dated, days, month, monthly, named, number, short, slots, spans, weekday } from './dates'
+import { cells, days, month, monthly, named, number, short, slots, spans, weekday } from './dates'
 import { bills, bunch, each, label, running, sides, sum, type Charge } from './flows'
 import { Bar, Focus, Group, Inside, List, Mask, Money, Row, Section, Track } from './list'
 import { money } from './money'
@@ -35,7 +35,7 @@ export function Spending({ bank }: { bank: Bank }) {
   const [opens, setOpens] = useState<Record<string, boolean>>({})
   const [panel, setPanel] = useState<{ open: boolean; view?: Open }>({ open: false })
   const goals = useTargets().data
-  const { span, rolling, roll, now, from, to, day: single, before, pick: turn, earlier, later } = usePeriod(goals?.since)
+  const { span, rolling, roll, now, from, to, day: single, before, pick: turn, dates } = usePeriod(goals?.since)
   const view = search.view ?? Category
   const billed = monthly(to < now ? to : now)
   const keys = slots(from, to)
@@ -114,7 +114,7 @@ export function Spending({ bank }: { bank: Bank }) {
             pick={pick}
           />
         )}
-        <Dates from={single ? `${weekday(single)} ${short(single)}` : dated(from, to)} to={single ? '' : dated(to, from)} earlier={earlier} later={later} />
+        <Dates {...dates} />
       </Main>
       <Side bank={bank}>
         <Pinned>

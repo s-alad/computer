@@ -1,6 +1,6 @@
 import { Chart, fit, level } from '@salad/ui/chart'
 import { use } from 'react'
-import { cells, dated, days, marks, month, monthly, move, number, spans, weekday } from './dates'
+import { cells, dated, days, marks, month, monthly, move, number, spans, titled, weekday } from './dates'
 import { compact, money, Veil } from './money'
 import { Axis, Calendar, Change, Dates, Frame, Layer, Mark, Picture, Switch, Tabs, Tag, Toggle, Under } from './picture'
 import { useCalendar, useGo, usePeriod } from './route'
@@ -15,7 +15,7 @@ export function History({ points, read, pick: choose }: { points: Point[]; read:
   const { hidden } = use(Veil)
   const [calendar, show] = useCalendar()
   const go = useGo()
-  const { span, rolling, roll, now, from, to, day, pick, earlier, later } = usePeriod(points[0]!.day)
+  const { span, rolling, roll, now, from, to, day, pick, dates } = usePeriod(points[0]!.day)
   const [open, shut] = day && !calendar ? [move(day, -1, 'day'), day] : [from, to]
   const [start, end] = calendar ? [open, shut] : [[open, points[0]!.day].toSorted()[1]!, [shut, now].toSorted()[0]!]
   const valued = (day: string) => points.findLast((point) => point.day <= day)?.amount
@@ -86,7 +86,7 @@ export function History({ points, read, pick: choose }: { points: Point[]; read:
         </Picture>
       )}
       {!calendar && <Axis {...ticks} />}
-      <Dates from={dated(start, end)} to={dated(end, start)} earlier={earlier} later={later} />
+      <Dates {...dates} name={day ? dates.name : titled({ from, to }, { from: start, to: end })} />
     </>
   )
 }
