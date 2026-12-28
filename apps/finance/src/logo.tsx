@@ -1,11 +1,8 @@
-import * as stylex from '@stylexjs/stylex'
-import { looks, text, tones } from '@salad/ui/styles'
 import { parseResponse } from 'hono/client'
 import { useState } from 'react'
 import { api, branded, useSave } from './client'
-import { Field, Icon, Result, Search } from './form'
+import { Picked, Result, Search } from './form'
 import { settings } from './settings'
-import { styles } from './shared'
 
 export function useLogo({
   id,
@@ -44,14 +41,6 @@ export function useLogo({
         {({ name, domain }) => <Result key={domain} site={domain} name={name} label={domain} pick={() => pick(domain)} />}
       </Search>
     ),
-    field: (
-      <Field label={label}>
-        <button type="button" onClick={() => setPicking(true)} {...stylex.props(text.name, tones.ink, looks.plain, looks.inline, styles.pick)}>
-          {picture && <img src={picture} alt="" {...stylex.props(styles.tile)} />}
-          <span {...stylex.props(looks.clip, styles.found)}>{save.isError ? settings.notes.failed : (shown ?? (picture && name))}</span>
-          <Icon small path="M5 9l7 7 7-7" />
-        </button>
-      </Field>
-    ),
+    field: <Picked label={label} picture={picture} name={save.isError ? settings.notes.failed : (shown ?? (picture && name))} open={() => setPicking(true)} />,
   }
 }

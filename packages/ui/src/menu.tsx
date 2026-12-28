@@ -46,7 +46,6 @@ const styles = stylex.create({
     maxWidth: `min(${panel.menu}, 100vw - ${space.vast})`,
     paddingTop: `calc(${heights.medium} + ${space.huge})`,
     paddingInline: 0,
-    backgroundColor: colors.ground,
   },
   app: {
     display: 'flex',

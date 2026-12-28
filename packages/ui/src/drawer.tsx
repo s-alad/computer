@@ -2,10 +2,10 @@ import { Drawer as Base } from '@base-ui/react/drawer'
 import { useMediaQuery } from '@base-ui/react/unstable-use-media-query'
 import * as stylex from '@stylexjs/stylex'
 import type { ReactNode } from 'react'
-import { colors, lights, motion, panel, screens, space } from './tokens.stylex'
-
-export const Title = Base.Title
-export const Close = Base.Close
+import { Button } from './button'
+import { Icon } from './icon'
+import { looks, text } from './styles'
+import { colors, heights, lights, motion, panel, screens, space } from './tokens.stylex'
 
 type Props = { side?: 'left' | 'right'; open: boolean; close: () => void; style?: stylex.StyleXStyles; children: ReactNode }
 
@@ -29,6 +29,20 @@ export function Drawer({ side = 'right', open, close, style, children }: Props) 
   )
 }
 
+export const Heading = ({ title, back }: { title: string; back?: (() => void) | undefined }) => (
+  <div {...stylex.props(styles.heading)}>
+    {back && (
+      <Button look="bare" aria-label="Back" onClick={back}>
+        <Icon name="back" />
+      </Button>
+    )}
+    <Base.Title {...stylex.props(text.title, looks.clip, styles.title)}>{title}</Base.Title>
+    <Base.Close render={<Button look="bare" aria-label="Close" />}>
+      <Icon name="close" />
+    </Base.Close>
+  </div>
+)
+
 const styles = stylex.create({
   cover: {
     position: 'fixed',
@@ -51,6 +65,8 @@ const styles = stylex.create({
     justifyContent: 'flex-end',
   },
   popup: {
+    backgroundColor: colors.ground,
+    color: colors.ink,
     boxSizing: 'border-box',
     width: '100%',
     overflowY: 'auto',
@@ -59,6 +75,18 @@ const styles = stylex.create({
     transitionProperty: 'transform',
     transitionDuration: { default: motion.speed, ':is([data-swiping])': '0ms' },
     transitionTimingFunction: motion.ease,
+  },
+  heading: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: space.medium,
+    height: heights.medium,
+    marginBottom: space.wide,
+  },
+  title: {
+    flexGrow: 1,
+    minWidth: 0,
+    margin: 0,
   },
   panel: {
     maxWidth: panel.width,

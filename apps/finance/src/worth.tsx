@@ -1,6 +1,7 @@
 import * as stylex from '@stylexjs/stylex'
-import { Fold } from '@salad/ui/fold'
-import { looks, text } from '@salad/ui/styles'
+import { Button } from '@salad/ui/button'
+import { Choices } from '@salad/ui/choice'
+import { Icon } from '@salad/ui/icon'
 import { useState } from 'react'
 import { Breakdown } from './breakdown'
 import { useAccounts, useFresh, useHistory } from './client'
@@ -10,8 +11,7 @@ import { History, type Point } from './history'
 import { Panel, type Asset } from './panel'
 import { route, useGo } from './route'
 import { settings } from './settings'
-import { styles as shared } from './shared'
-import { Choice, Choices, Head, Main, Pinned, Side, Sort, Tools, type Bank } from './view'
+import { type Bank, Head, Main, Pinned, Side, Sort, Sorting, Tools } from './view'
 
 export function Worth({ bank }: { bank: Bank }) {
   const { kind: focus } = route.useSearch()
@@ -49,42 +49,39 @@ export function Worth({ bank }: { bank: Bank }) {
       <Side bank={bank}>
         <Pinned>
           <Tools>
-            <button onClick={() => setPanel({ open: true })} disabled={bank.busy} {...stylex.props(text.action, looks.plain, looks.inline, shared.action, styles.wide)}>
-              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M12 4v16M4 12h16" />
-              </svg>
+            <Button onClick={() => setPanel({ open: true })} disabled={bank.busy} style={styles.wide}>
+              <Icon name="add" small />
               Add account
-            </button>
+            </Button>
             {accounts.data.length > 1 && <Sort open={sorting} toggle={() => setSorting(!sorting)} />}
           </Tools>
-          <Fold open={sorting}>
-            <Choices>
-              {Object.entries(settings.sorts).map(([key, name]) => (
-                <Choice
-                  key={key}
-                  on={order.includes(key)}
-                  pick={() => {
-                    const next = order.includes(key) ? order.filter((item) => item !== key) : [...order, key]
-                    if (!next.length) return
-                    localStorage.setItem('order', next.join())
-                    setOrder(next)
-                  }}
-                >
-                  {name}
-                  {order.length > 1 && order.includes(key) && <span>{order.indexOf(key) + 1}</span>}
-                </Choice>
-              ))}
-              <Choice
-                on={banked}
-                pick={() => {
-                  localStorage.setItem('banked', String(!banked))
-                  setBanked(!banked)
-                }}
-              >
-                {settings.banked}
-              </Choice>
-            </Choices>
-          </Fold>
+          <Sorting open={sorting}>
+            <Choices
+              boxed
+              label="Sort"
+              options={[
+                ...Object.entries(settings.sorts).map(([key, name]) => ({
+                  key,
+                  label: (
+                    <>
+                      {name}
+                      {order.length > 1 && order.includes(key) && <span>{order.indexOf(key) + 1}</span>}
+                    </>
+                  ),
+                })),
+                { key: 'banked', label: settings.banked },
+              ]}
+              value={banked ? [...order, 'banked'] : order}
+              change={(keys) => {
+                const next = keys.filter((key) => key in settings.sorts)
+                if (!next.length) return
+                localStorage.setItem('order', next.join())
+                localStorage.setItem('banked', String(keys.includes('banked')))
+                setOrder(next)
+                setBanked(keys.includes('banked'))
+              }}
+            />
+          </Sorting>
         </Pinned>
         {accounts.data.length > 0 && (
           <Breakdown

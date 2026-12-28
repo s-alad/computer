@@ -1,15 +1,18 @@
-import * as stylex from '@stylexjs/stylex'
-import { Drawer } from '@salad/ui/drawer'
+import { Button } from '@salad/ui/button'
+import { Choice } from '@salad/ui/choice'
+import { Drawer, Heading } from '@salad/ui/drawer'
+import { Area, Field, Fields, Input, Note } from '@salad/ui/field'
 import { looks, text, tones } from '@salad/ui/styles'
+import { colors, space } from '@salad/ui/tokens.stylex'
+import * as stylex from '@stylexjs/stylex'
 import { useMutation } from '@tanstack/react-query'
 import { parseResponse } from 'hono/client'
 import { useState } from 'react'
 import { api, useSave } from './client'
-import { Coins, Crypto, Held } from './coins'
-import { Choice, Field, Form, Heading, Options, Remove, Save, Total, Value } from './form'
+import { Address, Coins, Crypto, Held } from './coins'
+import { Form, Remove, Save, Stack, Total, Value, Way } from './form'
 import { useLogo } from './logo'
 import { settings } from './settings'
-import { styles } from './shared'
 
 const { notes } = settings
 
@@ -46,7 +49,7 @@ export function Panel({
   close: () => void
 }) {
   return (
-    <Drawer open={open} close={close} style={styles.panel}>
+    <Drawer open={open} close={close}>
       {!asset && <Add assets={assets} bank={bank} close={close} />}
       {asset?.address && <Wallet asset={asset} coins={assets.filter(({ connection }) => connection === asset.connection)} close={close} />}
       {asset && !asset.address && (asset.connection ? <Bank asset={asset} close={close} /> : <Edit asset={asset} close={close} />)}
@@ -63,9 +66,9 @@ function Add({ assets, bank, close }: { assets: Asset[]; bank: () => void; close
   return (
     <>
       <Heading title="Add account" />
-      <Choice name="Bank or brokerage" hint="Plaid" pick={bank} />
-      <Choice name="Crypto" hint="Wallet or amount" pick={() => setStep('crypto')} />
-      <Choice name="Manual" hint="Cash, anything else" pick={() => setStep('manual')} />
+      <Way name="Bank or brokerage" hint="Plaid" pick={bank} />
+      <Way name="Crypto" hint="Wallet or amount" pick={() => setStep('crypto')} />
+      <Way name="Manual" hint="Cash, anything else" pick={() => setStep('manual')} />
     </>
   )
 }
@@ -83,17 +86,18 @@ function Manual({ assets, back, close }: { assets: Asset[]; back: () => void; cl
   return (
     <Form title="Manual" back={back} save={() => add.mutate()}>
       <Name value={name} change={setName} />
-      <fieldset {...stylex.props(styles.field)}>
-        <legend {...stylex.props(text.label, tones.quiet, styles.legend)}>Kind</legend>
-        <Options
-          name="kind"
-          options={[...kinds, ...added]}
-          value={own ? '' : type}
-          change={(type) => {
-            setOwn('')
-            setType(type)
-          }}
-        >
+      <Fields label="Kind">
+        <div {...stylex.props(styles.kinds)}>
+          <Choice
+            label="Kind"
+            options={[...kinds, ...added]}
+            value={own ? undefined : type}
+            change={(type) => {
+              setOwn('')
+              setType(type)
+            }}
+            style={styles.contents}
+          />
           <input
             aria-label="New kind"
             placeholder="+"
@@ -101,10 +105,10 @@ function Manual({ assets, back, close }: { assets: Asset[]; back: () => void; cl
             autoComplete="off"
             value={own}
             onChange={(event) => setOwn(event.target.value)}
-            {...stylex.props(text.action, tones.quiet, styles.option, styles.own, own !== '' && looks.chosen)}
+            {...stylex.props(text.action, tones.quiet, looks.tab, styles.own, own !== '' && looks.chosen)}
           />
-        </Options>
-      </fieldset>
+        </div>
+      </Fields>
       <Context value={context} change={setContext} />
       <Price name={name} context={context} amount={amount} change={setAmount} brand={setSite} />
       <Save label="Add" pending={add.isPending} note={add.isError && notes.failed} />
@@ -114,13 +118,13 @@ function Manual({ assets, back, close }: { assets: Asset[]; back: () => void; cl
 
 const Name = ({ value, change }: { value: string; change: (value: string) => void }) => (
   <Field label="Name">
-    <input required pattern=".*\S.*" autoComplete="off" value={value} onChange={(event) => change(event.target.value)} {...stylex.props(text.name, tones.ink, styles.input)} />
+    <Input required pattern=".*\S.*" value={value} onChange={(event) => change(event.target.value)} />
   </Field>
 )
 
 const Context = ({ value, change }: { value: string; change: (value: string) => void }) => (
-  <Field label="Context" tall>
-    <textarea value={value} onChange={(event) => change(event.target.value)} {...stylex.props(text.name, tones.ink, styles.input, styles.context)} />
+  <Field label="Context">
+    <Area value={value} onChange={(event) => change(event.target.value)} />
   </Field>
 )
 
@@ -152,15 +156,11 @@ function Price({
   return (
     <>
       <Value amount={amount} change={change}>
-        <button type="button" disabled={look.isPending || !name.trim()} onClick={() => look.mutate({ name, context })} {...stylex.props(text.action, looks.plain, styles.look)}>
+        <Button look="bare" disabled={look.isPending || !name.trim()} onClick={() => look.mutate({ name, context })} style={styles.look}>
           {look.isPending ? notes.looking : found?.value ? 'Look again' : 'Look up'}
-        </button>
+        </Button>
       </Value>
-      {note && (
-        <p role="alert" {...stylex.props(text.label, tones.warm, styles.note)}>
-          {note}
-        </p>
-      )}
+      <Note>{note}</Note>
     </>
   )
 }
@@ -193,10 +193,10 @@ function Edit({ asset, close }: { asset: Asset; close: () => void }) {
           {held > 0 && <Total amount={((amount ?? 0) * asset.amount) / held} />}
         </>
       )}
-      <div {...stylex.props(styles.actions)}>
+      <Stack tight>
         <Save label="Save" pending={save.isPending || remove.isPending} note={(save.isError || remove.isError) && notes.failed} />
         <Remove remove={remove} />
-      </div>
+      </Stack>
     </Form>
   )
 }
@@ -209,11 +209,11 @@ function Bank({ asset, close }: { asset: Asset; close: () => void }) {
   return (
     <>
       <Heading title={asset.name} />
-      <div {...stylex.props(styles.fields)}>
+      <Stack>
         {logo.field}
         <Total amount={asset.amount} />
         <Remove remove={remove} />
-      </div>
+      </Stack>
     </>
   )
 }
@@ -226,15 +226,34 @@ function Wallet({ asset, coins, close }: { asset: Asset; coins: Asset[]; close: 
   return (
     <>
       <Heading title="Wallet" />
-      <div {...stylex.props(styles.fields)}>
-        <Field label="Public address">
-          <input readOnly value={asset.address ?? ''} {...stylex.props(text.figure, tones.ink, styles.input, styles.address)} />
-        </Field>
+      <Stack>
+        <Address readOnly value={asset.address ?? ''} />
         {logo.field}
         <Coins coins={coins} />
         <Total amount={coins.reduce((total, { amount }) => total + amount, 0)} />
         <Remove remove={remove} />
-      </div>
+      </Stack>
     </>
   )
 }
+
+const styles = stylex.create({
+  kinds: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: space.tiny,
+  },
+  contents: { display: 'contents' },
+  own: {
+    boxSizing: 'border-box',
+    fieldSizing: 'content',
+    maxWidth: '100%',
+    borderWidth: 0,
+    backgroundColor: 'transparent',
+    cursor: 'text',
+  },
+  look: {
+    flexShrink: 0,
+    color: { default: colors.accent, ':disabled': colors.quiet },
+  },
+})

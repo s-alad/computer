@@ -1,35 +1,16 @@
-import * as stylex from '@stylexjs/stylex'
-import { Close, Title } from '@salad/ui/drawer'
-import { NumberInput } from '@salad/ui/number'
+import { Button } from '@salad/ui/button'
+import { Heading } from '@salad/ui/drawer'
+import { Fact } from '@salad/ui/fact'
+import { Box, Field, Input, Note, NumberInput } from '@salad/ui/field'
+import { Icon } from '@salad/ui/icon'
 import { looks, text, tones } from '@salad/ui/styles'
+import { colors, heights, lights, lines, space } from '@salad/ui/tokens.stylex'
+import * as stylex from '@stylexjs/stylex'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { branded } from './client'
 import { cents, money, symbol } from './money'
 import { settings } from './settings'
-import { styles } from './shared'
-
-export function Heading({ title, back }: { title: string; back?: () => void }) {
-  return (
-    <div {...stylex.props(styles.heading)}>
-      {back && (
-        <button type="button" aria-label="Back" onClick={back} {...stylex.props(tones.quiet, looks.plain, looks.inline)}>
-          <Icon path="M11 5l-7 7 7 7M4 12h16" />
-        </button>
-      )}
-      <Title {...stylex.props(text.title, looks.clip, styles.title)}>{title}</Title>
-      <Close aria-label="Close" {...stylex.props(tones.quiet, looks.plain, looks.inline)}>
-        <Icon path="M5 5l14 14M19 5L5 19" />
-      </Close>
-    </div>
-  )
-}
-
-export const Icon = ({ path, small }: { path: string; small?: boolean }) => (
-  <svg viewBox="0 0 24 24" {...stylex.props(styles.icon, small && styles.small)} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square">
-    <path d={path} />
-  </svg>
-)
 
 export function Search<Found>({
   title,
@@ -62,42 +43,46 @@ export function Search<Found>({
   return (
     <>
       <Heading title={title} back={back} />
-      <label {...stylex.props(styles.box)}>
-        <Icon path="M17 10.5a6.5 6.5 0 1 1-13 0a6.5 6.5 0 0 1 13 0M15.5 15.5L21 21" />
-        <input
-          autoFocus
-          autoComplete="off"
-          aria-label={hint}
-          placeholder={hint}
-          value={typed}
-          onChange={(event) => setTyped(event.target.value)}
-          {...stylex.props(text.name, tones.ink, styles.input)}
-        />
-      </label>
+      <Box>
+        <Icon name="search" />
+        <Input autoFocus aria-label={hint} placeholder={hint} value={typed} onChange={(event) => setTyped(event.target.value)} />
+      </Box>
       <div {...stylex.props(styles.results)}>
         {query ? found.data?.map(children) : empty}
-        {query && !found.isFetching && (found.isError || found.data?.length === 0) && (
-          <p {...stylex.props(text.label, tones.warm, styles.note)}>{found.isError ? settings.notes.lookup : settings.notes.empty}</p>
-        )}
+        <Note>{query && !found.isFetching && (found.isError || found.data?.length === 0) && (found.isError ? settings.notes.lookup : settings.notes.empty)}</Note>
       </div>
     </>
   )
 }
 
+const Logo = ({ picture }: { picture: string | null | undefined }) => picture && <img src={picture} alt="" {...stylex.props(styles.logo)} />
+
 export const Result = ({ site, name, label, pick }: { site?: string; name: string; label?: string; pick: () => void }) => (
   <button onClick={pick} {...stylex.props(text.name, tones.ink, looks.plain, looks.inline, styles.result)}>
-    {site && <img src={branded(site)} alt="" {...stylex.props(styles.tile)} />}
-    <span {...stylex.props(looks.clip, styles.found)}>{name}</span>
+    <Logo picture={site && branded(site)} />
+    <span {...stylex.props(looks.clip, styles.grow)}>{name}</span>
     <span {...stylex.props(text.label, tones.quiet, looks.clip)}>{label}</span>
   </button>
 )
 
-export const Choice = ({ name, hint, pick }: { name: string; hint: string; pick: () => void }) => (
-  <button onClick={pick} {...stylex.props(text.name, tones.ink, looks.plain, looks.inline, styles.choice)}>
+export const Way = ({ name, hint, pick }: { name: string; hint: string; pick: () => void }) => (
+  <button onClick={pick} {...stylex.props(text.name, tones.ink, looks.plain, looks.inline, styles.way)}>
     {name}
     <span {...stylex.props(text.label, tones.quiet)}>{hint}</span>
   </button>
 )
+
+export const Picked = ({ label, picture, name, open }: { label: string; picture?: string | null | undefined; name: string | null | undefined; open: () => void }) => (
+  <Field label={label}>
+    <button type="button" onClick={open} {...stylex.props(text.name, tones.ink, looks.plain, looks.inline, styles.picked)}>
+      <Logo picture={picture} />
+      <span {...stylex.props(looks.clip, styles.grow)}>{name}</span>
+      <Icon name="down" small style={tones.quiet} />
+    </button>
+  </Field>
+)
+
+export const Stack = ({ tight, children }: { tight?: boolean; children: ReactNode }) => <div {...stylex.props(styles.stack, tight && styles.tight)}>{children}</div>
 
 export const Form = ({ title, back, save, children }: { title: string; back?: () => void; save: () => void; children: ReactNode }) => (
   <form
@@ -106,16 +91,9 @@ export const Form = ({ title, back, save, children }: { title: string; back?: ()
       save()
     }}
   >
-    <Heading title={title} {...(back && { back })} />
-    <div {...stylex.props(styles.fields)}>{children}</div>
+    <Heading title={title} back={back} />
+    <Stack>{children}</Stack>
   </form>
-)
-
-export const Field = ({ label, tall, children }: { label: string; tall?: boolean; children: ReactNode }) => (
-  <label {...stylex.props(styles.field)}>
-    <span {...stylex.props(text.label, tones.quiet)}>{label}</span>
-    <span {...stylex.props(styles.box, tall && styles.tall)}>{children}</span>
-  </label>
 )
 
 export const Value = ({
@@ -131,64 +109,72 @@ export const Value = ({
 }) => (
   <Field label={label}>
     <span {...stylex.props(text.figure, tones.quiet)}>{symbol}</span>
-    <NumberInput required min={0} step="any" format={cents} value={amount} onValueChange={change} style={[text.figure, tones.ink, styles.input]} />
+    <NumberInput required min={0} step="any" format={cents} value={amount} onValueChange={change} />
     {children}
   </Field>
 )
 
-export const Options = ({
-  name,
-  options,
-  value,
-  change,
-  children,
-}: {
-  name: string
-  options: { key: string; label: string }[]
-  value: string
-  change: (key: string) => void
-  children?: ReactNode
-}) => (
-  <div {...stylex.props(styles.options)}>
-    {options.map(({ key, label }) => (
-      <label key={key} {...stylex.props(text.action, tones.quiet, styles.option, key === value && looks.chosen)}>
-        <input type="radio" name={name} checked={key === value} onChange={() => change(key)} {...stylex.props(styles.radio)} />
-        {label}
-      </label>
-    ))}
-    {children}
-  </div>
-)
-
-export const Total = ({ label = 'Value', amount }: { label?: string; amount: number }) => (
-  <p {...stylex.props(looks.line, styles.total)}>
-    <span {...stylex.props(text.label, tones.quiet)}>{label}</span>
-    <span {...stylex.props(text.figure)}>{money(amount)}</span>
-  </p>
-)
-
-export const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
-  <p {...stylex.props(looks.rule, styles.total)}>
-    <span {...stylex.props(text.label, tones.quiet)}>{label}</span>
-    <span {...stylex.props(text.label, tones.soft, looks.clip)}>{children}</span>
-  </p>
-)
+export const Total = ({ label = 'Value', amount }: { label?: string; amount: number }) => <Fact label={label}>{money(amount)}</Fact>
 
 export const Save = ({ label, pending, note }: { label: string; pending: boolean; note: string | false | null | undefined }) => (
   <>
-    {note && (
-      <p role="alert" {...stylex.props(text.label, tones.warm, styles.note)}>
-        {note}
-      </p>
-    )}
-    <button disabled={pending} {...stylex.props(text.action, looks.plain, looks.inline, styles.action)}>
+    <Note>{note}</Note>
+    <Button type="submit" disabled={pending}>
       {label}
-    </button>
+    </Button>
   </>
 )
 
 export const Remove = ({ remove, label = 'Remove' }: { remove: { mutate: () => void; isPending: boolean }; label?: string }) => (
-  <button type="button" onClick={() => remove.mutate()} disabled={remove.isPending} {...stylex.props(text.action, tones.warm, looks.plain, styles.remove)}>
+  <Button look="warm" disabled={remove.isPending} onClick={() => remove.mutate()}>
     {label}
-  </button>
+  </Button>
 )
+
+const styles = stylex.create({
+  results: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr)',
+    marginTop: space.medium,
+  },
+  result: {
+    justifyContent: 'space-between',
+    gap: space.medium,
+    height: heights.large,
+    marginInline: `calc(-1 * ${space.large})`,
+    paddingInline: space.large,
+    backgroundImage: { default: 'none', ':hover': lights.glass },
+    boxShadow: { default: 'none', ':hover': lights.gleam },
+  },
+  logo: {
+    flexShrink: 0,
+    width: heights.small,
+    height: heights.small,
+  },
+  grow: {
+    flexGrow: 1,
+    flexBasis: 0,
+    textAlign: 'start',
+  },
+  way: {
+    justifyContent: 'space-between',
+    gap: space.medium,
+    width: '100%',
+    height: heights.large,
+    borderTopWidth: lines.thin,
+    borderTopStyle: 'solid',
+    borderTopColor: { default: colors.faint, ':first-of-type': colors.strong },
+  },
+  picked: {
+    flexGrow: 1,
+    gap: space.small,
+    minWidth: 0,
+    minHeight: heights.large,
+  },
+  stack: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr)',
+    gap: space.wide,
+  },
+  tight: { gap: space.small },
+})

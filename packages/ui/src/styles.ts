@@ -1,6 +1,6 @@
 import { fonts } from '@salad/fonts/fonts.stylex'
 import * as stylex from '@stylexjs/stylex'
-import { colors, letters, lights, lines, tracks } from './tokens.stylex'
+import { colors, heights, letters, lights, lines, screens, space, tracks } from './tokens.stylex'
 
 export const text = stylex.create({
   display: {
@@ -99,6 +99,13 @@ export const looks = stylex.create({
   inline: {
     display: 'inline-flex',
     alignItems: 'center',
+  },
+  tab: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    height: heights.small,
+    paddingInline: { default: space.medium, [screens.phone]: space.small },
+    textDecoration: 'none',
   },
   line: {
     borderTopWidth: lines.thin,

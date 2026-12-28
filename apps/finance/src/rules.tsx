@@ -1,27 +1,26 @@
-import * as stylex from '@stylexjs/stylex'
-import { text, tones } from '@salad/ui/styles'
+import { Choice } from '@salad/ui/choice'
+import { Heading } from '@salad/ui/drawer'
+import { Fact } from '@salad/ui/fact'
+import { Field, Fields, Input, Select } from '@salad/ui/field'
 import { parseResponse } from 'hono/client'
 import { useState } from 'react'
 import { api, useCategories, useCharges, useSave, useTargets } from './client'
 import { monthly, move, short, today } from './dates'
 import { label, sentence, sides, sum, type Charge, type Stream } from './flows'
-import { Fact, Field, Form, Heading, Icon, Options, Remove, Save, Total, Value } from './form'
+import { Form, Remove, Save, Stack, Total, Value } from './form'
 import { Mask, Row } from './list'
 import { useLogo } from './logo'
 import { money } from './money'
 import { settings } from './settings'
-import { styles } from './shared'
 
 const Name = ({ value, hint, save }: { value: string | null; hint: string; save: (label: string) => void }) => (
   <Field label="Name">
-    <input
+    <Input
       defaultValue={value ?? ''}
       placeholder={hint}
       maxLength={settings.name.long}
-      autoComplete="off"
       onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
       onBlur={(event) => event.target.value.trim() !== (value ?? '') && save(event.target.value)}
-      {...stylex.props(text.name, tones.ink, styles.input)}
     />
   </Field>
 )
@@ -45,23 +44,21 @@ export function Rule({ rows, heading, merchant, show }: { rows: Charge[]; headin
   return (
     <>
       <Heading title={first.name} />
-      <div {...stylex.props(styles.fields)}>
+      <Stack>
         {!merchant && <Name value={first.label} hint={first.memo ?? first.name} save={(label) => save.mutate({ label })} />}
         {logo.field}
         <Field label="Category">
-          <select value={first.category} onChange={(event) => save.mutate({ category: event.target.value })} {...stylex.props(text.name, tones.ink, styles.input, local.select)}>
+          <Select value={first.category} onChange={(event) => save.mutate({ category: event.target.value })}>
             {[...new Set([first.category, ...categories])].map((name) => (
               <option key={name} value={name}>
                 {sentence(name)}
               </option>
             ))}
-          </select>
-          <Icon small path="M5 9l7 7 7-7" />
+          </Select>
         </Field>
-        <fieldset {...stylex.props(styles.field)}>
-          <legend {...stylex.props(text.label, tones.quiet, styles.legend)}>Counts as</legend>
-          <Options
-            name="counted"
+        <Fields label="Counts as">
+          <Choice
+            label="Counts as"
             options={[
               { key: 'true', label: first.category === settings.income ? 'Income' : 'Spending' },
               { key: 'false', label: 'Not counted' },
@@ -69,7 +66,7 @@ export function Rule({ rows, heading, merchant, show }: { rows: Charge[]; headin
             value={String(first.counted)}
             change={(key) => save.mutate({ counted: key === 'true' })}
           />
-        </fieldset>
+        </Fields>
         <div>
           <Total label={heading} amount={sum(rows)} />
           {rows.map(({ id, day, memo, name, bank, account, mask, amount }) => (
@@ -84,7 +81,7 @@ export function Rule({ rows, heading, merchant, show }: { rows: Charge[]; headin
             />
           ))}
         </div>
-      </div>
+      </Stack>
     </>
   )
 }
@@ -107,10 +104,10 @@ export function Target({ category, goal, close }: { category: string | undefined
     <Form title={category ? sentence(category) : 'Target'} save={() => save.mutate()}>
       <Value label="A month" amount={amount} change={setTyped} />
       {average !== undefined && <Total label={`${starts.length} month average`} amount={average} />}
-      <div {...stylex.props(styles.actions)}>
+      <Stack tight>
         <Save label="Save" pending={save.isPending || remove.isPending} note={(save.isError || remove.isError) && settings.notes.failed} />
         {goal !== undefined && <Remove remove={remove} />}
-      </div>
+      </Stack>
     </Form>
   )
 }
@@ -124,16 +121,16 @@ export function Billing({ stream, close }: { stream: Stream; close: () => void }
   return (
     <>
       <Heading title={stream.name} />
-      <div {...stylex.props(styles.fields)}>
+      <Stack>
         <Name value={stream.label} hint={stream.paid[0]?.memo ?? stream.name} save={(label) => name.mutate(label)} />
         {logo.field}
         <div>
-          <Fact label="From">
+          <Fact faint label="From">
             {[stream.bank, stream.account].filter(Boolean).join(' ')} {stream.mask && <Mask mask={stream.mask} />}
           </Fact>
-          <Fact label="Every">{label(stream.frequency)}</Fact>
-          {stream.next && <Fact label="Next">{short(stream.next)}</Fact>}
-          <Fact label="Usually">{money(Math.abs(stream.average))}</Fact>
+          <Fact faint label="Every">{label(stream.frequency)}</Fact>
+          {stream.next && <Fact faint label="Next">{short(stream.next)}</Fact>}
+          <Fact faint label="Usually">{money(Math.abs(stream.average))}</Fact>
         </div>
         <div>
           <Total label="Paid" amount={Math.abs(sum(stream.paid))} />
@@ -142,15 +139,7 @@ export function Billing({ stream, close }: { stream: Stream; close: () => void }
           ))}
         </div>
         <Remove remove={flip} label={stream.hidden ? 'Recurring' : 'Not recurring'} />
-      </div>
+      </Stack>
     </>
   )
 }
-
-const local = stylex.create({
-  select: {
-    appearance: 'none',
-    colorScheme: 'dark',
-    cursor: 'pointer',
-  },
-})

@@ -1,16 +1,48 @@
 import * as stylex from '@stylexjs/stylex'
+import { Button } from '@salad/ui/button'
 import { Chart, fit, level } from '@salad/ui/chart'
+import { Choice } from '@salad/ui/choice'
+import { Icon } from '@salad/ui/icon'
 import { looks, text, tones } from '@salad/ui/styles'
 import { colors, fades, heights, letters, lights, lines, screens, space, tracks } from '@salad/ui/tokens.stylex'
 import { Window } from '@salad/ui/window'
 import { use, type PointerEvent, type ReactNode } from 'react'
-import { marks } from './dates'
+import { marks, spans, type Span } from './dates'
 import { running } from './flows'
-import { Icon } from './form'
 import { compact, currency, money, Veil } from './money'
+import { settings } from './settings'
 import { chart } from './theme.stylex'
 
-export const Under = ({ children }: { children: ReactNode }) => <div {...stylex.props(styles.under)}>{children}</div>
+const times = spans.map(([label, key]) => ({ key, label }))
+
+const pictures = (['line', 'calendar'] as const).map((key) => ({ key, name: key, label: <Icon name={key} /> }))
+
+export const Under = ({
+  span,
+  turn,
+  rolling,
+  roll,
+  calendar,
+  show,
+  children,
+}: {
+  span: Span
+  turn: (span: Span) => void
+  rolling: boolean
+  roll: (on: boolean) => void
+  calendar: boolean
+  show: (picture: string) => void
+  children: ReactNode
+}) => (
+  <div {...stylex.props(styles.under)}>
+    {children}
+    <Switch on={rolling} flip={roll}>
+      {settings.rolling}
+    </Switch>
+    <Choice label="Time" options={times} value={span} change={turn} style={styles.times} />
+    <Choice label="Picture" options={pictures} value={calendar ? 'calendar' : 'line'} change={show} style={styles.pictures} />
+  </div>
+)
 
 export function Change({ change, base, good }: { change: number; base: number; good: boolean }) {
   const { hidden } = use(Veil)
@@ -30,19 +62,7 @@ export function Change({ change, base, good }: { change: number; base: number; g
   )
 }
 
-export function Tabs<Key extends string>({ tabs, on, pick }: { tabs: [name: string, key: Key][]; on: Key; pick: (key: Key) => void }) {
-  return (
-    <nav {...stylex.props(styles.tabs)}>
-      {tabs.map(([name, key]) => (
-        <button key={key} onClick={() => pick(key)} {...stylex.props(text.action, tones.quiet, looks.plain, styles.tab, key === on && looks.chosen)}>
-          {name}
-        </button>
-      ))}
-    </nav>
-  )
-}
-
-export function Switch({ on, flip, children }: { on: boolean; flip: (on: boolean) => void; children: ReactNode }) {
+function Switch({ on, flip, children }: { on: boolean; flip: (on: boolean) => void; children: ReactNode }) {
   return (
     <button role="switch" aria-checked={on} onClick={() => flip(!on)} {...stylex.props(text.action, on ? tones.ink : tones.quiet, looks.plain, looks.inline, styles.switch)}>
       <i {...stylex.props(styles.track, on && styles.live)}>
@@ -50,22 +70,6 @@ export function Switch({ on, flip, children }: { on: boolean; flip: (on: boolean
       </i>
       {children}
     </button>
-  )
-}
-
-const pictures = { line: 'M4 17l5-6 4 3 7-9', calendar: 'M4 5h16v15H4zM4 10h16M9 5v15M15 5v15' }
-
-export function Toggle({ on, pick }: { on: keyof typeof pictures; pick: (picture: keyof typeof pictures) => void }) {
-  return (
-    <span {...stylex.props(styles.toggle)}>
-      {Object.entries(pictures).map(([name, path]) => (
-        <button key={name} aria-label={name} aria-pressed={name === on} onClick={() => pick(name as keyof typeof pictures)} {...stylex.props(tones.quiet, looks.plain, styles.pick, name === on && looks.chosen)}>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square">
-            <path d={path} />
-          </svg>
-        </button>
-      ))}
-    </span>
   )
 }
 
@@ -345,17 +349,17 @@ export function Dates({ name, earlier, later }: { name: string; earlier: Step; l
   return (
     <div {...stylex.props(styles.dates)}>
       {steps && (
-        <button disabled={!earlier?.go} onClick={earlier?.go} {...stylex.props(text.action, looks.plain, looks.inline, styles.step)}>
-          <Icon path="M15 5l-7 7 7 7" />
+        <Button look="line" small disabled={!earlier?.go} onClick={earlier?.go} style={styles.start}>
+          <Icon name="left" />
           {earlier?.name}
-        </button>
+        </Button>
       )}
       <span {...stylex.props(text.action, tones.ink, styles.period)}>{name}</span>
       {steps && (
-        <button disabled={!later?.go} onClick={later?.go} {...stylex.props(text.action, looks.plain, looks.inline, styles.step, styles.end)}>
+        <Button look="line" small disabled={!later?.go} onClick={later?.go} style={styles.end}>
           {later?.name}
-          <Icon path="M9 5l7 7-7 7" />
-        </button>
+          <Icon name="right" />
+        </Button>
       )}
     </div>
   )
@@ -383,14 +387,10 @@ const styles = stylex.create({
     gap: space.small,
   },
   flip: { transform: 'rotate(180deg)' },
-  tabs: {
-    display: 'flex',
-    width: { default: 'auto', [screens.phone]: '100%' },
-    gap: space.tiny,
-  },
-  tab: {
-    height: heights.small,
-    paddingInline: { default: space.medium, [screens.phone]: space.small },
+  times: { width: { default: 'auto', [screens.phone]: '100%' } },
+  pictures: {
+    order: { default: 0, [screens.phone]: 1 },
+    marginLeft: 'auto',
   },
   switch: {
     gap: space.small,
@@ -415,16 +415,6 @@ const styles = stylex.create({
   moved: {
     marginInlineStart: space.medium,
     backgroundColor: colors.accent,
-  },
-  toggle: {
-    display: 'inline-flex',
-    gap: space.tiny,
-    order: { default: 0, [screens.phone]: 1 },
-    marginLeft: 'auto',
-  },
-  pick: {
-    width: heights.small,
-    height: heights.small,
   },
   picture: {
     display: 'flex',
@@ -656,15 +646,6 @@ const styles = stylex.create({
     gridColumn: 2,
     textAlign: 'center',
   },
-  step: {
-    justifySelf: 'start',
-    gap: space.small,
-    height: heights.small,
-    paddingInline: space.medium,
-    borderWidth: lines.thin,
-    borderStyle: 'solid',
-    borderColor: { default: colors.strong, ':disabled': colors.faint },
-    color: { default: colors.ink, ':disabled': colors.strong },
-  },
+  start: { justifySelf: 'start' },
   end: { justifySelf: 'end' },
 })

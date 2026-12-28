@@ -1,9 +1,9 @@
 import * as stylex from '@stylexjs/stylex'
+import { Icon } from '@salad/ui/icon'
 import { looks, text, tones } from '@salad/ui/styles'
 import { colors, fades, heights, icons, lights, lines, screens, space } from '@salad/ui/tokens.stylex'
 import { use, type ReactNode } from 'react'
 import { branded } from './client'
-import { Icon } from './form'
 import { money, Veil } from './money'
 import { chart } from './theme.stylex'
 
@@ -24,7 +24,7 @@ const Line = ({ pick, style, children }: { pick: Pick; style: stylex.StyleXStyle
 const Caret = ({ open, style }: { open: boolean | undefined; style?: stylex.StyleXStyles }) =>
   open !== undefined && (
     <span {...stylex.props(styles.caret, style)}>
-      <Icon small path={open ? 'M5 9l7 7 7-7' : 'M9 5l7 7-7 7'} />
+      <Icon small name={open ? 'down' : 'right'} />
     </span>
   )
 

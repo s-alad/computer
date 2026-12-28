@@ -1,9 +1,9 @@
 import { Chart, fit, level } from '@salad/ui/chart'
 import { lines, space } from '@salad/ui/tokens.stylex'
 import { use } from 'react'
-import { cells, dated, days, marks, month, monthly, move, number, spans, titled, weekday } from './dates'
+import { cells, dated, days, marks, month, monthly, move, number, titled, weekday } from './dates'
 import { compact, money, Veil } from './money'
-import { Axis, Calendar, Change, Dates, Frame, Layer, Mark, Picture, Switch, Tabs, Tag, Toggle, Under } from './picture'
+import { Axis, Calendar, Change, Dates, Frame, Layer, Mark, Picture, Tag, Under } from './picture'
 import { useCalendar, useGo, usePeriod } from './route'
 import { settings } from './settings'
 import { chart } from './theme.stylex'
@@ -41,13 +41,8 @@ export function History({ points, read, pick: choose }: { points: Point[]; read:
 
   return (
     <>
-      <Under>
+      <Under span={span} turn={pick} rolling={rolling} roll={roll} calendar={calendar} show={show}>
         <Change change={shown - first} base={first} good={shown >= first} />
-        <Switch on={rolling} flip={roll}>
-          {settings.rolling}
-        </Switch>
-        <Tabs tabs={spans} on={span} pick={pick} />
-        <Toggle on={calendar ? 'calendar' : 'line'} pick={show} />
       </Under>
       {calendar ? (
         <Calendar

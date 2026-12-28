@@ -1,24 +1,28 @@
 import * as stylex from '@stylexjs/stylex'
+import { Button } from '@salad/ui/button'
+import { Choice } from '@salad/ui/choice'
 import { Drawer } from '@salad/ui/drawer'
-import { Fold } from '@salad/ui/fold'
+import { Box, Input } from '@salad/ui/field'
+import { Icon } from '@salad/ui/icon'
 import { looks, text, tones } from '@salad/ui/styles'
-import { colors, heights, lights, lines, screens, space } from '@salad/ui/tokens.stylex'
+import { colors, heights, lines, screens, space } from '@salad/ui/tokens.stylex'
 import { useState } from 'react'
 import { useCharges, useStreams, useTargets } from './client'
-import { cells, days, month, monthly, named, number, short, slots, spans, weekday } from './dates'
+import { cells, days, month, monthly, named, number, short, slots, weekday } from './dates'
 import { bills, bunch, each, label, running, sides, sum, type Charge } from './flows'
 import { Bar, Group, Inside, List, Mask, Money, Row, Section, Track } from './list'
 import { money } from './money'
-import { Calendar, Change, Dates, Flows, Switch, Tabs, Toggle, Under } from './picture'
+import { Calendar, Change, Dates, Flows, Under } from './picture'
 import { route, useCalendar, useGo, usePeriod } from './route'
 import { Rule, Target } from './rules'
 import { settings } from './settings'
-import { styles as shell } from './shared'
-import { Chip, Chips, Choice, Choices, Head, Main, Pinned, Side, Sort, Tools, type Bank } from './view'
+import { type Bank, Chip, Chips, Head, Main, Pinned, Side, Sort, Sorting, Tools } from './view'
 
 type Open = { kind: 'target' | 'merchant' | 'charge'; id?: string }
 
 const { Category } = settings.views
+
+const views = Object.entries(settings.views).map(([label, key]) => ({ key, label }))
 
 const kinds = [
   { name: 'Out', key: 'out', swatch: 'ink', word: 'charges', row: 'soft', charge: 'soft', closed: false },
@@ -73,13 +77,8 @@ export function Spending({ bank }: { bank: Bank }) {
     <>
       <Main>
         <Head amount={sum(listed)} />
-        <Under>
+        <Under span={span} turn={turn} rolling={rolling} roll={roll} calendar={calendar} show={show}>
           {!day && prior > 0 && <Change change={sum(out) - prior} base={prior} good={sum(out) <= prior} />}
-          <Switch on={rolling} flip={roll}>
-            {settings.rolling}
-          </Switch>
-          <Tabs tabs={spans} on={span} pick={turn} />
-          <Toggle on={calendar ? 'calendar' : 'line'} pick={show} />
         </Under>
         {calendar ? (
           <Calendar
@@ -127,21 +126,13 @@ export function Spending({ bank }: { bank: Bank }) {
             />
             <Sort open={sorting} toggle={() => setSorting(!sorting)} />
           </Tools>
-          <Fold open={sorting}>
-            <Choices>
-              {Object.entries(settings.views).map(([name, key]) => (
-                <Choice key={key} on={view === key} pick={() => go({ view: key === Category ? undefined : key })}>
-                  {name}
-                </Choice>
-              ))}
-            </Choices>
-            <label {...stylex.props(styles.find)}>
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square">
-                <path d="M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM16 16l4 4" />
-              </svg>
-              <input value={find} onChange={(event) => setFind(event.target.value)} placeholder="Find a charge" {...stylex.props(text.label, tones.ink, shell.input, styles.typed)} />
-            </label>
-          </Fold>
+          <Sorting open={sorting}>
+            <Choice boxed label="Group by" options={views} value={view} change={(key) => go({ view: key === Category ? undefined : key })} />
+            <Box small>
+              <Icon name="search" style={tones.quiet} />
+              <Input value={find} onChange={(event) => setFind(event.target.value)} placeholder="Find a charge" style={text.label} />
+            </Box>
+          </Sorting>
           {((day && !single) || category) && (
             <Chips>
               {day && !single && (
@@ -167,7 +158,7 @@ export function Spending({ bank }: { bank: Bank }) {
           show={(kind, id) => setPanel({ open: true, view: { kind, id } })}
         />
       </Side>
-      <Drawer open={panel.open} close={close} style={shell.panel}>
+      <Drawer open={panel.open} close={close}>
         {showing === 'target' && <Target key={category} category={category} goal={budget} close={close} />}
         {showing && showing !== 'target' && (
           <Rule
@@ -186,9 +177,9 @@ export function Spending({ bank }: { bank: Bank }) {
 function Gauge({ budget, left, daily, set }: { budget: number | undefined; left: number; daily: number | undefined; set: () => void }) {
   if (budget === undefined)
     return (
-      <button onClick={set} {...stylex.props(text.action, tones.ink, looks.plain, styles.wide, styles.set)}>
+      <Button look="line" onClick={set} style={styles.wide}>
         Set a target
-      </button>
+      </Button>
     )
 
   return (
@@ -330,12 +321,6 @@ const styles = stylex.create({
     flexGrow: 1,
     minWidth: 0,
   },
-  set: {
-    height: heights.medium,
-    borderWidth: lines.thin,
-    borderStyle: 'solid',
-    borderColor: colors.strong,
-  },
   meter: {
     position: 'relative',
     justifyContent: 'flex-start',
@@ -370,17 +355,4 @@ const styles = stylex.create({
     height: '100%',
     backgroundColor: 'currentColor',
   }),
-  find: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: space.small,
-    boxSizing: 'border-box',
-    height: heights.medium,
-    marginTop: space.small,
-    paddingInline: space.medium,
-    color: colors.quiet,
-    backgroundImage: lights.glass,
-    boxShadow: lights.gleam,
-  },
-  typed: { '::placeholder': { color: colors.quiet } },
 })

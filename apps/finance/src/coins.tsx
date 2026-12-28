@@ -1,14 +1,15 @@
-import * as stylex from '@stylexjs/stylex'
-import { NumberInput } from '@salad/ui/number'
+import { Choice } from '@salad/ui/choice'
+import { Field, Input, NumberInput } from '@salad/ui/field'
 import { looks, text, tones } from '@salad/ui/styles'
+import { heights, letters, screens, space } from '@salad/ui/tokens.stylex'
+import * as stylex from '@stylexjs/stylex'
 import { useQuery } from '@tanstack/react-query'
 import { DetailedError, parseResponse, type InferResponseType } from 'hono/client'
-import { useState, type ReactNode } from 'react'
+import { useState, type ComponentProps, type ReactNode } from 'react'
 import { api, useSave } from './client'
-import { Field, Form, Icon, Options, Result, Save, Search, Total } from './form'
+import { Form, Picked, Result, Save, Search, Total } from './form'
 import { fraction, money, quantity } from './money'
 import { settings } from './settings'
-import { styles } from './shared'
 
 const { notes, okx } = settings
 
@@ -21,12 +22,12 @@ type Found = InferResponseType<typeof api.coins.$get, 200>[number]
 type Step = { back: () => void; close: () => void; children: ReactNode }
 
 export function Crypto({ back, close }: { back: () => void; close: () => void }) {
-  const [way, setWay] = useState('wallet')
+  const [way, setWay] = useState(ways[0]!.key)
   const Step = way === 'wallet' ? Wallet : Coin
 
   return (
     <Step back={back} close={close}>
-      <Options name="way" options={ways} value={way} change={setWay} />
+      <Choice label="Way" options={ways} value={way} change={setWay} />
     </Step>
   )
 }
@@ -51,20 +52,15 @@ function Wallet({ back, close, children }: Step) {
   return (
     <Form title="Crypto" back={back} save={() => add.mutate()}>
       {children}
-      <Field label="Public address">
-        <input
-          required
-          pattern={okx.address}
-          autoComplete="off"
-          spellCheck={false}
-          value={address}
-          onChange={(event) => {
-            add.reset()
-            setAddress(event.target.value.trim())
-          }}
-          {...stylex.props(text.figure, tones.ink, styles.input, styles.address)}
-        />
-      </Field>
+      <Address
+        required
+        pattern={okx.address}
+        value={address}
+        onChange={(event) => {
+          add.reset()
+          setAddress(event.target.value.trim())
+        }}
+      />
       {found.data && found.data.length > 0 && (
         <>
           <Coins coins={found.data.map((coin) => ({ ...coin, id: coin.coin }))} />
@@ -102,18 +98,19 @@ function Coin({ back, close, children }: Step) {
   return (
     <Form title="Crypto" back={back} save={() => add.mutate()}>
       {children}
-      <Field label="Coin">
-        <button type="button" onClick={() => setPicking(true)} {...stylex.props(text.name, tones.ink, looks.plain, looks.inline, styles.pick)}>
-          {coin?.name}
-          <Icon small path="M5 9l7 7 7-7" />
-        </button>
-      </Field>
+      <Picked label="Coin" name={coin?.name} open={() => setPicking(true)} />
       <Held ticker={coin?.ticker} amount={amount} change={setAmount} />
       {coin && <Total amount={(amount ?? 0) * coin.price} />}
       <Save label="Add" pending={add.isPending || !coin} note={add.isError && notes.failed} />
     </Form>
   )
 }
+
+export const Address = (props: Omit<ComponentProps<typeof Input>, 'style'>) => (
+  <Field label="Public address">
+    <Input spellCheck={false} {...props} style={[text.figure, styles.address]} />
+  </Field>
+)
 
 export const Held = ({
   ticker,
@@ -125,7 +122,7 @@ export const Held = ({
   change: (amount: number | null) => void
 }) => (
   <Field label="Amount">
-    <NumberInput required min={0} step="any" format={fraction} value={amount} onValueChange={change} style={[text.figure, tones.ink, styles.input]} />
+    <NumberInput required min={0} step="any" format={fraction} value={amount} onValueChange={change} />
     <span {...stylex.props(text.label, tones.quiet)}>{ticker}</span>
   </Field>
 )
@@ -147,3 +144,20 @@ export const Coins = ({ coins }: { coins: { id: string; name: string; ticker: st
       ))}
   </div>
 )
+
+const styles = stylex.create({
+  address: { fontSize: { default: letters.figure, [screens.phone]: letters.label } },
+  coin: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: space.medium,
+    height: heights.large,
+  },
+  lines: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr)',
+    flexGrow: 1,
+    minWidth: 0,
+    gap: space.tiny,
+  },
+})

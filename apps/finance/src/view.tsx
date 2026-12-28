@@ -1,12 +1,14 @@
 import * as stylex from '@stylexjs/stylex'
 import { Link } from '@salad/state/router'
+import { Button } from '@salad/ui/button'
+import { Fold } from '@salad/ui/fold'
+import { Icon } from '@salad/ui/icon'
 import { looks, text, tones } from '@salad/ui/styles'
-import { colors, heights, fades, lines, page, screens, space } from '@salad/ui/tokens.stylex'
+import { colors, heights, lines, page, screens, space } from '@salad/ui/tokens.stylex'
 import { use, type ReactNode } from 'react'
 import { useAccounts, useCharges, useFresh, useStreams, useTargets } from './client'
 import { ago } from './dates'
 import { Figure } from './figure'
-import { Icon } from './form'
 import { bills, owed, sides, sum } from './flows'
 import { Money } from './list'
 import { Veil } from './money'
@@ -33,7 +35,7 @@ export function Head({ amount }: { amount: number }) {
       </button>
       <nav {...stylex.props(styles.lenses)}>
         {Object.entries(settings.lenses).map(([name, key]) => (
-          <Link key={key} to="/{-$lens}" params={{ lens: key }} search={({ span, at }) => ({ span, at })} resetScroll={false} {...stylex.props(text.action, tones.quiet, styles.lens, key === lens && looks.chosen)}>
+          <Link key={key} to="/{-$lens}" params={{ lens: key }} search={({ span, at }) => ({ span, at })} resetScroll={false} {...stylex.props(text.action, tones.quiet, looks.tab, styles.lens, key === lens && looks.chosen)}>
             {name}
             {key !== lens && (
               <span {...stylex.props(text.figure, tones.soft)}>
@@ -59,19 +61,17 @@ export function Side({ bank, children }: { bank: Bank; children: ReactNode }) {
       {expired.map(({ connection, institution }) => (
         <div key={connection} {...stylex.props(text.name, styles.notice)}>
           <span {...stylex.props(styles.wide)}>{institution} needs you to sign in again</span>
-          <button onClick={() => bank.start(connection)} disabled={bank.busy || fresh.isFetching} {...stylex.props(text.action, tones.warm, looks.plain, styles.reconnect)}>
+          <Button look="line" small onClick={() => bank.start(connection)} disabled={bank.busy || fresh.isFetching} style={styles.reconnect}>
             Reconnect
-          </button>
+          </Button>
         </div>
       ))}
       {children}
       {accounts.some(({ connection }) => connection) && (
-        <button onClick={() => fresh.refetch()} disabled={fresh.isFetching} {...stylex.props(text.label, tones.quiet, looks.plain, looks.inline, styles.updated)}>
+        <Button look="bare" onClick={() => fresh.refetch()} disabled={fresh.isFetching} style={[text.label, styles.updated]}>
           Updated {ago(Math.min(...read))}
-          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square">
-            <path d="M20 5v5h-5M4 19v-5h5M19.5 10A8 8 0 0 0 5 8.5M4.5 14A8 8 0 0 0 19 15.5" />
-          </svg>
-        </button>
+          <Icon name="refresh" small />
+        </Button>
       )}
     </div>
   )
@@ -84,28 +84,24 @@ export const Pinned = ({ children }: { children: ReactNode }) => <div {...stylex
 export const Tools = ({ children }: { children: ReactNode }) => <div {...stylex.props(styles.tools)}>{children}</div>
 
 export const Sort = ({ open, toggle }: { open: boolean; toggle: () => void }) => (
-  <button aria-label="Sort" aria-pressed={open} onClick={toggle} {...stylex.props(tones.ink, looks.plain, styles.sort, open && styles.open)}>
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square">
-      <path d="M4 7h16M4 12h11M4 17h6" />
-    </svg>
-  </button>
+  <Button look="line" aria-label="Sort" aria-pressed={open} onClick={toggle} style={[styles.square, open && styles.open]}>
+    <Icon name="sort" />
+  </Button>
 )
 
-export const Choices = ({ children }: { children: ReactNode }) => <div {...stylex.props(styles.across)}>{children}</div>
-
-export const Choice = ({ on, pick, children }: { on: boolean; pick: () => void; children: ReactNode }) => (
-  <button aria-pressed={on} onClick={pick} {...stylex.props(text.action, tones.quiet, looks.plain, looks.inline, styles.option, on && looks.chosen, on && styles.lit)}>
-    {children}
-  </button>
+export const Sorting = ({ open, children }: { open: boolean; children: ReactNode }) => (
+  <Fold open={open}>
+    <div {...stylex.props(styles.sorting)}>{children}</div>
+  </Fold>
 )
 
 export const Chips = ({ children }: { children: ReactNode }) => <div {...stylex.props(styles.chips)}>{children}</div>
 
 export const Chip = ({ clear, children }: { clear: () => void; children: ReactNode }) => (
-  <button onClick={clear} {...stylex.props(text.action, looks.plain, looks.inline, looks.chosen, styles.chip)}>
+  <Button look="bare" small onClick={clear} style={[looks.tab, looks.chosen, styles.chip]}>
     {children}
-    <Icon small path="M5 5l14 14M19 5L5 19" />
-  </button>
+    <Icon name="close" small style={tones.quiet} />
+  </Button>
 )
 
 const styles = stylex.create({
@@ -122,24 +118,19 @@ const styles = stylex.create({
     display: 'flex',
     gap: space.small,
   },
-  sort: {
+  square: {
     flexShrink: 0,
     width: heights.medium,
-    height: heights.medium,
-    borderWidth: lines.thin,
-    borderStyle: 'solid',
-    borderColor: colors.strong,
+    paddingInline: 0,
   },
   open: {
     borderColor: colors.ink,
     backgroundColor: colors.faint,
   },
-  across: {
+  sorting: {
     display: 'grid',
-    gridAutoFlow: 'column',
-    gridAutoColumns: 'minmax(0, 1fr)',
     gap: space.small,
-    marginTop: space.small,
+    paddingTop: space.small,
   },
   chips: {
     display: 'flex',
@@ -149,19 +140,8 @@ const styles = stylex.create({
   },
   chip: {
     gap: space.medium,
-    height: heights.small,
     paddingInline: space.medium,
   },
-  option: {
-    justifyContent: 'space-between',
-    height: heights.medium,
-    paddingInline: space.medium,
-    outlineOffset: `calc(-1 * ${lines.mid})`,
-    borderWidth: lines.thin,
-    borderStyle: 'solid',
-    borderColor: colors.faint,
-  },
-  lit: { borderColor: 'transparent' },
   head: {
     display: 'flex',
     flexWrap: 'wrap',
@@ -179,12 +159,9 @@ const styles = stylex.create({
   },
   lens: {
     display: 'flex',
-    alignItems: 'center',
     justifyContent: 'space-between',
     gap: space.wide,
-    height: heights.small,
     paddingInline: space.medium,
-    textDecoration: 'none',
   },
   side: {
     display: 'grid',
@@ -211,15 +188,8 @@ const styles = stylex.create({
   },
   reconnect: {
     flexShrink: 0,
-    height: heights.small,
-    paddingInline: space.medium,
-    borderWidth: lines.thin,
-    borderStyle: 'solid',
-    borderColor: 'currentColor',
-    opacity: { default: 1, ':disabled': fades.dim },
+    borderColor: colors.warm,
+    color: colors.warm,
   },
-  updated: {
-    justifySelf: 'start',
-    gap: space.small,
-  },
+  updated: { justifySelf: 'start' },
 })

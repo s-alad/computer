@@ -4,15 +4,14 @@ import { tones } from '@salad/ui/styles'
 import { space } from '@salad/ui/tokens.stylex'
 import { useState } from 'react'
 import { useStreams, useTargets } from './client'
-import { cells, month, monthly, named, number, short, slots, spans, weekday } from './dates'
+import { cells, month, monthly, named, number, short, slots, weekday } from './dates'
 import { bills, bunch, each, label, owed, running, sum, type Stream } from './flows'
 import { Group, List, Row, Section } from './list'
 import { money } from './money'
-import { Calendar, Change, Dates, Flows, Switch, Tabs, Toggle, Under } from './picture'
+import { Calendar, Change, Dates, Flows, Under } from './picture'
 import { useCalendar, useGo, usePeriod } from './route'
 import { Billing } from './rules'
 import { settings } from './settings'
-import { styles as shell } from './shared'
 import { Head, Main, Side, type Bank } from './view'
 
 export function Recurring({ bank }: { bank: Bank }) {
@@ -51,13 +50,8 @@ export function Recurring({ bank }: { bank: Bank }) {
     <>
       <Main>
         <Head amount={total} />
-        <Under>
+        <Under span={span} turn={turn} rolling={rolling} roll={roll} calendar={calendar} show={show}>
           {sum(settled) > 0 && <Change change={total - sum(settled)} base={sum(settled)} good={total <= sum(settled)} />}
-          <Switch on={rolling} flip={roll}>
-            {settings.rolling}
-          </Switch>
-          <Tabs tabs={spans} on={span} pick={turn} />
-          <Toggle on={calendar ? 'calendar' : 'line'} pick={show} />
         </Under>
         {!calendar ? (
           <Flows
@@ -138,7 +132,7 @@ export function Recurring({ bank }: { bank: Bank }) {
           )}
         </List>
       </Side>
-      <Drawer open={panel.open} close={() => setPanel((panel) => ({ ...panel, open: false }))} style={shell.panel}>
+      <Drawer open={panel.open} close={() => setPanel((panel) => ({ ...panel, open: false }))}>
         {streams
           .filter(({ id }) => id === panel.stream?.id)
           .map((stream) => (

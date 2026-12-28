@@ -1,9 +1,13 @@
 import { authClient, github } from '@salad/auth/client'
 import * as stylex from '@stylexjs/stylex'
 import { useState } from 'react'
-import { Close, Drawer, Title } from './drawer'
+import { Button } from './button'
+import { Drawer, Heading } from './drawer'
+import { Fact } from './fact'
+import { Note } from './field'
+import { Icon } from './icon'
 import { looks, text, tones } from './styles'
-import { colors, heights, icons, lights, lines, page, space } from './tokens.stylex'
+import { colors, heights, lights, lines, page, space } from './tokens.stylex'
 import icon from './user-icon.png'
 
 const notes: Record<string, string> = {
@@ -27,7 +31,7 @@ export function Account() {
       <button aria-label={session ? 'Your account' : 'Sign in'} onClick={() => setOpen(true)} {...stylex.props(looks.plain, styles.avatar, session ? tones.accent : styles.guest)}>
         <img src={icon} alt="" {...stylex.props(styles.icon)} />
       </button>
-      <Drawer open={open} close={close} style={styles.panel}>
+      <Drawer open={open} close={close}>
         {session ? <Passkeys email={session.user.email} close={close} /> : <Enter close={close} />}
       </Drawer>
     </>
@@ -47,12 +51,10 @@ function Enter({ close }: { close: () => void }) {
       <Heading title="Sign in" />
       <div {...stylex.props(styles.actions)}>
         <Note>{note}</Note>
-        <button onClick={enter} {...stylex.props(text.action, looks.plain, styles.button, styles.primary)}>
-          Use a passkey
-        </button>
-        <button onClick={github} {...stylex.props(text.action, looks.plain, styles.button, styles.second)}>
+        <Button onClick={enter}>Use a passkey</Button>
+        <Button look="line" onClick={github}>
           Continue with GitHub
-        </button>
+        </Button>
       </div>
     </>
   )
@@ -71,11 +73,8 @@ function Passkeys({ email, close }: { email: string; close: () => void }) {
   return (
     <>
       <Heading title="Account" />
-      <p {...stylex.props(text.label, tones.quiet, looks.line, styles.line)}>
-        Email
-        <span {...stylex.props(text.figure, tones.soft, looks.clip)}>{email}</span>
-      </p>
-      <p {...stylex.props(text.label, tones.quiet, looks.line, styles.line)}>Passkeys</p>
+      <Fact label="Email">{email}</Fact>
+      <Fact label="Passkeys" />
       {passkeys?.length === 0 && <p {...stylex.props(text.name, tones.quiet, styles.none)}>None yet</p>}
       {passkeys
         ?.toSorted((a, b) => Number(a.createdAt) - Number(b.createdAt))
@@ -96,45 +95,21 @@ function Passkeys({ email, close }: { email: string; close: () => void }) {
               />
               Added {day.format(createdAt)}
             </label>
-            <button aria-label="Remove" onClick={() => authClient.passkey.deletePasskey({ id })} {...stylex.props(tones.quiet, looks.plain, looks.inline, styles.remove)}>
-              <Cross />
-            </button>
+            <Button look="bare" aria-label="Remove" onClick={() => authClient.passkey.deletePasskey({ id })} style={styles.remove}>
+              <Icon name="close" />
+            </Button>
           </div>
         ))}
       <div {...stylex.props(styles.actions, styles.below)}>
         <Note>{notes[code]}</Note>
-        <button onClick={stale ? github : add} {...stylex.props(text.action, looks.plain, styles.button, styles.primary)}>
-          {stale ? 'Continue with GitHub' : 'Add a passkey'}
-        </button>
-        <button onClick={leave} {...stylex.props(text.action, tones.warm, looks.plain, styles.button, styles.leave)}>
+        <Button onClick={stale ? github : add}>{stale ? 'Continue with GitHub' : 'Add a passkey'}</Button>
+        <Button look="warm" onClick={leave}>
           Sign out
-        </button>
+        </Button>
       </div>
     </>
   )
 }
-
-const Heading = ({ title }: { title: string }) => (
-  <div {...stylex.props(styles.heading)}>
-    <Title {...stylex.props(text.title, styles.title)}>{title}</Title>
-    <Close aria-label="Close" {...stylex.props(tones.quiet, looks.plain, looks.inline)}>
-      <Cross />
-    </Close>
-  </div>
-)
-
-const Note = ({ children }: { children: string | null | undefined }) =>
-  children && (
-    <p role="alert" {...stylex.props(text.label, tones.warm, styles.note)}>
-      {children}
-    </p>
-  )
-
-const Cross = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square" {...stylex.props(styles.cross)}>
-    <path d="M5 5l14 14M19 5L5 19" />
-  </svg>
-)
 
 const styles = stylex.create({
   avatar: {
@@ -153,49 +128,11 @@ const styles = stylex.create({
     height: '100%',
     objectFit: 'cover',
   },
-  panel: {
-    backgroundColor: colors.ground,
-    color: colors.ink,
-  },
-  heading: {
-    display: 'flex',
-    alignItems: 'center',
-    height: heights.medium,
-    marginBottom: space.wide,
-  },
-  title: {
-    flexGrow: 1,
-    margin: 0,
-  },
-  note: { margin: 0 },
   actions: {
     display: 'grid',
     gap: space.medium,
   },
   below: { marginTop: space.wide },
-  button: { height: heights.medium },
-  primary: {
-    backgroundColor: colors.accent,
-    color: colors.ground,
-  },
-  second: {
-    borderWidth: lines.thin,
-    borderStyle: 'solid',
-    borderColor: colors.strong,
-    color: colors.ink,
-  },
-  leave: {
-    justifySelf: 'center',
-    paddingInline: space.large,
-  },
-  line: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space.wide,
-    height: heights.medium,
-    margin: 0,
-  },
   none: {
     display: 'flex',
     alignItems: 'center',
@@ -229,9 +166,5 @@ const styles = stylex.create({
   remove: {
     alignSelf: 'stretch',
     paddingInline: space.large,
-  },
-  cross: {
-    width: icons.medium,
-    height: icons.medium,
   },
 })
