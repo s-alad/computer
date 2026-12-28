@@ -11,6 +11,7 @@ import { z } from 'zod'
 import { budget, track } from './budget'
 import { crypto, keep, reprice } from './crypto'
 import { record, signed } from './ledger'
+import { lookup } from './lookup'
 import { prices, wallet } from './okx'
 import { settings } from './settings'
 
@@ -23,6 +24,16 @@ const plaid = new PlaidClient({
 const origin = new URL(process.env['ORIGIN']!)
 
 const asset = z.object({ id: z.uuid() })
+
+const words = z.object({ name: z.string().trim().min(1), context: z.string().trim() })
+
+const kind = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(1)
+  .max(settings.name.long)
+  .transform((text) => Object.keys(settings.kinds).find((key) => settings.kinds[key]?.label.toLowerCase() === text) ?? text)
 
 const named = (timeZone: string) => Intl.DateTimeFormat('en', { timeZone }).resolvedOptions().timeZone
 
@@ -122,6 +133,7 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
             type: account.type,
             ticker: account.ticker,
             held: account.held,
+            context: account.context,
             address: connection.address,
             amount: balance.amount,
             synced: connection.synced,
@@ -213,28 +225,29 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
     })
     return c.body(null, 204)
   })
+  .post('/lookup', zValidator('json', words.pick({ name: true })), async (c) => c.json({ value: await lookup(c.req.valid('json').name) }))
   .post(
     '/assets',
-    zValidator('json', z.object({ name: z.string().trim().min(1), type: z.enum(Object.keys(settings.kinds)), amount: z.coerce.number().positive() })),
+    zValidator('json', words.extend({ type: kind, amount: z.coerce.number().positive() })),
     async (c) => {
       const owner = c.get('jwtPayload').sub
-      const { name, type, amount } = c.req.valid('json')
+      const { amount, ...row } = c.req.valid('json')
       await within(owner, async (tx) => {
-        const [row] = await tx.insert(account).values({ owner, name, type }).returning({ id: account.id })
-        await record(tx, [{ account: row!.id, owner, amount: signed(type, amount) }])
+        const [added] = await tx.insert(account).values({ owner, ...row }).returning({ id: account.id })
+        await record(tx, [{ account: added!.id, owner, amount: signed(row.type, amount) }])
       })
       return c.body(null, 204)
     },
   )
-  .put('/assets/:id', zValidator('param', asset), zValidator('json', z.object({ amount: z.coerce.number().nonnegative() })), async (c) => {
+  .put('/assets/:id', zValidator('param', asset), zValidator('json', words.extend({ amount: z.coerce.number().nonnegative() })), async (c) => {
     const owner = c.get('jwtPayload').sub
     const { id } = c.req.valid('param')
-    const { amount } = c.req.valid('json')
+    const { amount, ...text } = c.req.valid('json')
     const [row] = await within(owner, (tx) => tx.select({ type: account.type, coin: account.coin }).from(account).where(manual(id)))
     const price = row?.coin ? (await prices([row.coin])).get(row.coin) : 1
     if (!row || !price) return c.notFound()
     await within(owner, async (tx) => {
-      if (row.coin) await tx.update(account).set({ held: String(amount) }).where(manual(id))
+      await tx.update(account).set({ ...text, ...(row.coin && { held: String(amount) }) }).where(manual(id))
       await record(tx, [{ account: id, owner, amount: signed(row.type, amount * price) }])
     })
     return c.body(null, 204)

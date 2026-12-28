@@ -46,17 +46,28 @@ export const Form = ({ title, back, save, children }: { title: string; back?: ()
   </form>
 )
 
-export const Field = ({ label, children }: { label: string; children: ReactNode }) => (
+export const Field = ({ label, tall, children }: { label: string; tall?: boolean; children: ReactNode }) => (
   <label {...stylex.props(styles.field)}>
     <span {...stylex.props(shared.label)}>{label}</span>
-    <span {...stylex.props(styles.box)}>{children}</span>
+    <span {...stylex.props(styles.box, tall && styles.tall)}>{children}</span>
   </label>
 )
 
-export const Value = ({ label = 'Value', amount, change }: { label?: string; amount: number | null; change: (amount: number | null) => void }) => (
+export const Value = ({
+  label = 'Value',
+  amount,
+  change,
+  children,
+}: {
+  label?: string
+  amount: number | null
+  change: (amount: number | null) => void
+  children?: ReactNode
+}) => (
   <Field label={label}>
     <span {...stylex.props(styles.figures, styles.quiet)}>{symbol}</span>
     <NumberInput required min={0} step="any" format={cents} value={amount} onValueChange={change} style={[styles.input, styles.figures]} />
+    {children}
   </Field>
 )
 
@@ -65,11 +76,13 @@ export const Options = ({
   options,
   value,
   change,
+  children,
 }: {
   name: string
   options: { key: string; label: string }[]
   value: string
   change: (key: string) => void
+  children?: ReactNode
 }) => (
   <div {...stylex.props(styles.options)}>
     {options.map(({ key, label }) => (
@@ -78,6 +91,7 @@ export const Options = ({
         {label}
       </label>
     ))}
+    {children}
   </div>
 )
 

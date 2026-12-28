@@ -129,6 +129,7 @@ export const heights = stylex.defineVars({
   field: '52px',
   coin: '56px',
   choice: '64px',
+  context: '2lh',
 })
 
 export const space = stylex.defineVars({

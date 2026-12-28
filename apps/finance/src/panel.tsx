@@ -1,5 +1,6 @@
 import * as stylex from '@stylexjs/stylex'
 import { Drawer } from '@salad/ui/drawer'
+import { useMutation } from '@tanstack/react-query'
 import { parseResponse } from 'hono/client'
 import { useState } from 'react'
 import { api, useSave } from './client'
@@ -7,6 +8,8 @@ import { Coins, Crypto, Held } from './coins'
 import { Choice, Field, Form, Heading, Options, Remove, Save, Total, Value } from './form'
 import { settings } from './settings'
 import { shared, styles } from './shared'
+
+const { notes } = settings
 
 const kinds = Object.entries(settings.kinds)
   .map(([key, { label }]) => ({ key, label }))
@@ -17,6 +20,8 @@ export type Asset = {
   connection: string | null
   address: string | null
   name: string
+  type: string
+  context: string
   ticker: string | null
   held: string | null
   amount: number
@@ -37,18 +42,18 @@ export function Panel({
 }) {
   return (
     <Drawer open={open} close={close} style={styles.panel}>
-      {!asset && <Add bank={bank} close={close} />}
+      {!asset && <Add assets={assets} bank={bank} close={close} />}
       {asset?.address && <Wallet asset={asset} coins={assets.filter(({ connection }) => connection === asset.connection)} close={close} />}
       {asset && !asset.address && (asset.connection ? <Bank asset={asset} close={close} /> : <Edit asset={asset} close={close} />)}
     </Drawer>
   )
 }
 
-function Add({ bank, close }: { bank: () => void; close: () => void }) {
+function Add({ assets, bank, close }: { assets: Asset[]; bank: () => void; close: () => void }) {
   const [step, setStep] = useState<'crypto' | 'manual'>()
   const back = () => setStep(undefined)
   if (step === 'crypto') return <Crypto back={back} close={close} />
-  if (step === 'manual') return <Manual back={back} close={close} />
+  if (step === 'manual') return <Manual assets={assets} back={back} close={close} />
 
   return (
     <>
@@ -60,38 +65,101 @@ function Add({ bank, close }: { bank: () => void; close: () => void }) {
   )
 }
 
-function Manual({ back, close }: { back: () => void; close: () => void }) {
+function Manual({ assets, back, close }: { assets: Asset[]; back: () => void; close: () => void }) {
   const [name, setName] = useState('')
   const [type, setType] = useState(kinds[0]!.key)
+  const [own, setOwn] = useState('')
+  const [context, setContext] = useState('')
   const [amount, setAmount] = useState<number | null>(null)
-  const add = useSave(() => parseResponse(api.assets.$post({ json: { name, type, amount } })), close)
+  const add = useSave(() => parseResponse(api.assets.$post({ json: { name, type: own.trim() || type, context, amount } })), close)
+  const added = [...new Set(assets.map(({ type }) => type))].filter((type) => !settings.kinds[type]).toSorted().map((type) => ({ key: type, label: type }))
 
   return (
     <Form title="Manual" back={back} save={() => add.mutate()}>
-      <Field label="Name">
-        <input required pattern=".*\S.*" autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} {...stylex.props(styles.input, styles.words)} />
-      </Field>
+      <Name text={name} change={setName} />
       <fieldset {...stylex.props(styles.field)}>
         <legend {...stylex.props(shared.label, styles.legend)}>Kind</legend>
-        <Options name="kind" options={kinds} value={type} change={setType} />
+        <Options
+          name="kind"
+          options={[...kinds, ...added]}
+          value={own ? '' : type}
+          change={(type) => {
+            setOwn('')
+            setType(type)
+          }}
+        >
+          <input
+            aria-label="New kind"
+            placeholder="+"
+            maxLength={settings.name.long}
+            autoComplete="off"
+            value={own}
+            onChange={(event) => setOwn(event.target.value)}
+            {...stylex.props(shared.label, styles.option, styles.own, own !== '' && styles.chosen)}
+          />
+        </Options>
       </fieldset>
-      <Value amount={amount} change={setAmount} />
-      <Save label="Add" pending={add.isPending} note={add.isError && settings.notes.failed} />
+      <Context text={context} change={setContext} />
+      <Price name={name} amount={amount} change={setAmount} />
+      <Save label="Add" pending={add.isPending} note={add.isError && notes.failed} />
     </Form>
+  )
+}
+
+const Name = ({ text, change }: { text: string; change: (text: string) => void }) => (
+  <Field label="Name">
+    <input required pattern=".*\S.*" autoComplete="off" value={text} onChange={(event) => change(event.target.value)} {...stylex.props(styles.input, styles.words)} />
+  </Field>
+)
+
+const Context = ({ text, change }: { text: string; change: (text: string) => void }) => (
+  <Field label="Context" tall>
+    <textarea value={text} onChange={(event) => change(event.target.value)} {...stylex.props(styles.input, styles.words, styles.context)} />
+  </Field>
+)
+
+function Price({ name, amount, change }: { name: string; amount: number | null; change: (amount: number | null) => void }) {
+  const look = useMutation({
+    mutationFn: (name: string) => parseResponse(api.lookup.$post({ json: { name } })),
+    onSuccess: ({ value }) => value && change(value),
+  })
+  const current = look.variables === name
+  const found = current ? look.data : undefined
+  const note = current && look.isError ? notes.lookup : found && !found.value && notes.unsure
+
+  return (
+    <>
+      <Value amount={amount} change={change}>
+        <button type="button" disabled={look.isPending || !name.trim()} onClick={() => look.mutate(name)} {...stylex.props(shared.label, shared.plain, styles.look)}>
+          {look.isPending ? notes.looking : found?.value ? 'Look again' : 'Look up'}
+        </button>
+      </Value>
+      {note && (
+        <p role="alert" {...stylex.props(shared.label, styles.note)}>
+          {note}
+        </p>
+      )}
+    </>
   )
 }
 
 function Edit({ asset, close }: { asset: Asset; close: () => void }) {
   const held = asset.held === null ? undefined : Number(asset.held)
   const [amount, setAmount] = useState<number | null>(held ?? Math.abs(asset.amount))
+  const [name, setName] = useState(asset.name)
+  const [context, setContext] = useState(asset.context)
   const param = { id: asset.id }
-  const save = useSave(() => parseResponse(api.assets[':id'].$put({ param, json: { amount } })), close)
+  const save = useSave(() => parseResponse(api.assets[':id'].$put({ param, json: { name, context, amount } })), close)
   const remove = useSave(() => parseResponse(api.assets[':id'].$delete({ param })), close)
 
   return (
     <Form title={asset.name} save={() => save.mutate()}>
       {held === undefined ? (
-        <Value amount={amount} change={setAmount} />
+        <>
+          <Name text={name} change={setName} />
+          <Context text={context} change={setContext} />
+          <Price name={name} amount={amount} change={setAmount} />
+        </>
       ) : (
         <>
           <Held ticker={asset.ticker} amount={amount} change={setAmount} />
@@ -99,7 +167,7 @@ function Edit({ asset, close }: { asset: Asset; close: () => void }) {
         </>
       )}
       <div {...stylex.props(styles.actions)}>
-        <Save label="Save" pending={save.isPending || remove.isPending} note={(save.isError || remove.isError) && settings.notes.failed} />
+        <Save label="Save" pending={save.isPending || remove.isPending} note={(save.isError || remove.isError) && notes.failed} />
         <Remove remove={remove} />
       </div>
     </Form>

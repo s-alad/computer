@@ -125,6 +125,10 @@ export const styles = stylex.create({
       ':focus-within': chosen.glow,
     },
   },
+  tall: {
+    height: 'auto',
+    paddingBlock: space.field,
+  },
   input: {
     flexGrow: 1,
     minWidth: 0,
@@ -136,8 +140,16 @@ export const styles = stylex.create({
     backgroundColor: 'transparent',
     color: colors.ink,
   },
+  context: {
+    fontSize: text.coin,
+    lineHeight: 1.35,
+    minHeight: heights.context,
+    fieldSizing: 'content',
+    resize: 'none',
+  },
   options: {
     display: 'flex',
+    flexWrap: 'wrap',
     gap: space.pills,
   },
   option: {
@@ -148,6 +160,14 @@ export const styles = stylex.create({
     fontWeight: 700,
     cursor: 'pointer',
     outline: { default: 'none', ':has(:focus-visible)': `${sizes.line} solid ${colors.strong}` },
+  },
+  own: {
+    boxSizing: 'border-box',
+    fieldSizing: 'content',
+    maxWidth: '100%',
+    borderWidth: 0,
+    backgroundColor: 'transparent',
+    cursor: 'text',
   },
   chosen: {
     color: colors.ink,
@@ -248,6 +268,11 @@ export const styles = stylex.create({
     height: heights.button,
     paddingInline: space.field,
     color: colors.warm,
+    fontWeight: 700,
+  },
+  look: {
+    flexShrink: 0,
+    color: { default: colors.accent, ':disabled': colors.quiet },
     fontWeight: 700,
   },
   note: {
