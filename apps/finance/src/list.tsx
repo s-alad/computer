@@ -90,22 +90,26 @@ export function Row({
   amount,
   tone = 'soft',
   inset,
+  bare,
   pick,
 }: {
-  site: string | null | undefined
+  site?: string | null | undefined
   name: string
   sub?: ReactNode
   digits?: ReactNode
   amount: number
   tone?: Tone
   inset?: boolean
+  bare?: boolean
   pick?: Pick
 }) {
   return (
     <Line pick={pick} style={[styles.account, inset && styles.inset]}>
-      <span {...stylex.props(styles.badge)}>
-        {site ? <img {...stylex.props(styles.logo)} src={`${settings.logo.url}/${site}?token=${settings.logo.token}`} alt="" /> : name.slice(0, 2)}
-      </span>
+      {!bare && (
+        <span {...stylex.props(styles.badge)}>
+          {site ? <img {...stylex.props(styles.logo)} src={`${settings.logo.url}/${site}?token=${settings.logo.token}`} alt="" /> : name.slice(0, 2)}
+        </span>
+      )}
       <span {...stylex.props(styles.lines, styles.grow)}>
         <span {...stylex.props(styles.name, styles.clip)}>{name}</span>
         {(sub || digits) && (

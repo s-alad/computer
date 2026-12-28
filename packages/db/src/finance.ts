@@ -66,6 +66,7 @@ export const transaction = finance.table(
     day: date('day').notNull(),
     amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
     name: text('name').notNull(),
+    memo: text('memo'),
     merchant: text('merchant').notNull(),
     site: text('site'),
     broad: text('broad'),

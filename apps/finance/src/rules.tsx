@@ -4,8 +4,9 @@ import { useState } from 'react'
 import { api, useCategories, useCharges, useSave, useTargets } from './client'
 import { frame, move, short, today } from './dates'
 import { label, sentence, sides, sum, type Charge, type Stream } from './flows'
-import { Field, Form, Heading, Icon, Options, Remove, Save, Total, Value } from './form'
-import { Mask, Member } from './list'
+import { Fact, Field, Form, Heading, Icon, Options, Remove, Save, Total, Value } from './form'
+import { Mask, Row } from './list'
+import { money } from './money'
 import { settings } from './settings'
 import { shared, styles } from './shared'
 
@@ -48,8 +49,8 @@ export function Rule({ rows, heading, merchant }: { rows: Charge[]; heading: str
         </fieldset>
         <div>
           <Total label={heading} amount={sum(rows)} />
-          {rows.map(({ id, day, mask, amount }) => (
-            <Member key={id} name={short(day)} digits={mask && <Mask mask={mask} />} amount={amount} />
+          {rows.map(({ id, day, memo, name, bank, account, mask, amount }) => (
+            <Row key={id} bare name={memo ?? name} sub={[short(day), bank, account].filter(Boolean).join(' ')} digits={mask && <Mask mask={mask} />} amount={amount} />
           ))}
         </div>
       </div>
@@ -90,7 +91,20 @@ export function Billing({ stream, close }: { stream: Stream; close: () => void }
     <>
       <Heading title={stream.name} />
       <div {...stylex.props(styles.fields)}>
-        <Total label={label(stream.frequency)} amount={Math.abs(stream.last)} />
+        <div>
+          <Fact label="From">
+            {[stream.bank, stream.account].filter(Boolean).join(' ')} {stream.mask && <Mask mask={stream.mask} />}
+          </Fact>
+          <Fact label="Every">{label(stream.frequency)}</Fact>
+          {stream.next && <Fact label="Next">{short(stream.next)}</Fact>}
+          <Fact label="Usually">{money(Math.abs(stream.average))}</Fact>
+        </div>
+        <div>
+          <Total label="Paid" amount={Math.abs(sum(stream.paid))} />
+          {stream.paid.map(({ id, day, amount, memo }) => (
+            <Row key={id} bare name={memo ?? stream.name} sub={short(day)} amount={Math.abs(amount)} />
+          ))}
+        </div>
         <Remove remove={flip} label={stream.hidden ? 'Recurring' : 'Not recurring'} />
       </div>
     </>

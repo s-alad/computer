@@ -170,6 +170,18 @@ export const styles = stylex.create({
     borderTopStyle: 'solid',
     borderTopColor: colors.strong,
   },
+  fact: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.form,
+    height: heights.row,
+    marginTop: 0,
+    marginBottom: 0,
+    borderTopWidth: sizes.line,
+    borderTopStyle: 'solid',
+    borderTopColor: colors.faint,
+  },
   icon: {
     flexShrink: 0,
     width: sizes.icon,

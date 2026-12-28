@@ -88,6 +88,13 @@ export const Total = ({ label = 'Value', amount }: { label?: string; amount: num
   </p>
 )
 
+export const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
+  <p {...stylex.props(styles.fact)}>
+    <span {...stylex.props(shared.label)}>{label}</span>
+    <span {...stylex.props(shared.label, styles.soft, styles.clip)}>{children}</span>
+  </p>
+)
+
 export const Save = ({ label, pending, note }: { label: string; pending: boolean; note: string | false | null | undefined }) => (
   <>
     {note && (

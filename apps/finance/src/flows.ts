@@ -31,10 +31,10 @@ export function sides(rows: Charge[]) {
   }
 }
 
-export function bills(streams: Stream[], rows: Charge[], to: string) {
+export function bills(streams: Stream[], from: string, to: string) {
   const live = streams.filter(({ hidden }) => !hidden)
   return {
-    paid: live.flatMap((stream) => rows.filter(({ id }) => stream.charges.includes(id)).map(({ day, amount }) => ({ stream, day, amount }))),
+    paid: live.flatMap((stream) => stream.paid.filter(({ day }) => day >= from && day <= to).map(({ day, amount }) => ({ stream, day, amount }))),
     due: live.flatMap((stream) => dues(stream.next, to, settings.every[stream.frequency]).map((day) => ({ stream, day, amount: stream.last }))),
   }
 }

@@ -85,6 +85,13 @@
       "when": 1798417784269,
       "tag": "0011_budget",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798423112231,
+      "tag": "0012_memo",
+      "breakpoints": true
     }
   ]
 }

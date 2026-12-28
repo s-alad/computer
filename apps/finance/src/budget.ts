@@ -43,6 +43,7 @@ async function charges(plaid: PlaidClient, owner: string, { id, token, cursor }:
         day: charge.authorized_date ?? charge.date,
         amount: String(charge.amount),
         name,
+        memo: charge.name,
         merchant: charge.merchant_entity_id ?? name,
         site: (charge.website ?? charge.counterparties[0]?.website)?.split('/')[0],
         broad: charge.personal_finance_category?.primary,
@@ -54,7 +55,7 @@ async function charges(plaid: PlaidClient, owner: string, { id, token, cursor }:
       await tx
         .insert(transaction)
         .values(rows)
-        .onConflictDoUpdate({ target: transaction.id, set: excluded('account', 'day', 'amount', 'name', 'merchant', 'site', 'broad', 'fine', 'pending') })
+        .onConflictDoUpdate({ target: transaction.id, set: excluded('account', 'day', 'amount', 'name', 'memo', 'merchant', 'site', 'broad', 'fine', 'pending') })
     await tx.delete(transaction).where(inArray(transaction.id, read.flatMap(({ removed }) => removed.map(({ transaction_id: gone }) => gone))))
     await tx.update(connection).set({ cursor: read.at(-1)?.next_cursor }).where(eq(connection.id, id))
   }
@@ -114,16 +115,20 @@ export const budget = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
             day: transaction.day,
             amount: transaction.amount,
             name: transaction.name,
+            memo: transaction.memo,
             merchant: transaction.merchant,
             site: transaction.site,
             pending: transaction.pending,
             mask: account.mask,
+            account: account.name,
+            bank: connection.institution,
             detail: sql<string | null>`substr(${transaction.fine}, length(${transaction.broad}) + 2)`,
             category: sql<string>`coalesce(${transaction.category}, ${merchant.category}, ${transaction.broad}, ${settings.uncategorized})`,
             counted: sql<boolean>`coalesce(${transaction.counted}, ${merchant.counted}, (${moved}) is not true)`,
           })
           .from(transaction)
           .innerJoin(account, eq(account.id, transaction.account))
+          .innerJoin(connection, eq(connection.id, account.connection))
           .leftJoin(merchant, eq(merchant.id, transaction.merchant))
           .where(between(transaction.day, from, to))
           .orderBy(desc(transaction.day), desc(transaction.amount)),
@@ -163,11 +168,19 @@ export const budget = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
             last: stream.last,
             average: stream.average,
             next: stream.next,
-            charges: stream.charges,
             hidden: stream.hidden,
+            mask: account.mask,
+            account: account.name,
+            bank: connection.institution,
             site: sql<string | null>`(select ${transaction.site} from ${transaction} where ${transaction.id} = any(${stream.charges}) and ${transaction.site} is not null limit 1)`,
+            paid: sql<{ id: string; day: string; amount: number; memo: string | null }[]>`(
+              select coalesce(json_agg(json_build_object('id', ${transaction.id}, 'day', ${transaction.day}, 'amount', ${transaction.amount}, 'memo', ${transaction.memo}) order by ${transaction.day} desc), '[]')
+              from ${transaction} where ${transaction.id} = any(${stream.charges})
+            )`,
           })
-          .from(stream),
+          .from(stream)
+          .innerJoin(account, eq(account.id, stream.account))
+          .innerJoin(connection, eq(connection.id, account.connection)),
       ),
     ),
   )

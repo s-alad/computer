@@ -1,9 +1,11 @@
 import * as stylex from '@stylexjs/stylex'
 import { fonts } from '@salad/fonts/fonts.stylex'
+import { Chart, fit, level } from '@salad/ui/chart'
 import { Window } from '@salad/ui/window'
 import { use, type ReactNode } from 'react'
+import { running } from './flows'
 import { Icon } from './form'
-import { currency, money, Veil } from './money'
+import { compact, currency, money, Veil } from './money'
 import { shared } from './shared'
 import { chosen, colors, dots, fades, heights, lines, sizes, space, strip, tags, text } from './theme.stylex'
 
@@ -91,7 +93,7 @@ export const Mark = ({ left, top, tone = colors.ink }: { left: string; top: stri
   <i {...stylex.props(styles.mark, styles.at(left, top), styles.paint(tone))} />
 )
 
-export const Goal = ({ top, tone }: { top: string; tone: string }) => <i {...stylex.props(styles.goal, styles.at('0', top), styles.tint(tone))} />
+const Goal = ({ top, tone }: { top: string; tone: string }) => <i {...stylex.props(styles.goal, styles.at('0', top), styles.tint(tone))} />
 
 const scale = (amounts: number[]) => {
   const sizes = amounts.filter((amount) => amount > 0)
@@ -128,6 +130,96 @@ export function Strip({ bars, picked, pick }: { bars: Bar[]; picked?: string | u
         ))}
       </div>
     </div>
+  )
+}
+
+export function Flows({
+  keys,
+  reach,
+  went,
+  came,
+  ahead,
+  past,
+  target,
+  before,
+  day,
+  pick,
+}: {
+  keys: string[]
+  reach: number
+  went: number[]
+  came: number[]
+  ahead: number[]
+  past: number[]
+  target: number | undefined
+  before: string
+  day?: string | undefined
+  pick?: (key: string) => void
+}) {
+  const { hidden } = use(Veil)
+  const [outs, ins] = [running(went).slice(0, reach), running(came).slice(0, reach)]
+  const [used, gained] = [outs.at(-1) ?? 0, ins.at(-1) ?? 0]
+  const projected = ahead.some(Boolean) ? running(ahead).map((amount, index) => (index < reach - 1 ? undefined : used + amount)) : []
+  const domain = fit([...outs, ...ins, ...past, ...projected.flatMap((amount) => amount ?? []), ...(target ? [target] : [])], 0)
+  const y = (amount: number, shift = '0px') => `calc(${level(domain, amount) * 100}% + ${shift})`
+  const up = `calc(-1 * ${tags.half})`
+  const at = `${(reach / keys.length) * 100}%`
+  const beside = reach * 2 > keys.length ? { right: `calc(100% - ${at} + ${tags.beside})` } : { left: `calc(${at} + ${tags.beside})` }
+  const tone = target !== undefined && (projected.at(-1) ?? used) > target ? colors.warm : colors.accent
+
+  return (
+    <Picture>
+      <Frame>
+        <Layer lit>
+          <Chart
+            slots={keys.length}
+            domain={domain}
+            series={[came.length ? { values: ins.map((amount, index) => (amount > outs[index]! ? amount : undefined)), base: outs, dots: true } : { values: outs, line: lines.bold, dots: true }]}
+          />
+        </Layer>
+        <Layer>
+          <Chart
+            slots={keys.length}
+            domain={domain}
+            series={[
+              { values: past, tone: colors.strong, line: lines.thin },
+              ...(came.length ? [{ values: outs.map((amount, index) => (amount > ins[index]! ? amount : undefined)), base: ins, tone: colors.warm, dots: true }] : []),
+              { values: projected, tone: colors.quiet, line: lines.mid, dash: lines.dash },
+              ...(came.length
+                ? [
+                    { values: outs, tone: colors.ink, line: lines.bold },
+                    { values: ins, tone: colors.accent, line: lines.bold },
+                  ]
+                : []),
+            ]}
+          />
+        </Layer>
+        {target !== undefined && <Goal top={y(target)} tone={tone} />}
+        {target !== undefined && !hidden && (
+          <Tag left={`calc(100% - ${tags.goal})`} top={y(target, up)} tone={tone}>
+            {compact.format(target)}
+          </Tag>
+        )}
+        {(past.at(-1) ?? 0) > 0 && (
+          <Tag left={`calc(${(past.length / keys.length) * 100}% - ${tags.past})`} top={y(past.at(-1)!, tags.near)} tone={colors.quiet}>
+            {before}
+          </Tag>
+        )}
+        {reach > 0 && came.length > 0 && !hidden && Boolean(gained || used) && (
+          <>
+            <Tag {...beside} top={y(gained, gained < used ? tags.half : `calc(-1 * (${tags.tall} + ${tags.half}))`)} tone={colors.accent}>
+              In {money(gained)}
+            </Tag>
+            <Tag {...beside} top={y((gained + used) / 2, up)}>
+              Kept {money(gained - used)}
+            </Tag>
+          </>
+        )}
+        {reach > 0 && came.length > 0 && <Mark left={at} top={y(gained)} tone={colors.accent} />}
+        {reach > 0 && <Mark left={at} top={y(used)} />}
+      </Frame>
+      <Strip bars={keys.map((key, index) => ({ key, up: came[index] ?? 0, down: went[index]!, due: ahead[index]! }))} picked={day} {...(pick && { pick })} />
+    </Picture>
   )
 }
 
@@ -183,11 +275,13 @@ export function Calendar({
         <div {...stylex.props(grid, styles.rows, styles.over)}>
           {cells.map((cell) => {
             const { key, label, size, warm, text, due = 0, outside } = cell
-            const solid = size > 0 && warm && styles.solid
+            const empty = !size && !outside && key <= now && key !== picked
+            const solid = ((size > 0 && warm) || empty) && styles.solid
             const edge = key === picked ? styles.chosen : key === now ? styles.today : key > now && !outside && styles.ahead
             return (
-              <button key={key} aria-label={key} disabled={!pick || outside} onClick={() => pick?.(key)} {...stylex.props(styles.cell, styles.press, edge, faded(cell))}>
+              <button key={key} aria-label={key} disabled={!pick || outside} onClick={() => pick?.(key)} {...stylex.props(styles.cell, styles.press, edge && styles.edged, edge, faded(cell))}>
                 {size > 0 && warm && <i {...stylex.props(styles.dots, styles.warm, field(size))} />}
+                {empty && <i {...stylex.props(styles.dots, styles.ghost, styles.field(dots.least))} />}
                 <span {...stylex.props(shared.label, styles.tiny, styles.chip, styles.number, styles.named(label.length), solid, key === picked && styles.ink)}>{label}</span>
                 {noted(cell) && (
                   <span {...stylex.props(styles.figures, styles.chip, styles.amount, styles.wide(noted(cell)!.length), solid, !text ? styles.quiet : warm ? styles.warm : styles.ink)}>
@@ -452,11 +546,23 @@ const styles = stylex.create({
     display: 'block',
     textAlign: 'start',
   },
-  today: { boxShadow: `inset 0 0 0 ${lines.thin} ${colors.ink}` },
-  ahead: { boxShadow: `inset 0 0 0 ${lines.thin} ${colors.faint}` },
+  edged: {
+    '::after': {
+      content: '""',
+      position: 'absolute',
+      inset: 0,
+      borderWidth: lines.thin,
+      borderStyle: 'solid',
+      borderColor: 'currentColor',
+      pointerEvents: 'none',
+    },
+  },
+  today: { color: colors.ink },
+  ahead: { color: colors.faint },
   chosen: {
+    color: colors.accent,
     backgroundImage: chosen.fill,
-    boxShadow: `inset 0 0 0 ${lines.thin} ${colors.accent}, ${chosen.glow}`,
+    boxShadow: chosen.glow,
   },
   dots: {
     display: 'block',
@@ -468,6 +574,7 @@ const styles = stylex.create({
     backgroundImage: `radial-gradient(circle at calc(${dots.tile} / 2) calc(${dots.tile} / 2), currentColor calc(${radius} - ${dots.soft}), transparent calc(${radius} + ${dots.soft}))`,
   }),
   white: { color: colors.lit },
+  ghost: { color: colors.faint },
   warm: { color: colors.warm },
   ink: { color: colors.ink },
   quiet: { color: colors.quiet },

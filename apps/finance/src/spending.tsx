@@ -1,25 +1,24 @@
 import * as stylex from '@stylexjs/stylex'
 import { fonts } from '@salad/fonts/fonts.stylex'
-import { Chart, fit, level } from '@salad/ui/chart'
 import { Drawer } from '@salad/ui/drawer'
 import { Fold } from '@salad/ui/fold'
-import { use, useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useCharges, useStreams, useTargets } from './client'
 import { days, frame, month, move, number, short, slots, today, weekday, year } from './dates'
 import { bills, bunch, each, label, running, sides, sum, type Charge } from './flows'
 import { Bar, Focus, Group, List, Mask, Member, Money, Row, Section, Track } from './list'
-import { compact, money, Veil } from './money'
-import { Calendar, Change, Dates, Day, Frame, Goal, Layer, Mark, Picture, Strip, Tabs, Tag, Toggle, Under } from './picture'
+import { money } from './money'
+import { Calendar, Change, Dates, Day, Flows, Tabs, Toggle, Under } from './picture'
 import { route, useGo } from './route'
 import { Rule, Target } from './rules'
 import { settings } from './settings'
 import { shared, styles as shell, tones } from './shared'
-import { colors, glass, heights, lines, sizes, space, tags, text } from './theme.stylex'
+import { colors, glass, heights, sizes, space, text } from './theme.stylex'
 import { Choice, Choices, Head, Main, Pinned, Side, Sort, Tools, type Bank } from './view'
 
 type Open = { kind: 'target' | 'merchant' | 'charge'; id?: string }
 
-const { Category, Merchant } = settings.groups
+const { Category, Merchant, Day: Daily } = settings.groups
 
 const kinds = [
   { name: 'Out', key: 'out', swatch: 'ink', word: 'charges', row: 'soft', charge: 'soft', closed: false },
@@ -35,7 +34,7 @@ export function Spending({ bank }: { bank: Bank }) {
   const [panel, setPanel] = useState<{ open: boolean; view?: Open }>({ open: false })
   const now = today()
   const period = search.period ?? settings.period
-  const group = search.group ?? Category
+  const levels = search.group?.length ? [...new Set(search.group)] : [Category]
   const { from, to } = frame(period, search.at ?? now)
   const before = frame(period, move(from, -1, 'day'))
   const billed = frame('month', to < now ? to : now)
@@ -55,7 +54,7 @@ export function Spending({ bank }: { bank: Bank }) {
   const listed = day ? out.filter((row) => row.day === day) : out
   const edge = [now, charges[0]?.day ?? ''].toSorted().at(-1)!
   const reach = keys.filter((key) => key <= edge.slice(0, key.length)).length
-  const coming = category ? [] : bills(streams, charges, period === 'year' ? to : grid.at(-1)!).due.filter(({ amount }) => amount > 0)
+  const coming = category ? [] : bills(streams, from, period === 'year' ? to : grid.at(-1)!).due.filter(({ amount }) => amount > 0)
   const goal = (key: string | undefined) => targets.find((target) => target.category === (key ?? null))?.amount
   const budget = period === 'year' ? undefined : goal(category)
   const left = (budget ?? 0) - sum(scoped(monthly))
@@ -129,8 +128,16 @@ export function Spending({ bank }: { bank: Bank }) {
           <Fold open={sorting}>
             <Choices>
               {Object.entries(settings.groups).map(([name, key]) => (
-                <Choice key={key} on={key === group} pick={() => go({ group: key })}>
+                <Choice
+                  key={key}
+                  on={levels.includes(key)}
+                  pick={() => {
+                    const next = levels.includes(key) ? levels.filter((level) => level !== key) : [...levels, key]
+                    if (next.length) void go({ group: next })
+                  }}
+                >
                   {name}
+                  {levels.length > 1 && levels.includes(key) && <span>{levels.indexOf(key) + 1}</span>}
                 </Choice>
               ))}
               <Choice on={Boolean(search.details)} pick={() => go({ details: !search.details || undefined })}>
@@ -146,12 +153,12 @@ export function Spending({ bank }: { bank: Bank }) {
           </Fold>
         </Pinned>
         <Ledger
-          rows={{ out: found(day || group !== Category ? listed : all.out), in: found(all.in), moved: found(all.moved) }}
+          rows={{ out: found(day || levels[0] !== Category ? listed : all.out), in: found(all.in), moved: found(all.moved) }}
           parts={bunch(day ? listed : all.out, (row) => row.category)}
           whole={sum(all.out)}
           category={category}
           flat={Boolean(day)}
-          group={group}
+          levels={levels}
           open={Boolean(search.details || find)}
           used={(key) => (period === 'year' || goal(key) === undefined ? undefined : sum(monthly.filter((row) => row.category === key)) / goal(key)!)}
           focus={(key) => go({ category: key === category ? undefined : key })}
@@ -169,96 +176,6 @@ export function Spending({ bank }: { bank: Bank }) {
         )}
       </Drawer>
     </>
-  )
-}
-
-function Flows({
-  keys,
-  reach,
-  went,
-  came,
-  ahead,
-  past,
-  target,
-  before,
-  day,
-  pick,
-}: {
-  keys: string[]
-  reach: number
-  went: number[]
-  came: number[]
-  ahead: number[]
-  past: number[]
-  target: number | undefined
-  before: string
-  day: string | undefined
-  pick: (key: string) => void
-}) {
-  const { hidden } = use(Veil)
-  const [outs, ins] = [running(went).slice(0, reach), running(came).slice(0, reach)]
-  const [used, gained] = [outs.at(-1) ?? 0, ins.at(-1) ?? 0]
-  const projected = ahead.some(Boolean) ? running(ahead).map((amount, index) => (index < reach - 1 ? undefined : used + amount)) : []
-  const domain = fit([...outs, ...ins, ...past, ...projected.flatMap((amount) => amount ?? []), ...(target ? [target] : [])], 0)
-  const y = (amount: number, shift = '0px') => `calc(${level(domain, amount) * 100}% + ${shift})`
-  const up = `calc(-1 * ${tags.half})`
-  const at = `${(reach / keys.length) * 100}%`
-  const beside = reach * 2 > keys.length ? { right: `calc(100% - ${at} + ${tags.beside})` } : { left: `calc(${at} + ${tags.beside})` }
-  const tone = target !== undefined && (projected.at(-1) ?? used) > target ? colors.warm : colors.accent
-
-  return (
-    <Picture>
-      <Frame>
-        <Layer lit>
-          <Chart
-            slots={keys.length}
-            domain={domain}
-            series={[came.length ? { values: ins.map((amount, index) => (amount > outs[index]! ? amount : undefined)), base: outs, dots: true } : { values: outs, line: lines.bold, dots: true }]}
-          />
-        </Layer>
-        <Layer>
-          <Chart
-            slots={keys.length}
-            domain={domain}
-            series={[
-              { values: past, tone: colors.strong, line: lines.thin },
-              ...(came.length
-                ? [
-                    { values: outs.map((amount, index) => (amount > ins[index]! ? amount : undefined)), base: ins, tone: colors.warm, dots: true },
-                    { values: projected, tone: colors.quiet, line: lines.mid, dash: lines.dash },
-                    { values: outs, tone: colors.ink, line: lines.bold },
-                    { values: ins, tone: colors.accent, line: lines.bold },
-                  ]
-                : []),
-            ]}
-          />
-        </Layer>
-        {target !== undefined && <Goal top={y(target)} tone={tone} />}
-        {target !== undefined && !hidden && (
-          <Tag left={`calc(100% - ${tags.goal})`} top={y(target, up)} tone={tone}>
-            {compact.format(target)}
-          </Tag>
-        )}
-        {(past.at(-1) ?? 0) > 0 && (
-          <Tag left={`calc(${(past.length / keys.length) * 100}% - ${tags.past})`} top={y(past.at(-1)!, tags.near)} tone={colors.quiet}>
-            {before}
-          </Tag>
-        )}
-        {reach > 0 && came.length > 0 && !hidden && (
-          <>
-            <Tag {...beside} top={y(gained, gained < used ? tags.half : `calc(-1 * (${tags.tall} + ${tags.half}))`)} tone={colors.accent}>
-              In {money(gained)}
-            </Tag>
-            <Tag {...beside} top={y((gained + used) / 2, up)}>
-              Kept {money(gained - used)}
-            </Tag>
-          </>
-        )}
-        {reach > 0 && came.length > 0 && <Mark left={at} top={y(gained)} tone={colors.accent} />}
-        {reach > 0 && <Mark left={at} top={y(used)} />}
-      </Frame>
-      <Strip bars={keys.map((key, index) => ({ key, up: came[index] ?? 0, down: went[index]!, due: ahead[index]! }))} picked={day} pick={pick} />
-    </Picture>
   )
 }
 
@@ -294,30 +211,35 @@ function Gauge({ budget, left, daily, set }: { budget: number | undefined; left:
   )
 }
 
+type Level = (typeof settings.groups)[keyof typeof settings.groups]
+type Kind = (typeof kinds)[number]
+
+const keyed = { category: (row: Charge) => row.category, merchant: (row: Charge) => row.merchant, day: (row: Charge) => row.day }
+
 function Ledger({
   rows,
   parts,
   whole,
   category,
   flat,
-  group,
+  levels,
   open,
   used,
   focus,
   show,
 }: {
-  rows: Record<(typeof kinds)[number]['key'], Charge[]>
+  rows: Record<Kind['key'], Charge[]>
   parts: { key: string; amount: number }[]
   whole: number
   category: string | undefined
   flat: boolean
-  group: string
+  levels: Level[]
   open: boolean
   used: (key: string) => number | undefined
   focus: (key: string) => void
   show: (kind: 'merchant' | 'charge', id: string) => void
 }) {
-  const charge = (row: Charge, tone: keyof typeof tones) => (
+  const charge = (row: Charge, tone: keyof typeof tones, inset = false) => (
     <Row
       key={row.id}
       site={row.site}
@@ -326,56 +248,58 @@ function Ledger({
       digits={row.pending ? 'Pending' : row.mask && <Mask mask={row.mask} />}
       amount={row.amount}
       tone={row.pending ? 'quiet' : tone}
+      inset={inset}
       pick={() => show('charge', row.id)}
     />
   )
-  const shop = ({ key, rows, amount }: { key: string; rows: Charge[]; amount: number }, word: string, tone: keyof typeof tones, inset = false) => (
-    <Row
-      key={key}
-      site={rows.find(({ site }) => site)?.site}
-      name={rows[0]!.name}
-      sub={rows[0]!.detail && label(rows[0]!.detail)}
-      digits={rows.length > 1 ? `${rows.length} ${word}` : rows[0]!.pending && 'Pending'}
-      amount={amount}
-      tone={rows.length === 1 && rows[0]!.pending ? 'quiet' : tone}
-      inset={inset}
-      pick={() => show('merchant', key)}
-    />
-  )
-  const body = ({ key, word, row, charge: tone, swatch, closed }: (typeof kinds)[number]) => {
-    if (flat) return rows[key].toSorted((a, b) => b.amount - a.amount).map((item) => charge(item, tone))
-    if (closed && !open) return null
-    if (group === Merchant)
-      return bunch(rows[key], (item) => item.merchant).map((item) => (
-        <div key={item.key}>
-          {shop(item, word, row)}
-          {open && item.rows.map(({ id, day, mask, amount }) => <Member key={id} name={short(day)} digits={mask && <Mask mask={mask} />} amount={amount} indent pick={() => show('charge', id)} />)}
-        </div>
-      ))
-    if (group !== Category)
-      return bunch(rows[key], (item) => item.day)
-        .toSorted((a, b) => b.key.localeCompare(a.key))
-        .map((item) => (
-          <div key={item.key}>
-            <Group name={`${weekday(item.key)} ${short(item.key)}`} amount={item.amount} />
-            {open && item.rows.map((each) => charge(each, tone))}
-          </div>
-        ))
-    return bunch(rows[key], (item) => item.category).map((kin, index) => (
-      <Focus key={kin.key} on={category && key === 'out' ? kin.key === category : undefined}>
-        <Group
-          name={label(kin.key)}
-          amount={kin.amount}
-          {...(!closed && { fill: key === 'out' ? parts.findIndex((part) => part.key === kin.key) : index })}
-          tone={swatch}
-          share={key === 'out' && kin.amount > 0 && kin.amount / whole}
-          note={key === 'out' && used(kin.key) !== undefined && <Track share={used(kin.key)!} />}
-          inset={kin.key === category}
-          {...(key === 'out' && { pick: () => focus(kin.key) })}
-        />
-        {(open || kin.key === category) && bunch(kin.rows, (item) => item.merchant).map((item) => shop(item, word, row, kin.key === category))}
-      </Focus>
-    ))
+  const nest = (kind: Kind, found: Charge[], [level, ...rest]: Level[], depth = 0, inset = false, shop = false): ReactNode => {
+    if (!level)
+      return (
+        open &&
+        found.map((row) =>
+          shop ? (
+            <Member key={row.id} name={short(row.day)} digits={row.mask && <Mask mask={row.mask} />} amount={row.amount} indent inset={inset} pick={() => show('charge', row.id)} />
+          ) : (
+            charge(row, kind.charge, inset)
+          ),
+        )
+      )
+    const groups = bunch(found, keyed[level])
+    return (level === Daily ? groups.toSorted((a, b) => b.key.localeCompare(a.key)) : groups).map(({ key, rows: [first, ...more], amount }, index) => {
+      const top = level === Category && !depth && kind.key === 'out'
+      const within = inset || (top && key === category)
+      const name = level === Daily ? `${weekday(key)} ${short(key)}` : label(key)
+      return (
+        <Focus key={key} on={top && category ? key === category : undefined}>
+          {level === Merchant ? (
+            <Row
+              site={[first, ...more].find((row) => row?.site)?.site}
+              name={first!.name}
+              sub={first!.detail && label(first!.detail)}
+              digits={more.length ? `${more.length + 1} ${kind.word}` : first!.pending && 'Pending'}
+              amount={amount}
+              tone={!more.length && first!.pending ? 'quiet' : kind.row}
+              inset={within}
+              pick={() => show('merchant', key)}
+            />
+          ) : depth ? (
+            <Member name={name} amount={amount} indent={shop} inset={within} />
+          ) : (
+            <Group
+              name={name}
+              amount={amount}
+              {...(level === Category && !kind.closed && { fill: top ? parts.findIndex((part) => part.key === key) : index })}
+              tone={kind.swatch}
+              share={top && amount > 0 && amount / whole}
+              note={top && used(key) !== undefined && <Track share={used(key)!} />}
+              inset={within}
+              {...(top && { pick: () => focus(key) })}
+            />
+          )}
+          {nest(kind, [first!, ...more], top && key === category && !rest.length ? [Merchant] : rest, depth + 1, within, shop || level === Merchant)}
+        </Focus>
+      )
+    })
   }
 
   return (
@@ -384,11 +308,14 @@ function Ledger({
         <Bar parts={parts.map(({ key, amount }, fill) => ({ key, label: label(key), size: amount, fill, faded: Boolean(category) && key !== category }))} pick={focus} />
       )}
       {kinds
-        .filter(({ key }) => key === 'out' || (rows[key].length > 0 && !flat && (!category || group === Category)))
+        .filter(({ key }) => key === 'out' || (rows[key].length > 0 && !flat && (!category || levels[0] === Category)))
         .map((kind) => (
           <Focus key={kind.key} on={category && kind.key !== 'out' ? false : undefined}>
-            <Section name={kind.name} amount={sum(rows[kind.key])} tone={kind.closed ? 'quiet' : 'ink'} dim={Boolean(category) && kind.key === 'out' && group === Category} />
-            <div {...stylex.props(kind.closed && tones.quiet)}>{body(kind)}</div>
+            <Section name={kind.name} amount={sum(rows[kind.key])} tone={kind.closed ? 'quiet' : 'ink'} dim={Boolean(category) && kind.key === 'out' && levels[0] === Category} />
+            <div {...stylex.props(kind.closed && tones.quiet)}>
+              {flat && rows[kind.key].toSorted((a, b) => b.amount - a.amount).map((row) => charge(row, kind.charge))}
+              {!flat && (open || !kind.closed) && nest(kind, rows[kind.key], levels)}
+            </div>
           </Focus>
         ))}
     </List>

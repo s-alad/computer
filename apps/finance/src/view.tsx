@@ -20,7 +20,7 @@ export function Head({ amount }: { amount: number }) {
   const { from, to } = frame(settings.period, today())
   const accounts = useAccounts().data ?? []
   const charges = useCharges(from, to).data ?? []
-  const { paid, due } = bills(useStreams().data ?? [], charges, to)
+  const { paid, due } = bills(useStreams().data ?? [], from, to)
   const totals = { worth: sum(accounts), spending: sum(sides(charges).out), recurring: owed([...paid, ...due]) }
 
   return (
