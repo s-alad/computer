@@ -4,12 +4,14 @@ import { Aurora } from './aurora'
 import { rpalette } from './palettes'
 import { colors } from './tokens.stylex'
 
-const palette = rpalette().slice(3)
+const shades = rpalette().slice(3)
+
+const palette = () => shades
 
 export function Window({ style, children }: { style?: stylex.StyleXStyles; children: ReactNode }) {
   return (
     <div {...stylex.props(styles.window, style)}>
-      <Aurora palette={() => palette} />
+      <Aurora palette={palette} />
       <div {...stylex.props(styles.mask)}>{children}</div>
     </div>
   )

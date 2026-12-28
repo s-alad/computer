@@ -1,4 +1,5 @@
-import { Chart, fit, level } from '@salad/ui/chart'
+import { Chart } from '@salad/ui/chart'
+import { fit, level } from '@salad/ui/fit'
 import { looks, text, tones } from '@salad/ui/styles'
 import { colors, fades, letters, lines, space } from '@salad/ui/tokens.stylex'
 import { Window } from '@salad/ui/window'

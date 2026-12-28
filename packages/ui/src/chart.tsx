@@ -1,24 +1,11 @@
 import { useId } from 'react'
 import { Area, AreaChart, ResponsiveContainer, YAxis } from 'recharts'
+import type { Domain } from './fit'
 import { colors } from './tokens.stylex'
 
-const top = 0.12
-const bottom = 0.18
-
 type Values = (number | undefined)[]
-type Domain = [number, number]
 
 export type Series = { values: Values; base?: Values; tone?: string; line?: string; dash?: string; dots?: boolean }
-
-export const fit = (values: number[], floor?: number): Domain => {
-  const low = floor ?? Math.min(...values)
-  const high = Math.max(low, ...values)
-  const under = floor === undefined ? bottom : 0
-  const unit = (high - low || Math.abs(high) || 1) / (1 - top - under)
-  return [low - unit * under, high + unit * top]
-}
-
-export const level = ([low, high]: Domain, value: number) => (high - value) / (high - low)
 
 const closed = (values: Values, index: number) => values[index] ?? values[index - 1]
 

@@ -1,6 +1,6 @@
 import { log } from '@salad/log/client'
 import { createRootRoute, createRoute, createRouter, RouterProvider } from '@salad/state/router'
-import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@salad/state/query'
 import { createRoot } from 'react-dom/client'
 import { z } from 'zod'
 import '@salad/ui/base.css'

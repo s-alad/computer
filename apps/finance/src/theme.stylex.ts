@@ -23,3 +23,9 @@ export const chart = stylex.defineConsts({
   centre: '27px',
   room: '60px',
 })
+
+export const figure = stylex.defineConsts({
+  gap: '0.07em',
+  comma: '0.16em',
+  cents: '0.42em',
+})

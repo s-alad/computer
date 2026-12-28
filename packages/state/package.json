@@ -9,6 +9,7 @@
     ]
   },
   "dependencies": {
+    "@tanstack/react-query": "^5.108.10",
     "@tanstack/react-router": "^1.172.1"
   },
   "peerDependencies": {

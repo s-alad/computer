@@ -1,5 +1,5 @@
 import { authClient, pass } from '@salad/auth/client'
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@salad/state/query'
 import { hc, parseResponse } from 'hono/client'
 import type { Api } from './api'
 import { settings } from './settings'

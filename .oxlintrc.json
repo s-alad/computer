@@ -1,15 +1,21 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": [
-    "typescript",
-    "unicorn",
-    "oxc"
-  ],
-  "categories": {
-    "correctness": "error"
+  "plugins": ["react", "typescript", "unicorn", "oxc"],
+  "jsPlugins": ["@stylexjs/eslint-plugin"],
+  "categories": { "correctness": "error" },
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/only-export-components": ["warn", { "allowConstantExport": true }],
+    "@stylexjs/valid-styles": [
+      "error",
+      {
+        "propLimits": {
+          "{color,*Color}": { "limit": ["inherit", "transparent", "currentColor"], "reason": "Use a color from the shared tokens" },
+          "{fontFamily,fontSize*,letterSpacing}": { "limit": ["inherit"], "reason": "Use a shared text style" },
+          "{gap,rowGap,columnGap,padding*,margin*}": { "limit": [0, "auto"], "reason": "Use a space from the shared tokens" }
+        }
+      }
+    ]
   },
-  "rules": {},
-  "env": {
-    "builtin": true
-  }
+  "env": { "builtin": true }
 }

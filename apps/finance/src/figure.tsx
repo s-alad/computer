@@ -3,6 +3,7 @@ import { text } from '@salad/ui/styles'
 import { colors } from '@salad/ui/tokens.stylex'
 import { Window } from '@salad/ui/window'
 import { currency } from './money'
+import { figure } from './theme.stylex'
 
 export function Figure({ amount }: { amount?: number | undefined }) {
   const parts = currency.formatToParts(amount ?? 0)
@@ -34,16 +35,16 @@ const styles = stylex.create({
   blank: {
     display: 'flex',
     alignItems: 'center',
-    gap: '0.07em',
+    gap: figure.gap,
   },
   block: {
     width: '0.46em',
     height: '0.7em',
     backgroundColor: 'currentColor',
   },
-  apart: { marginLeft: '0.16em' },
+  apart: { marginLeft: figure.comma },
   cents: {
-    fontSize: '0.42em',
+    fontSize: figure.cents,
     color: colors.quiet,
   },
 })

@@ -40,7 +40,7 @@ export function Aurora({ palette }: { palette: () => readonly string[] }) {
       worker.postMessage({ type: 'stop' })
       worker.terminate()
     }
-  }, [])
+  }, [palette])
 
   return (
     <>

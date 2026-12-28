@@ -7,8 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "start": "tsx src/server.ts",
-    "type": "tsc -b",
-    "lint": "oxlint"
+    "type": "tsc --noEmit"
   },
   "dependencies": {
     "@ensdomains/address-encoder": "^3.0.0",
@@ -20,7 +19,6 @@
     "@salad/state": "workspace:*",
     "@salad/ui": "workspace:*",
     "@stylexjs/stylex": "^0.19.0",
-    "@tanstack/react-query": "^5.108.10",
     "croner": "^11.2.1",
     "hono": "^4.13.7",
     "p-queue": "^10.0.0",
@@ -31,20 +29,12 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@babel/core": "^7.29.7",
     "@hono/vite-dev-server": "^0.26.1",
-    "@rolldown/plugin-babel": "^0.2.3",
     "@salad/tsconfig": "workspace:*",
-    "@stylexjs/unplugin": "^0.19.0",
-    "@types/babel__core": "^7.20.5",
     "@types/node": "^24.13.3",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
-    "@vitejs/plugin-react": "^6.1.0",
-    "babel-plugin-react-compiler": "^1.0.0",
-    "oxlint": "^1.79.0",
     "tsx": "^4.23.13",
-    "typescript": "~6.0.2",
-    "vite": "^8.2.2"
+    "typescript": "~6.0.2"
   }
 }

@@ -4,11 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "type": "tsc --noEmit",
-    "lint": "oxlint"
+    "type": "tsc --noEmit"
   },
   "exports": {
     "./base.css": "./src/base.css",
+    "./fit": "./src/fit.ts",
     "./mark.svg": "./src/mark.svg",
     "./palettes": "./src/palettes.ts",
     "./styles": "./src/styles.ts",

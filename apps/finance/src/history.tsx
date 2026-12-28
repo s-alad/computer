@@ -1,4 +1,5 @@
-import { Chart, fit, level } from '@salad/ui/chart'
+import { Chart } from '@salad/ui/chart'
+import { fit, level } from '@salad/ui/fit'
 import { lines, space } from '@salad/ui/tokens.stylex'
 import { use } from 'react'
 import { dated, days, marks, monthly, move, titled } from './dates'

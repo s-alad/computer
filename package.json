@@ -10,7 +10,7 @@
     "stocks": "pnpm -F @salad/stocks dev",
     "finance": "pnpm -F @salad/finance dev",
     "index": "pnpm -F @salad/index dev",
-    "lint": "turbo lint",
+    "lint": "oxlint",
     "knip": "knip",
     "lint:fix": "oxlint --fix",
     "type": "turbo type",
@@ -23,11 +23,19 @@
   },
   "type": "module",
   "devDependencies": {
+    "@babel/core": "^7.29.7",
+    "@rolldown/plugin-babel": "^0.2.4",
+    "@stylexjs/eslint-plugin": "^0.19.2",
+    "@stylexjs/unplugin": "^0.19.0",
+    "@types/babel__core": "^7.20.5",
+    "@vitejs/plugin-react": "^6.1.1",
+    "babel-plugin-react-compiler": "^1.0.0",
     "knip": "^6.58.0",
     "oxfmt": "^0.66.0",
     "oxlint": "^1.81.0",
     "railway": "^3.26.0",
     "turbo": "^2.10.12",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vite": "^8.2.2"
   }
 }
