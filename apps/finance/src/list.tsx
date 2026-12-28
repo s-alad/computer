@@ -3,7 +3,7 @@ import { Icon } from '@salad/ui/icon'
 import { Pill } from '@salad/ui/pill'
 import { looks, text, tones } from '@salad/ui/styles'
 import { colors, fades, heights, icons, lights, lines, screens, space } from '@salad/ui/tokens.stylex'
-import { use, type ReactNode } from 'react'
+import { createContext, use, type ReactNode } from 'react'
 import { saved } from './client'
 import { short } from './dates'
 import type { Paid } from './flows'
@@ -31,7 +31,15 @@ const Caret = ({ open, style }: { open: boolean | undefined; style?: stylex.Styl
     </span>
   )
 
-export const List = ({ children }: { children: ReactNode }) => <section {...stylex.props(styles.list)}>{children}</section>
+const Listed = createContext(false)
+
+const useSides = () => (use(Listed) ? styles.listed : styles.sides)
+
+export const List = ({ children }: { children: ReactNode }) => (
+  <Listed value>
+    <section {...stylex.props(styles.list)}>{children}</section>
+  </Listed>
+)
 
 export function Bar({ parts, pick }: { parts: { key: string; label: string; size: number; fill: number; tone?: Tone; faded?: boolean }[]; pick: (key: string) => void }) {
   return (
@@ -68,7 +76,7 @@ export const Section = ({
   children: ReactNode
 }) => (
   <div {...stylex.props(tones[tone], styles.sheet, dim && styles.dim)}>
-    <Line pick={pick} style={[styles.group, styles.band]}>
+    <Line pick={pick} style={[styles.group, useSides(), styles.band]}>
       <span {...stylex.props(text.label, tones.quiet, styles.grow)}>{name}</span>
       <span {...stylex.props(text.figure)}>
         <Money amount={amount} />
@@ -107,7 +115,7 @@ export function Group({
   const pattern = fill !== undefined && [tones[tone], fills[fill % fills.length]]
 
   return (
-    <div {...stylex.props(styles.part, inset && styles.inset, on !== undefined && (on ? styles.chosen : styles.dim))}>
+    <div {...stylex.props(styles.part, useSides(), inset && styles.inset, on !== undefined && (on ? styles.chosen : styles.dim))}>
       {pattern && <i {...stylex.props(pattern, on && tones.accent, styles.edge)} />}
       {name && (
         <Line pick={pick} style={styles.group}>
@@ -154,7 +162,7 @@ export function Row({
   const picture = image && saved(image)
 
   return (
-    <Line pick={pick} style={[styles.account, bare && styles.bare]}>
+    <Line pick={pick} style={[styles.account, bare ? styles.bare : styles.deep]}>
       {!bare && (
         <span {...stylex.props(text.note, tones.soft, styles.badge)}>
           {picture ? <img {...stylex.props(styles.logo(picture))} src={picture} alt="" /> : name.slice(0, 2)}
@@ -294,16 +302,17 @@ const styles = stylex.create({
     boxShadow: lights.glow,
   },
   sheet: { backgroundColor: colors.sheet },
-  band: {
-    paddingInline: space.large,
-    backgroundColor: colors.band,
+  sides: { paddingInline: space.large },
+  listed: {
+    paddingInlineStart: { default: space.wide, [screens.phone]: `calc(${space.small} + ${space.medium})` },
+    paddingInlineEnd: { default: space.large, [screens.phone]: space.medium },
   },
+  band: { backgroundColor: colors.band },
   part: {
     position: 'relative',
-    paddingInline: space.large,
     boxShadow: `inset 0 ${lines.thin} 0 ${colors.band}`,
   },
-  inset: { paddingInlineEnd: `calc(${space.large} + ${space.medium} + ${icons.small})` },
+  inset: { paddingInlineEnd: { default: `calc(${space.large} + ${space.medium} + ${icons.small})`, [screens.phone]: `calc(2 * ${space.medium} + ${icons.small})` } },
   edge: {
     position: 'absolute',
     top: lines.thin,
@@ -320,12 +329,13 @@ const styles = stylex.create({
     minHeight: `calc(${heights.large} + ${space.tiny})`,
     paddingBlock: space.small,
   },
+  deep: { paddingInlineStart: space.wide },
   bare: { overflowWrap: 'anywhere' },
   member: {
     boxSizing: 'border-box',
     height: heights.medium,
   },
-  indent: { paddingInlineStart: `calc(${heights.small} + ${space.medium})` },
+  indent: { paddingInlineStart: `calc(${space.wide} + ${heights.small} + ${space.medium})` },
   lines: {
     display: 'grid',
     gridTemplateColumns: 'minmax(0, 1fr)',
@@ -366,7 +376,6 @@ const styles = stylex.create({
   },
   spare: { display: { default: 'inline', [screens.phone]: 'none' } },
   swatch: {
-    marginInlineEnd: `calc(${heights.small} - ${space.medium})`,
     width: space.medium,
     height: space.medium,
     flexShrink: 0,
