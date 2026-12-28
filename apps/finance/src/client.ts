@@ -1,6 +1,7 @@
 import { authClient, pass } from '@salad/auth/client'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@salad/state/query'
-import { hc, parseResponse } from 'hono/client'
+import { toast } from '@salad/ui/toast'
+import { DetailedError, hc, parseResponse } from 'hono/client'
 import type { Api } from './api'
 import { settings } from './settings'
 
@@ -58,5 +59,6 @@ export function useSave<Input = void>(mutationFn: (input: Input) => Promise<unkn
       await queries.invalidateQueries({ queryKey: [name] })
       close()
     },
+    onError: (error) => toast(error instanceof DetailedError && error.statusCode === 409 ? settings.notes.twice : undefined),
   })
 }

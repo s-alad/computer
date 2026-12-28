@@ -7,6 +7,7 @@ import { Fact } from './fact'
 import { Note } from './field'
 import { Icon } from './icon'
 import { looks, text, tones } from './styles'
+import { toast } from './toast'
 import { colors, heights, lights, lines, page, space } from './tokens.stylex'
 import icon from './user-icon.png'
 
@@ -19,6 +20,7 @@ const notes: Record<string, string> = {
 const failed = new URLSearchParams(location.search).get('error')
 if (failed) history.replaceState(null, '', location.pathname)
 const reason = (error: object | null | undefined) => (error && 'code' in error ? String(error.code) : '')
+const check = ({ error }: { error: unknown }) => error && toast()
 const day = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' })
 
 export function Account() {
@@ -88,14 +90,14 @@ function Passkeys({ email, close }: { email: string; close: () => void }) {
                 onKeyDown={({ key, currentTarget }) => key === 'Enter' && currentTarget.blur()}
                 onBlur={({ target }) => {
                   const next = target.value.trim()
-                  if (next && next !== name) authClient.passkey.updatePasskey({ id, name: next })
+                  if (next && next !== name) authClient.passkey.updatePasskey({ id, name: next }).then(check, () => toast())
                   else target.value = name ?? ''
                 }}
                 {...stylex.props(text.name, tones.ink, styles.name)}
               />
               Added {day.format(createdAt)}
             </label>
-            <Button look="bare" aria-label="Remove" onClick={() => authClient.passkey.deletePasskey({ id })} style={styles.remove}>
+            <Button look="bare" aria-label="Remove" onClick={() => authClient.passkey.deletePasskey({ id }).then(check, () => toast())} style={styles.remove}>
               <Icon name="close" />
             </Button>
           </div>

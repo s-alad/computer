@@ -90,6 +90,10 @@ export const looks = stylex.create({
     backgroundImage: lights.chosen,
     boxShadow: lights.glow,
   },
+  alert: {
+    backgroundImage: `linear-gradient(90deg, color-mix(in srgb, ${colors.warm} 20%, transparent), color-mix(in srgb, ${colors.warm} 4%, transparent) 70%, transparent)`,
+    boxShadow: `inset ${lines.bold} 0 0 ${colors.warm}`,
+  },
   plain: {
     padding: 0,
     borderWidth: 0,

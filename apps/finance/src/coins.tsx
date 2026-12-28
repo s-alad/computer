@@ -1,13 +1,14 @@
+import { Button } from '@salad/ui/button'
 import { Choice } from '@salad/ui/choice'
-import { Field, Input, NumberInput } from '@salad/ui/field'
+import { Field, Input, Note, NumberInput } from '@salad/ui/field'
 import { looks, text, tones } from '@salad/ui/styles'
 import { heights, letters, screens, space } from '@salad/ui/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { useQuery } from '@salad/state/query'
-import { DetailedError, parseResponse, type InferResponseType } from 'hono/client'
+import { parseResponse, type InferResponseType } from 'hono/client'
 import { useState, type ComponentProps, type ReactNode } from 'react'
 import { api, useSave } from './client'
-import { Form, Picked, Result, Save, Search, Total } from './form'
+import { Form, Picked, Result, Search, Total } from './form'
 import { fraction, money, quantity } from './money'
 import { settings } from './settings'
 
@@ -43,7 +44,6 @@ function Wallet({ back, close, children }: Step) {
   })
   const add = useSave(() => parseResponse(api.wallets.$post({ json: { address } })), close)
   const note = () => {
-    if (add.isError) return add.error instanceof DetailedError && add.error.statusCode === 409 ? notes.twice : notes.failed
     if (address && !valid) return notes.address
     if (found.isFetching) return notes.looking
     return found.isError ? notes.lookup : found.data?.length === 0 && notes.empty
@@ -56,10 +56,7 @@ function Wallet({ back, close, children }: Step) {
         required
         pattern={okx.address}
         value={address}
-        onChange={(event) => {
-          add.reset()
-          setAddress(event.target.value.trim())
-        }}
+        onChange={(event) => setAddress(event.target.value.trim())}
       />
       {found.data && found.data.length > 0 && (
         <>
@@ -67,7 +64,10 @@ function Wallet({ back, close, children }: Step) {
           <Total amount={found.data.reduce((total, { amount }) => total + amount, 0)} />
         </>
       )}
-      <Save label="Add" pending={add.isPending || !found.data?.length} note={note()} />
+      <Note>{note()}</Note>
+      <Button type="submit" disabled={add.isPending || !found.data?.length}>
+        Add
+      </Button>
     </Form>
   )
 }
@@ -101,7 +101,9 @@ function Coin({ back, close, children }: Step) {
       <Picked label="Coin" name={coin?.name} open={() => setPicking(true)} />
       <Held ticker={coin?.ticker} amount={amount} change={setAmount} />
       {coin && <Total amount={(amount ?? 0) * coin.price} />}
-      <Save label="Add" pending={add.isPending || !coin} note={add.isError && notes.failed} />
+      <Button type="submit" disabled={add.isPending || !coin}>
+        Add
+      </Button>
     </Form>
   )
 }

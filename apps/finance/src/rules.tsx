@@ -1,3 +1,4 @@
+import { Button } from '@salad/ui/button'
 import { Choice } from '@salad/ui/choice'
 import { Heading } from '@salad/ui/drawer'
 import { Fact } from '@salad/ui/fact'
@@ -7,7 +8,7 @@ import { useState } from 'react'
 import { api, useCategories, useCharges, useSave, useTargets } from './client'
 import { monthly, move, short, today } from './dates'
 import { label, sentence, sides, sum, type Charge, type Stream } from './flows'
-import { Form, Remove, Save, Stack, Total, Value } from './form'
+import { Form, Remove, Stack, Total, Value } from './form'
 import { Mask, Row } from './list'
 import { useLogo } from './logo'
 import { money } from './money'
@@ -106,7 +107,9 @@ export function Target({ category, goal, close }: { category: string | undefined
       <Value label="A month" amount={amount} change={setTyped} />
       {average !== undefined && <Total label={`${starts.length} month average`} amount={average} />}
       <Stack tight>
-        <Save label="Save" pending={save.isPending || remove.isPending} note={(save.isError || remove.isError) && settings.notes.failed} />
+        <Button type="submit" disabled={save.isPending || remove.isPending}>
+          Save
+        </Button>
         {goal !== undefined && <Remove remove={remove} />}
       </Stack>
     </Form>

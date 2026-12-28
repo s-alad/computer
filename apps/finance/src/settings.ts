@@ -57,7 +57,6 @@ export const settings = {
   rolling: 'Last',
   pause: 300,
   notes: {
-    failed: 'Not saved, try again',
     twice: 'Already added',
     address: 'Not a public address',
     looking: 'Looking it up',

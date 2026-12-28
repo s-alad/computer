@@ -2,7 +2,6 @@ import { parseResponse } from 'hono/client'
 import { useState } from 'react'
 import { api, branded, saved, useSave } from './client'
 import { Picked, Result, Search } from './form'
-import { settings } from './settings'
 
 export function useLogo({
   id,
@@ -41,6 +40,6 @@ export function useLogo({
         {({ name, domain }) => <Result key={domain} site={domain} name={name} label={domain} pick={() => pick(domain)} />}
       </Search>
     ),
-    field: <Picked label={label} picture={picture} name={save.isError ? settings.notes.failed : (shown ?? (picture && name))} open={() => setPicking(true)} />,
+    field: <Picked label={label} picture={picture} name={shown ?? (picture && name)} open={() => setPicking(true)} />,
   }
 }

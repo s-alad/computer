@@ -12,6 +12,7 @@
     "./mark.svg": "./src/mark.svg",
     "./palettes": "./src/palettes.ts",
     "./styles": "./src/styles.ts",
+    "./toast": "./src/toast.ts",
     "./tokens.stylex": "./src/tokens.stylex.ts",
     "./*": "./src/*.tsx"
   },

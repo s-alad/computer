@@ -5,6 +5,7 @@ import { Account } from './account'
 import mark from './mark.svg'
 import { Menu } from './menu'
 import { text } from './styles'
+import { Toasts } from './toasts'
 import { colors, icons, page, space } from './tokens.stylex'
 
 export const Page = ({ clear, children }: { clear?: boolean; children?: ReactNode }) => (
@@ -17,6 +18,7 @@ export const Page = ({ clear, children }: { clear?: boolean; children?: ReactNod
       <Account />
     </header>
     {children}
+    <Toasts />
   </main>
 )
 

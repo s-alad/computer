@@ -4,7 +4,7 @@ import { Button } from '@salad/ui/button'
 import { Fold } from '@salad/ui/fold'
 import { Icon } from '@salad/ui/icon'
 import { looks, text, tones } from '@salad/ui/styles'
-import { colors, heights, lines, page, screens, space } from '@salad/ui/tokens.stylex'
+import { colors, heights, page, screens, space } from '@salad/ui/tokens.stylex'
 import { use, type ReactNode } from 'react'
 import { useAccounts, useCharges, useFresh, useStreams, useTargets } from './client'
 import { ago } from './dates'
@@ -57,9 +57,9 @@ export function Side({ bank, children }: { bank: Bank; children: ReactNode }) {
 
   return (
     <div {...stylex.props(styles.side)}>
-      {bank.clash && <p {...stylex.props(text.name, styles.notice)}>{bank.clash} is already connected</p>}
+      {bank.clash && <p {...stylex.props(text.name, looks.alert, styles.notice)}>{bank.clash} is already connected</p>}
       {expired.map(({ connection, institution }) => (
-        <div key={connection} {...stylex.props(text.name, styles.notice)}>
+        <div key={connection} {...stylex.props(text.name, looks.alert, styles.notice)}>
           <span {...stylex.props(styles.wide)}>{institution} needs you to sign in again</span>
           <Button look="line" small onClick={() => bank.start(connection)} disabled={bank.busy || fresh.isFetching} style={styles.reconnect}>
             Reconnect
@@ -183,8 +183,6 @@ const styles = stylex.create({
     paddingBlock: space.small,
     paddingInlineStart: space.large,
     paddingInlineEnd: space.medium,
-    backgroundImage: `linear-gradient(90deg, color-mix(in srgb, ${colors.warm} 20%, transparent), color-mix(in srgb, ${colors.warm} 4%, transparent) 70%, transparent)`,
-    boxShadow: `inset ${lines.bold} 0 0 ${colors.warm}`,
   },
   reconnect: {
     flexShrink: 0,

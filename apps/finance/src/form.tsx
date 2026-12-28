@@ -116,15 +116,6 @@ export const Value = ({
 
 export const Total = ({ label = 'Value', amount }: { label?: string; amount: number }) => <Fact label={label}>{money(amount)}</Fact>
 
-export const Save = ({ label, pending, note }: { label: string; pending: boolean; note: string | false | null | undefined }) => (
-  <>
-    <Note>{note}</Note>
-    <Button type="submit" disabled={pending}>
-      {label}
-    </Button>
-  </>
-)
-
 export const Remove = ({ remove, label = 'Remove' }: { remove: { mutate: () => void; isPending: boolean }; label?: string }) => (
   <Button look="warm" disabled={remove.isPending} onClick={() => remove.mutate()}>
     {label}

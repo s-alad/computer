@@ -10,7 +10,7 @@ import { parseResponse } from 'hono/client'
 import { useState } from 'react'
 import { api, useSave } from './client'
 import { Address, Coins, Crypto, Held } from './coins'
-import { Form, Remove, Save, Stack, Total, Value, Way } from './form'
+import { Form, Remove, Stack, Total, Value, Way } from './form'
 import { useLogo } from './logo'
 import { settings } from './settings'
 
@@ -111,7 +111,9 @@ function Manual({ assets, back, close }: { assets: Asset[]; back: () => void; cl
       </Fields>
       <Context value={context} change={setContext} />
       <Price name={name} context={context} amount={amount} change={setAmount} brand={setSite} />
-      <Save label="Add" pending={add.isPending} note={add.isError && notes.failed} />
+      <Button type="submit" disabled={add.isPending}>
+        Add
+      </Button>
     </Form>
   )
 }
@@ -194,7 +196,9 @@ function Edit({ asset, close }: { asset: Asset; close: () => void }) {
         </>
       )}
       <Stack tight>
-        <Save label="Save" pending={save.isPending || remove.isPending} note={(save.isError || remove.isError) && notes.failed} />
+        <Button type="submit" disabled={save.isPending || remove.isPending}>
+          Save
+        </Button>
         <Remove remove={remove} />
       </Stack>
     </Form>
