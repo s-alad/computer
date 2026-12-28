@@ -103,22 +103,6 @@ export async function track(plaid: PlaidClient, owner: string) {
 const rule = z.object({ id: z.string(), category: z.string().optional(), counted: z.boolean().optional() })
 const named = z.string().trim().max(settings.name.long).optional()
 
-type Pair = { id: string; account: string; mask: string | null; bank: string | null; site: string | null }
-
-const pair = sql<Pair | null>`(
-  select json_build_object('id', far.id, 'account', far.name, 'mask', far.mask, 'bank', link.institution, 'site', link.site)
-  from ${transaction} as other
-  join ${account} as far on far.id = other.account
-  join ${connection} as link on link.id = far.connection
-  where other.account <> ${transaction.account}
-    and other.amount = -${transaction.amount}
-    and abs(other.day - ${transaction.day}) <= ${settings.pair.days}
-    and other.broad in ${[...settings.pair.kinds]}
-    and ${transaction.broad} in ${[...settings.pair.kinds]}
-  order by abs(other.day - ${transaction.day})
-  limit 1
-)`
-
 export const budget = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
   .get('/charges', zValidator('query', z.object({ from: z.iso.date(), to: z.iso.date() })), async (c) => {
     const { from, to } = c.req.valid('query')
@@ -142,7 +126,6 @@ export const budget = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
           category: sql<string>`coalesce(${transaction.category}, ${merchant.category}, ${transaction.broad}, ${settings.uncategorized})`,
           counted: sql<boolean>`coalesce(${transaction.counted}, ${merchant.counted}, (${moved}) is not true)`,
           label: sql<string | null>`coalesce(${transaction.label}, (select named.label from ${stream} as named where ${transaction.id} = any(named.charges) and named.label is not null limit 1))`,
-          pair,
         })
         .from(transaction)
         .innerJoin(account, eq(account.id, transaction.account))
@@ -152,13 +135,7 @@ export const budget = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
         .orderBy(desc(transaction.day), desc(transaction.amount)),
     )
     return c.json(
-      rows.map(({ pair, ...row }) => ({
-        ...row,
-        name: row.label ?? (pair ? `${Number(row.amount) > 0 ? settings.pair.to : settings.pair.from} ${pair.account}` : row.name),
-        group: row.label ?? pair?.id ?? row.merchant,
-        site: pair?.site ?? row.site,
-        other: pair,
-      })),
+      rows.map((row) => ({ ...row, name: row.label ?? row.name, group: row.label ?? row.merchant })),
     )
   })
   .put('/charges', zValidator('json', rule.extend({ label: named })), async (c) => {

@@ -249,7 +249,7 @@ function Ledger({
         site={[first, ...more].find((row) => row?.site)?.site}
         name={first!.name}
         sub={first!.memo && first!.memo !== first!.name ? first!.memo : first!.detail && label(first!.detail)}
-        digits={more.length ? `${more.length + 1} ${kind.word}` : first!.pending ? 'Pending' : first!.other?.mask && <Mask mask={first!.other.mask} />}
+        digits={more.length ? `${more.length + 1} ${kind.word}` : first!.pending && 'Pending'}
         amount={amount}
         tone={!more.length && first!.pending ? 'quiet' : kind.row}
         inset={inset}

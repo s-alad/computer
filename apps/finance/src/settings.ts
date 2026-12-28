@@ -32,12 +32,6 @@ export const settings = {
     expired: 'ITEM_LOGIN_REQUIRED',
     page: 500,
   },
-  pair: {
-    days: 4,
-    kinds: ['TRANSFER_IN', 'TRANSFER_OUT', 'LOAN_PAYMENTS', 'LOAN_DISBURSEMENTS'],
-    to: 'To',
-    from: 'From',
-  },
   name: { long: 60 },
   uncounted: {
     categories: ['TRANSFER_IN', 'TRANSFER_OUT', 'LOAN_DISBURSEMENTS', 'LOAN_PAYMENTS_CREDIT_CARD_PAYMENT'],

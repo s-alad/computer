@@ -66,11 +66,6 @@ export function Rule({ rows, heading, merchant, show }: { rows: Charge[]; headin
           />
         </fieldset>
         <div>
-          {!merchant && first.other && (
-            <Fact label={first.amount > 0 ? settings.pair.to : settings.pair.from}>
-              {[first.other.bank, first.other.account].filter(Boolean).join(' ')} {first.other.mask && <Mask mask={first.other.mask} />}
-            </Fact>
-          )}
           <Total label={heading} amount={sum(rows)} />
           {rows.map(({ id, day, memo, name, bank, account, mask, amount }) => (
             <Row
