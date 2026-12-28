@@ -18,6 +18,7 @@ Leftovers from finished work. Work in progress stays in its thread.
 
 ## Future
 - Move scheduled jobs to one small scheduler service using `croner`, once a second app such as notes needs one. It calls each app at the set time, and the app does the work.
+- Finance: explore 2 years of bank history instead of 90 days. Plaid fixes the depth when a bank is connected, so it means asking for 730 days and reconnecting each bank, and Capital One stays at 90 days.
 
 ## Etc
 - Remove `PLAID_SECRET_SANDBOX` if sandbox testing is no longer needed
