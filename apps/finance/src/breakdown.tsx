@@ -19,7 +19,7 @@ const linked = ({ connection, address }: Account) => connection && !address
 
 const about = (account: Account) => {
   if (account.held) return `${quantity.format(Number(account.held))} ${account.ticker}`
-  return linked(account) ? account.institution && account.name : account.context
+  return linked(account) ? account.institution && account.name : account.context.split('\n')[0]
 }
 
 const digits = ({ mask, late }: Account) => (late ? <span {...stylex.props(tones.warm)}>{late}</span> : mask && <Mask mask={mask} />)
