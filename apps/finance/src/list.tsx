@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex'
 import { looks, text, tones } from '@salad/ui/styles'
-import { colors, fades, heights, lights, lines, screens, space } from '@salad/ui/tokens.stylex'
+import { colors, fades, heights, icons, lights, lines, screens, space } from '@salad/ui/tokens.stylex'
 import { use, type ReactNode } from 'react'
 import { branded } from './client'
 import { Icon } from './form'
@@ -21,18 +21,14 @@ const Line = ({ pick, style, children }: { pick: Pick; style: stylex.StyleXStyle
     <div {...stylex.props(styles.row, style)}>{children}</div>
   )
 
-const Caret = ({ open }: { open: boolean | undefined }) =>
+const Caret = ({ open, style }: { open: boolean | undefined; style?: stylex.StyleXStyles }) =>
   open !== undefined && (
-    <span {...stylex.props(styles.caret)}>
+    <span {...stylex.props(styles.caret, style)}>
       <Icon small path={open ? 'M5 9l7 7 7-7' : 'M9 5l7 7-7 7'} />
     </span>
   )
 
 export const List = ({ children }: { children: ReactNode }) => <section {...stylex.props(styles.list)}>{children}</section>
-
-export const Focus = ({ on, children }: { on: boolean | undefined; children: ReactNode }) => (
-  <div {...stylex.props(on !== undefined && (on ? styles.chosen : styles.dim))}>{children}</div>
-)
 
 export function Bar({ parts, pick }: { parts: { key: string; label: string; size: number; fill: number; tone?: Tone; faded?: boolean }[]; pick: (key: string) => void }) {
   return (
@@ -51,50 +47,79 @@ export function Bar({ parts, pick }: { parts: { key: string; label: string; size
   )
 }
 
-export const Section = ({ name, amount, tone = 'ink', dim, open, pick }: { name: string; amount: number; tone?: Tone; dim?: boolean; open?: boolean; pick?: Pick }) => (
-  <Line pick={pick} style={[looks.line, styles.group, dim && styles.dim]}>
-    <span {...stylex.props(text.label, tones.quiet, styles.grow)}>{name}</span>
-    <span {...stylex.props(text.figure, tones[tone])}>
-      <Money amount={amount} />
-    </span>
-    <Caret open={open} />
-  </Line>
+export const Section = ({
+  name,
+  amount,
+  tone = 'ink',
+  dim,
+  open,
+  pick,
+  children,
+}: {
+  name: string
+  amount: number
+  tone?: Tone
+  dim?: boolean
+  open?: boolean
+  pick?: Pick
+  children: ReactNode
+}) => (
+  <div {...stylex.props(tones[tone], styles.sheet, dim && styles.dim)}>
+    <Line pick={pick} style={[styles.group, styles.band]}>
+      <span {...stylex.props(text.label, tones.quiet, styles.grow)}>{name}</span>
+      <span {...stylex.props(text.figure)}>
+        <Money amount={amount} />
+      </span>
+      <Caret open={open} />
+    </Line>
+    {open !== false && children}
+  </div>
 )
 
 export const Inside = ({ children }: { children: ReactNode }) => <div {...stylex.props(styles.inside)}>{children}</div>
 
 export function Group({
   name,
-  amount,
+  amount = 0,
   fill,
   tone = 'ink',
   share,
   note,
-  inset,
+  on,
   open,
   pick,
+  children,
 }: {
-  name: string
-  amount: number
+  name?: string
+  amount?: number
   fill?: number
   tone?: Tone
   share?: number | false
   note?: ReactNode
-  inset?: boolean
+  on?: boolean | undefined
   open?: boolean
   pick?: Pick
+  children: ReactNode
 }) {
+  const pattern = fill !== undefined && [tones[tone], fills[fill % fills.length]]
+
   return (
-    <Line pick={pick} style={[looks.rule, styles.group, inset && styles.inset]}>
-      {fill !== undefined && <span {...stylex.props(styles.swatch, tones[tone], fills[fill % fills.length])} />}
-      <span {...stylex.props(text.action, looks.clip, styles.grow)}>{name}</span>
-      {note}
-      {typeof share === 'number' && <span {...stylex.props(text.label, tones.quiet)}>{(share * 100).toFixed(1)}%</span>}
-      <span {...stylex.props(text.figure)}>
-        <Money amount={amount} />
-      </span>
-      <Caret open={open} />
-    </Line>
+    <div {...stylex.props(styles.part, pattern && styles.edged, on !== undefined && (on ? styles.chosen : styles.dim))}>
+      {pattern && <i {...stylex.props(pattern, on && tones.accent, styles.edge)} />}
+      {name && (
+        <Line pick={pick} style={styles.group}>
+          {pattern && <span {...stylex.props(pattern, styles.swatch)} />}
+          <span {...stylex.props(text.action, looks.clip, styles.grow)}>{name}</span>
+          {note}
+          {typeof share === 'number' && <span {...stylex.props(text.label, tones.quiet, Boolean(note) && styles.spare)}>{(share * 100).toFixed(1)}%</span>}
+          <span {...stylex.props(text.figure)}>
+            <Money amount={amount} />
+          </span>
+          <Caret open={open} />
+        </Line>
+      )}
+      {open !== false && <div {...stylex.props(open && styles.under)}>{children}</div>}
+    </div>
   )
 }
 
@@ -106,8 +131,8 @@ export function Row({
   digits,
   amount,
   tone = 'soft',
-  inset,
   bare,
+  open,
   pick,
 }: {
   site?: string | null | undefined
@@ -117,14 +142,14 @@ export function Row({
   digits?: ReactNode
   amount: number
   tone?: Tone
-  inset?: boolean
   bare?: boolean
+  open?: boolean | undefined
   pick?: Pick
 }) {
   const picture = logo ?? (site && branded(site))
 
   return (
-    <Line pick={pick} style={[styles.account, inset && styles.inset]}>
+    <Line pick={pick} style={styles.account}>
       {!bare && (
         <span {...stylex.props(text.note, tones.soft, styles.badge)}>
           {picture ? <img {...stylex.props(styles.logo(picture))} src={picture} alt="" /> : name.slice(0, 2)}
@@ -142,6 +167,7 @@ export function Row({
       <span {...stylex.props(text.figure, tones[tone])}>
         <Money amount={amount} />
       </span>
+      <Caret open={open} style={styles.hang} />
     </Line>
   )
 }
@@ -151,17 +177,15 @@ export const Member = ({
   digits,
   amount,
   indent,
-  inset,
   pick,
 }: {
   name: string
   digits?: ReactNode
   amount: number
   indent?: boolean
-  inset?: boolean
   pick?: Pick
 }) => (
-  <Line pick={pick} style={[styles.member, inset && styles.inset, indent && (inset ? styles.deep : styles.indent), tones.quiet]}>
+  <Line pick={pick} style={[styles.member, indent && styles.indent, tones.quiet]}>
     <span {...stylex.props(text.label, styles.sub, styles.grow)}>
       <span {...stylex.props(looks.clip)}>{name}</span>
       {digits && <span {...stylex.props(styles.digits)}>{digits}</span>}
@@ -206,14 +230,14 @@ const styles = stylex.create({
   list: {
     display: 'grid',
     gridTemplateColumns: 'minmax(0, 1fr)',
-    gap: space.medium,
+    gap: space.small,
     alignContent: 'start',
   },
   bar: {
     display: 'flex',
     gap: space.hair,
     height: chart.split,
-    marginBottom: space.medium,
+    marginBottom: space.large,
   },
   share: (amount: number) => ({
     flexGrow: amount,
@@ -225,6 +249,8 @@ const styles = stylex.create({
     flexShrink: 0,
     color: colors.quiet,
   },
+  under: { paddingInlineEnd: `calc(${space.medium} + ${icons.small})` },
+  hang: { marginInlineEnd: `calc(-1 * (${space.medium} + ${icons.small}))` },
   inside: { paddingInlineStart: `calc(${space.medium} + ${space.medium})` },
   row: {
     display: 'flex',
@@ -242,7 +268,24 @@ const styles = stylex.create({
     backgroundImage: lights.chosen,
     boxShadow: lights.glow,
   },
-  inset: { paddingInline: space.medium },
+  sheet: { backgroundColor: colors.sheet },
+  band: {
+    paddingInline: { default: space.large, [screens.phone]: space.medium },
+    backgroundColor: colors.band,
+  },
+  part: {
+    position: 'relative',
+    paddingInline: { default: space.large, [screens.phone]: space.medium },
+    boxShadow: `inset 0 ${lines.thin} 0 ${colors.band}`,
+  },
+  edged: { paddingInlineStart: { default: space.wide, [screens.phone]: `calc(${space.small} + ${space.medium})` } },
+  edge: {
+    position: 'absolute',
+    top: lines.thin,
+    bottom: 0,
+    insetInlineStart: 0,
+    width: space.small,
+  },
   group: {
     boxSizing: 'border-box',
     height: heights.medium,
@@ -256,7 +299,6 @@ const styles = stylex.create({
     height: heights.medium,
   },
   indent: { paddingInlineStart: `calc(${heights.small} + ${space.medium})` },
-  deep: { paddingInlineStart: `calc(${heights.small} + 2 * ${space.medium})` },
   lines: {
     display: 'grid',
     gridTemplateColumns: 'minmax(0, 1fr)',
@@ -290,6 +332,7 @@ const styles = stylex.create({
     verticalAlign: 'middle',
     backgroundImage: 'linear-gradient(90deg, currentColor 2px, transparent 2px 4px, currentColor 4px)',
   },
+  spare: { display: { default: 'inline', [screens.phone]: 'none' } },
   swatch: {
     width: space.medium,
     height: space.medium,

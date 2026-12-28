@@ -1,6 +1,7 @@
 import * as stylex from '@stylexjs/stylex'
 import { tones } from '@salad/ui/styles'
-import { Bar, Focus, Group, List, Mask, Member, Row, Section } from './list'
+import { useState } from 'react'
+import { Bar, Group, List, Mask, Member, Row, Section } from './list'
 import { quantity } from './money'
 import type { Asset } from './panel'
 import { settings } from './settings'
@@ -60,6 +61,18 @@ export function Breakdown({
   pick: (type: string) => void
   edit: (account: Account) => void
 }) {
+  const [opens, setOpens] = useState<Record<string, boolean>>(() => JSON.parse(localStorage.getItem('opens') ?? '{}'))
+  const fold = (key: string, usual = true) => {
+    const open = opens[key] ?? usual
+    return {
+      open,
+      pick: () => {
+        const next = { ...opens, [key]: !open }
+        localStorage.setItem('opens', JSON.stringify(next))
+        setOpens(next)
+      },
+    }
+  }
   const narrowed = focus !== undefined
   const keys = [...new Set([...order, ...Object.keys(settings.sorts)])]
   const bundle = (rows: Account[], sign: number) =>
@@ -107,39 +120,54 @@ export function Breakdown({
           pick={pick}
         />
       )}
-      {sections.map(({ name, tone, rows, groups }) => (
-        <div key={name}>
-          <Section name={name} amount={sum(rows)} dim={narrowed && !groups.some(({ type }) => type === focus)} />
-          {groups.map(({ type, size, rows: members, banks }, fill) => (
-            <Focus key={type} on={narrowed ? type === focus : undefined}>
-              <Group name={named(type)} amount={sum(members)} fill={fill} tone={tone} share={split && size / whole} inset={type === focus} pick={() => pick(type)} />
-              {banks.map(({ name, rows, amount }) => (
-                <div key={rows[0]?.id}>
-                  {rows.length > 1 && <Row site={rows[0]?.site} logo={rows[0]?.logo} name={name} sub={rows[0]?.held && owned(rows)} amount={amount} inset={type === focus} />}
-                  {rows.map((account) =>
-                    rows.length === 1 ? (
-                      <Row
-                        key={account.id}
-                        site={account.site}
-                        logo={account.logo}
-                        name={title(account)}
-                        sub={about(account)}
-                        digits={digits(account)}
-                        amount={account.amount}
-                        tone={account.late === undefined ? 'soft' : 'quiet'}
-                        inset={type === focus}
-                        pick={() => edit(account)}
-                      />
-                    ) : (
-                      <Member key={account.id} name={line(account)} digits={digits(account)} amount={account.amount} indent inset={type === focus} pick={() => edit(account)} />
-                    ),
-                  )}
-                </div>
-              ))}
-            </Focus>
-          ))}
-        </div>
-      ))}
+      {sections.map(({ name, tone, rows, groups }) => {
+        const dim = narrowed && !groups.some(({ type }) => type === focus)
+        return (
+          <Section key={name} name={name} amount={sum(rows)} dim={dim} {...fold(name)}>
+            {groups.map(({ type, size, rows: members, banks }, fill) => (
+              <Group
+                key={type}
+                name={named(type)}
+                amount={sum(members)}
+                fill={fill}
+                tone={tone}
+                share={split && size / whole}
+                on={narrowed && !dim ? type === focus : undefined}
+                {...fold(type)}
+              >
+                {banks.map(({ name, rows, amount }) => {
+                  const folded = fold(`${type} ${name}`, false)
+                  return (
+                    <div key={rows[0]?.id}>
+                      {rows.length > 1 && (
+                        <Row site={rows[0]?.site} logo={rows[0]?.logo} name={name} sub={rows[0]?.held ? owned(rows) : `${rows.length} accounts`} amount={amount} {...folded} />
+                      )}
+                      {(rows.length === 1 || folded.open) &&
+                        rows.map((account) =>
+                          rows.length === 1 ? (
+                            <Row
+                              key={account.id}
+                              site={account.site}
+                              logo={account.logo}
+                              name={title(account)}
+                              sub={about(account)}
+                              digits={digits(account)}
+                              amount={account.amount}
+                              tone={account.late === undefined ? 'soft' : 'quiet'}
+                              pick={() => edit(account)}
+                            />
+                          ) : (
+                            <Member key={account.id} name={line(account)} digits={digits(account)} amount={account.amount} indent pick={() => edit(account)} />
+                          ),
+                        )}
+                    </div>
+                  )
+                })}
+              </Group>
+            ))}
+          </Section>
+        )
+      })}
     </List>
   )
 }

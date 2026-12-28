@@ -11,6 +11,8 @@ export const colors = stylex.defineVars({
   hole: '#000000',
   strong: 'rgba(255, 255, 255, 0.3)',
   faint: 'rgba(255, 255, 255, 0.12)',
+  band: 'rgba(255, 255, 255, 0.07)',
+  sheet: 'rgba(255, 255, 255, 0.03)',
   cover: 'rgba(0, 0, 0, 0.6)',
 })
 

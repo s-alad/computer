@@ -96,38 +96,45 @@ export function Recurring({ bank }: { bank: Bank }) {
       </Main>
       <Side bank={bank}>
         <List>
-          <div>
-            <Section name="Out" amount={total} />
-            {coming.length > 0 && <Group name="Due" amount={sum(coming)} />}
-            {coming
-              .toSorted((a, b) => a.day.localeCompare(b.day))
-              .map(({ stream, day, amount }) => (
-                <Row key={stream.id + day} site={stream.site} name={stream.name} sub={<span {...stylex.props(tones.soft)}>{short(day)}</span>} digits={about(stream)} amount={amount} pick={open(stream)} />
-              ))}
-            {sent.length > 0 && <Group name="Paid" amount={sum(sent)} />}
-            {bunch(sent, ({ stream }) => stream.id)
-              .toSorted((a, b) => a.rows[0]!.day.localeCompare(b.rows[0]!.day))
-              .map(({ key, rows, amount }) => (
-                <Row key={key} site={rows[0]!.stream.site} name={rows[0]!.stream.name} sub={short(rows[0]!.day)} digits={about(rows[0]!.stream)} amount={amount} tone="quiet" pick={open(rows[0]!.stream)} />
-              ))}
-          </div>
+          <Section name="Out" amount={total}>
+            {coming.length > 0 && (
+              <Group name="Due" amount={sum(coming)} fill={1}>
+                {coming
+                  .toSorted((a, b) => a.day.localeCompare(b.day))
+                  .map(({ stream, day, amount }) => (
+                    <Row key={stream.id + day} site={stream.site} name={stream.name} sub={<span {...stylex.props(tones.soft)}>{short(day)}</span>} digits={about(stream)} amount={amount} pick={open(stream)} />
+                  ))}
+              </Group>
+            )}
+            {sent.length > 0 && (
+              <Group name="Paid" amount={sum(sent)} fill={0} tone="quiet">
+                {bunch(sent, ({ stream }) => stream.id)
+                  .toSorted((a, b) => a.rows[0]!.day.localeCompare(b.rows[0]!.day))
+                  .map(({ key, rows, amount }) => (
+                    <Row key={key} site={rows[0]!.stream.site} name={rows[0]!.stream.name} sub={short(rows[0]!.day)} digits={about(rows[0]!.stream)} amount={amount} tone="quiet" pick={open(rows[0]!.stream)} />
+                  ))}
+              </Group>
+            )}
+          </Section>
           {earned.length > 0 && (
-            <div>
-              <Section name="In" amount={sum(earned)} />
-              {earned.map(({ key, rows, amount }) => (
-                <Row key={key} site={rows[0]!.stream.site} name={rows[0]!.stream.name} sub={label(rows[0]!.stream.frequency)} digits={`${rows.length} paid`} amount={amount} tone="quiet" pick={open(rows[0]!.stream)} />
-              ))}
-            </div>
+            <Section name="In" amount={sum(earned)}>
+              <Group fill={0} tone="accent">
+                {earned.map(({ key, rows, amount }) => (
+                  <Row key={key} site={rows[0]!.stream.site} name={rows[0]!.stream.name} sub={label(rows[0]!.stream.frequency)} digits={`${rows.length} paid`} amount={amount} tone="quiet" pick={open(rows[0]!.stream)} />
+                ))}
+              </Group>
+            </Section>
           )}
           {streams.some(({ hidden }) => hidden) && (
-            <div {...stylex.props(tones.quiet)}>
-              <Section name="Not counted" amount={sum(streams.filter(({ hidden }) => hidden).map(({ last }) => ({ amount: Math.abs(last) })))} tone="quiet" />
-              {streams
-                .filter(({ hidden }) => hidden)
-                .map((stream) => (
-                  <Row key={stream.id} site={stream.site} name={stream.name} sub={label(stream.frequency)} amount={Math.abs(stream.last)} tone="quiet" pick={open(stream)} />
-                ))}
-            </div>
+            <Section name="Not counted" amount={sum(streams.filter(({ hidden }) => hidden).map(({ last }) => ({ amount: Math.abs(last) })))} tone="quiet">
+              <Group>
+                {streams
+                  .filter(({ hidden }) => hidden)
+                  .map((stream) => (
+                    <Row key={stream.id} site={stream.site} name={stream.name} sub={label(stream.frequency)} amount={Math.abs(stream.last)} tone="quiet" pick={open(stream)} />
+                  ))}
+              </Group>
+            </Section>
           )}
         </List>
       </Side>

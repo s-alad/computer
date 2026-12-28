@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { useCharges, useStreams, useTargets } from './client'
 import { cells, days, month, monthly, named, number, short, slots, spans, weekday } from './dates'
 import { bills, bunch, each, label, running, sides, sum, type Charge } from './flows'
-import { Bar, Focus, Group, Inside, List, Mask, Money, Row, Section, Track } from './list'
+import { Bar, Group, Inside, List, Mask, Money, Row, Section, Track } from './list'
 import { money } from './money'
 import { Calendar, Change, Dates, Flows, Switch, Tabs, Toggle, Under } from './picture'
 import { route, useCalendar, useGo, usePeriod } from './route'
@@ -242,7 +242,7 @@ function Ledger({
   focus: (key: string) => void
   show: (kind: 'merchant' | 'charge', id: string) => void
 }) {
-  const shops = (kind: Kind, found: Charge[], inset = false) =>
+  const shops = (kind: Kind, found: Charge[]) =>
     bunch(found, (row) => row.group).map(({ key, rows: [first, ...more], amount }) => (
       <Row
         key={key}
@@ -252,7 +252,6 @@ function Ledger({
         digits={more.length ? `${more.length + 1} ${kind.word}` : first!.pending && 'Pending'}
         amount={amount}
         tone={!more.length && first!.pending ? 'quiet' : kind.row}
-        inset={inset}
         pick={() => show('merchant', key)}
       />
     ))
@@ -263,29 +262,28 @@ function Ledger({
         const lit = top && key === category
         const open = opened(`${kind.key} ${key}`, kind.closed || lit)
         return (
-          <Focus key={key} on={top && category ? lit : undefined}>
-            <Group
-              name={label(key)}
-              amount={amount}
-              {...(!kind.closed && { fill: top ? parts.findIndex((part) => part.key === key) : index })}
-              tone={kind.swatch}
-              share={top && amount > 0 && amount / whole}
-              note={top && used(key) !== undefined && <Track share={used(key)!} />}
-              inset={lit}
-              open={open}
-              pick={() => flip(`${kind.key} ${key}`, open)}
-            />
-            {open && <Inside>{shops(kind, rows, lit)}</Inside>}
-          </Focus>
+          <Group
+            key={key}
+            name={label(key)}
+            amount={amount}
+            {...(!kind.closed && { fill: top ? parts.findIndex((part) => part.key === key) : index })}
+            tone={kind.swatch}
+            share={top && amount > 0 && amount / whole}
+            note={top && used(key) !== undefined && <Track share={used(key)!} />}
+            on={top && category ? lit : undefined}
+            open={open}
+            pick={() => flip(`${kind.key} ${key}`, open)}
+          >
+            <Inside>{shops(kind, rows)}</Inside>
+          </Group>
         )
       }),
-    merchant: shops,
+    merchant: (kind: Kind, found: Charge[]) => <Group>{shops(kind, found)}</Group>,
     day: (kind: Kind, found: Charge[]) =>
       bunch(found, (row) => row.day)
         .toSorted((a, b) => b.key.localeCompare(a.key))
         .map(({ key, rows, amount }) => (
-          <div key={key}>
-            <Group name={`${weekday(key)} ${short(key)}`} amount={amount} />
+          <Group key={key} name={`${weekday(key)} ${short(key)}`} amount={amount}>
             {rows.map((row) => (
               <Row
                 key={row.id}
@@ -298,7 +296,7 @@ function Ledger({
                 pick={() => show('charge', row.id)}
               />
             ))}
-          </div>
+          </Group>
         )),
   }
 
@@ -310,10 +308,17 @@ function Ledger({
       {kinds.map((kind) => {
         const open = opened(kind.key, !kind.closed)
         return (
-          <Focus key={kind.key} on={category && kind.key !== 'out' ? false : undefined}>
-            <Section name={kind.name} amount={sums[kind.key]} tone={kind.closed ? 'quiet' : 'ink'} open={open} pick={() => flip(kind.key, open)} />
-            {open && <div {...stylex.props(kind.closed && tones.quiet)}>{lists[view](kind, rows[kind.key])}</div>}
-          </Focus>
+          <Section
+            key={kind.key}
+            name={kind.name}
+            amount={sums[kind.key]}
+            tone={kind.closed ? 'quiet' : 'ink'}
+            dim={Boolean(category) && kind.key !== 'out'}
+            open={open}
+            pick={() => flip(kind.key, open)}
+          >
+            {lists[view](kind, rows[kind.key])}
+          </Section>
         )
       })}
     </List>
