@@ -3,9 +3,9 @@ import { Drawer } from '@salad/ui/drawer'
 import { useMutation } from '@tanstack/react-query'
 import { parseResponse } from 'hono/client'
 import { useState } from 'react'
-import { api, useSave } from './client'
+import { api, branded, useSave } from './client'
 import { Coins, Crypto, Held } from './coins'
-import { Choice, Field, Form, Heading, Options, Remove, Save, Total, Value } from './form'
+import { Choice, Field, Form, Heading, Icon, Options, Remove, Result, Save, Search, Total, Value } from './form'
 import { settings } from './settings'
 import { shared, styles } from './shared'
 
@@ -167,17 +167,42 @@ function Edit({ asset, close }: { asset: Asset; close: () => void }) {
   const [name, setName] = useState(asset.name)
   const [context, setContext] = useState(asset.context)
   const [site, setSite] = useState(asset.site)
+  const [picking, setPicking] = useState(false)
   const param = { id: asset.id }
   const save = useSave(() => parseResponse(api.assets[':id'].$put({ param, json: { name, context, site, amount } })), close)
   const remove = useSave(() => parseResponse(api.assets[':id'].$delete({ param })), close)
+  const pick = (site: string | null) => {
+    setSite(site)
+    setPicking(false)
+  }
+  if (picking) {
+    return (
+      <Search
+        title="Logo"
+        hint="Search companies"
+        find={(text) => parseResponse(api.logos.$get({ query: { text } }))}
+        back={() => setPicking(false)}
+        empty={site && <Result name="No logo" pick={() => pick(null)} />}
+      >
+        {({ name, domain }) => <Result key={domain} site={domain} name={name} label={domain} pick={() => pick(domain)} />}
+      </Search>
+    )
+  }
 
   return (
     <Form title={asset.name} save={() => save.mutate()}>
       {held === undefined ? (
         <>
           <Name text={name} change={setName} />
+          <Field label="Logo">
+            <button type="button" onClick={() => setPicking(true)} {...stylex.props(shared.plain, styles.pick, styles.words)}>
+              {site && <img src={branded(site)} alt="" {...stylex.props(styles.tile)} />}
+              <span {...stylex.props(styles.found, styles.clip)}>{site}</span>
+              <Icon small path="M5 9l7 7 7-7" />
+            </button>
+          </Field>
           <Context text={context} change={setContext} />
-          <Price name={name} context={context} amount={amount} change={setAmount} brand={setSite} />
+          <Price name={name} context={context} amount={amount} change={setAmount} brand={(found) => setSite((old) => old ?? found)} />
         </>
       ) : (
         <>

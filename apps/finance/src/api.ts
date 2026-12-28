@@ -37,6 +37,8 @@ const kind = z
   .max(settings.name.long)
   .transform((text) => Object.keys(settings.kinds).find((key) => settings.kinds[key]?.label.toLowerCase() === text) ?? text)
 
+const brands = z.object({ data: z.array(z.object({ name: z.string(), domain: z.string() })) })
+
 const named = (timeZone: string) => Intl.DateTimeFormat('en', { timeZone }).resolvedOptions().timeZone
 
 const manual = (id: string) => and(eq(account.id, id), isNull(account.connection))
@@ -233,6 +235,11 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
   .post('/lookup', zValidator('json', words), async (c) => {
     const { name, context } = c.req.valid('json')
     return c.json(await lookup(name, context))
+  })
+  .get('/logos', zValidator('query', z.object({ text: z.string().trim().min(1) })), async (c) => {
+    const query = new URLSearchParams({ q: c.req.valid('query').text, method: 'typeahead' })
+    const response = await fetch(`${settings.logo.search}?${query}`, { headers: { authorization: `Bearer ${process.env['LOGO']}` } })
+    return c.json(brands.parse(await response.json()).data)
   })
   .post(
     '/assets',

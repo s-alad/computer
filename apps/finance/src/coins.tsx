@@ -1,10 +1,10 @@
 import * as stylex from '@stylexjs/stylex'
 import { NumberInput } from '@salad/ui/number'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { DetailedError, parseResponse, type InferResponseType } from 'hono/client'
 import { useState, type ReactNode } from 'react'
 import { api, useSave } from './client'
-import { Field, Form, Heading, Icon, Options, Save, Total } from './form'
+import { Field, Form, Icon, Options, Result, Save, Search, Total } from './form'
 import { fraction, money, quantity } from './money'
 import { settings } from './settings'
 import { shared, styles } from './shared'
@@ -82,13 +82,19 @@ function Coin({ back, close, children }: Step) {
   const add = useSave(() => parseResponse(api.coins.$post({ json: { coin: coin?.coin ?? '', amount } })), close)
   if (picking) {
     return (
-      <Pick
-        back={() => setPicking(false)}
-        pick={(coin) => {
-          setCoin(coin)
-          setPicking(false)
-        }}
-      />
+      <Search title="Coin" hint="Search coins" find={(text) => parseResponse(api.coins.$get({ query: { text } }))} back={() => setPicking(false)}>
+        {(coin) => (
+          <Result
+            key={coin.coin}
+            name={coin.name}
+            label={coin.ticker}
+            pick={() => {
+              setCoin(coin)
+              setPicking(false)
+            }}
+          />
+        )}
+      </Search>
     )
   }
 
@@ -105,51 +111,6 @@ function Coin({ back, close, children }: Step) {
       {coin && <Total amount={(amount ?? 0) * coin.price} />}
       <Save label="Add" pending={add.isPending || !coin} note={add.isError && notes.failed} />
     </Form>
-  )
-}
-
-function Pick({ back, pick }: { back: () => void; pick: (coin: Found) => void }) {
-  const [text, setText] = useState('')
-  const query = text.trim()
-  const found = useQuery({
-    queryKey: ['coins', query],
-    queryFn: async ({ signal }) => {
-      await new Promise((resolve) => setTimeout(resolve, settings.pause))
-      signal.throwIfAborted()
-      return parseResponse(api.coins.$get({ query: { text: query } }))
-    },
-    enabled: query.length > 0,
-    placeholderData: keepPreviousData,
-  })
-
-  return (
-    <>
-      <Heading title="Coin" back={back} />
-      <label {...stylex.props(styles.box)}>
-        <Icon path="M17 10.5a6.5 6.5 0 1 1-13 0a6.5 6.5 0 0 1 13 0M15.5 15.5L21 21" />
-        <input
-          autoFocus
-          autoComplete="off"
-          aria-label="Search coins"
-          placeholder="Search coins"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          {...stylex.props(styles.input, styles.words)}
-        />
-      </label>
-      <div {...stylex.props(styles.results)}>
-        {query &&
-          found.data?.map((coin) => (
-            <button key={coin.coin} onClick={() => pick(coin)} {...stylex.props(shared.plain, styles.result, styles.words)}>
-              <span {...stylex.props(styles.clip)}>{coin.name}</span>
-              <span {...stylex.props(shared.label)}>{coin.ticker}</span>
-            </button>
-          ))}
-        {query && !found.isFetching && (found.isError || found.data?.length === 0) && (
-          <p {...stylex.props(shared.label, styles.note)}>{found.isError ? notes.lookup : notes.empty}</p>
-        )}
-      </div>
-    </>
   )
 }
 

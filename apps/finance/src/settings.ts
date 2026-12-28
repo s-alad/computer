@@ -97,5 +97,5 @@ export const settings = {
     address: '[0-9A-Za-z]{26,50}|(bc|ltc)1[02-9ac-hj-np-z]{38,59}',
   },
   zerion: { url: 'https://api.zerion.io/v1', limit: { interval: 1100, intervalCap: 3 }, families: ['eth', 'sol'] },
-  logo: { url: 'https://img.logo.dev', token: 'pk_QXWl6Ea8TWi8Kv4NR4c91g' },
+  logo: { url: 'https://img.logo.dev', search: 'https://api.logo.dev/v2/search', token: 'pk_QXWl6Ea8TWi8Kv4NR4c91g' },
 } as const

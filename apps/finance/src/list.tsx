@@ -1,9 +1,9 @@
 import * as stylex from '@stylexjs/stylex'
 import { fonts } from '@salad/fonts/fonts.stylex'
 import { use, type ReactNode } from 'react'
+import { branded } from './client'
 import { Icon } from './form'
 import { money, Veil } from './money'
-import { settings } from './settings'
 import { tones } from './shared'
 import { chosen, colors, fades, heights, sizes, space, text } from './theme.stylex'
 
@@ -121,7 +121,7 @@ export function Row({
   bare?: boolean
   pick?: Pick
 }) {
-  const picture = logo ?? (site && `${settings.logo.url}/${site}?token=${settings.logo.token}`)
+  const picture = logo ?? (site && branded(site))
 
   return (
     <Line pick={pick} style={[styles.account, inset && styles.inset]}>

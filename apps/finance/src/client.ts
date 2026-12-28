@@ -2,8 +2,11 @@ import { authClient, pass } from '@salad/auth/client'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { hc, parseResponse } from 'hono/client'
 import type { Api } from './api'
+import { settings } from './settings'
 
 export const { api } = hc<Api>('/', { headers: async () => ({ authorization: `Bearer ${await pass()}` }) })
+
+export const branded = (site: string) => `${settings.logo.url}/${site}?token=${settings.logo.token}`
 
 const useUser = () => authClient.useSession().data?.user.id
 

@@ -47,6 +47,7 @@ export default defineRailway(() => {
     OKX_PASSPHRASE: preserve(),
     ZERION_API_KEY: preserve(),
     PARALLEL: preserve(),
+    LOGO: preserve(),
   })
 
   const sites = (['index', 'todo', 'paper', 'stocks'] as const).map((name) => site(name))

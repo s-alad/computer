@@ -217,11 +217,13 @@ export const styles = stylex.create({
     flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: space.label,
     height: '100%',
     color: colors.ink,
   },
   results: {
     display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr)',
     marginTop: space.choice,
   },
   result: {
@@ -234,6 +236,17 @@ export const styles = stylex.create({
     color: colors.ink,
     backgroundImage: { default: 'none', ':hover': glass.fill },
     boxShadow: { default: 'none', ':hover': glass.glow },
+  },
+  tile: {
+    flexShrink: 0,
+    width: sizes.tile,
+    height: sizes.tile,
+  },
+  found: {
+    flexGrow: 1,
+    flexBasis: 0,
+    lineHeight: 'normal',
+    textAlign: 'start',
   },
   coin: {
     display: 'flex',
