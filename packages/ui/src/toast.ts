@@ -3,4 +3,21 @@ import { settings } from './settings'
 
 export const toasts = Toast.createToastManager()
 
-export const toast = (title = settings.failed) => toasts.add({ id: title, title, priority: 'high' })
+const id = 'save'
+
+export const toast = (title = settings.failed) => toasts.add({ id, title, type: 'failed', priority: 'high', actionProps: {} })
+
+export const saved = (undo: () => void) =>
+  toasts.add({
+    id,
+    title: settings.saved,
+    type: 'saved',
+    priority: 'low',
+    actionProps: {
+      children: settings.undo,
+      onClick: () => {
+        toasts.close(id)
+        undo()
+      },
+    },
+  })

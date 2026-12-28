@@ -257,17 +257,18 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
       return c.body(null, 204)
     },
   )
-  .put('/assets/:id', zValidator('param', asset), zValidator('json', thing.extend({ amount: z.coerce.number().nonnegative() })), async (c) => {
+  .put('/assets/:id', zValidator('param', asset), zValidator('json', thing.extend({ amount: z.coerce.number().nonnegative() }).partial()), async (c) => {
     const owner = c.get('jwtPayload').sub
     const { id } = c.req.valid('param')
     const { amount, site, ...text } = c.req.valid('json')
     const [row] = await within(owner, (tx) => tx.select({ type: account.type, coin: account.coin }).from(account).where(manual(id)))
-    const price = row?.coin ? (await prices([row.coin])).get(row.coin) : 1
+    const price = row?.coin && amount !== undefined ? (await prices([row.coin])).get(row.coin) : 1
     if (!row || !price) return c.notFound()
     await within(owner, async (tx) => {
-      await tx.update(account).set({ ...text, ...(row.coin && { held: String(amount) }) }).where(manual(id))
+      const mine = { ...text, ...(row.coin && amount !== undefined && { held: String(amount) }) }
+      if (Object.keys(mine).length) await tx.update(account).set(mine).where(manual(id))
       if (site) await fill(tx, [{ owner, id, site }])
-      await record(tx, [{ account: id, owner, amount: signed(row.type, amount * price) }])
+      if (amount !== undefined) await record(tx, [{ account: id, owner, amount: signed(row.type, amount * price) }])
     })
     return c.body(null, 204)
   })

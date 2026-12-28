@@ -18,9 +18,10 @@ export const Toasts = () => (
 
 const List = () =>
   Toast.useToastManager().toasts.map((toast) => (
-    <Toast.Root key={toast.id} toast={toast} swipeDirection={['up', 'right']} {...stylex.props(looks.alert, styles.toast)}>
+    <Toast.Root key={toast.id} toast={toast} swipeDirection={['up', 'right']} {...stylex.props(toast.type === 'saved' ? looks.chosen : looks.alert, styles.toast)}>
       <Toast.Content {...stylex.props(styles.content)}>
         <Toast.Title {...stylex.props(text.name, tones.ink, styles.title)} />
+        <Toast.Action render={<Button look="line" small />} />
         <Toast.Close render={<Button look="bare" aria-label="Close" />}>
           <Icon name="close" />
         </Toast.Close>

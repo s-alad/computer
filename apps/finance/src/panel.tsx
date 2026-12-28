@@ -1,16 +1,16 @@
 import { Button } from '@salad/ui/button'
 import { Choice } from '@salad/ui/choice'
 import { Drawer, Heading } from '@salad/ui/drawer'
-import { Area, Field, Fields, Input, Note } from '@salad/ui/field'
+import { Area, Field, Fields, Input, Note, TextEdit } from '@salad/ui/field'
 import { looks, text, tones } from '@salad/ui/styles'
 import { colors, space } from '@salad/ui/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { useMutation } from '@salad/state/query'
 import { parseResponse } from 'hono/client'
 import { useState } from 'react'
-import { api, useSave } from './client'
+import { api, useEdit, useSave } from './client'
 import { Address, Coins, Crypto, Held } from './coins'
-import { Form, Remove, Stack, Total, Value, Way } from './form'
+import { Form, Remove, Stack, Total, Value, Way, type Counted } from './form'
 import { useLogo } from './logo'
 import { settings } from './settings'
 
@@ -85,7 +85,9 @@ function Manual({ assets, back, close }: { assets: Asset[]; back: () => void; cl
 
   return (
     <Form title="Manual" back={back} save={() => add.mutate()}>
-      <Name value={name} change={setName} />
+      <Field label="Name">
+        <Input required pattern=".*\S.*" value={name} onChange={(event) => setName(event.target.value)} />
+      </Field>
       <Fields label="Kind">
         <div {...stylex.props(styles.kinds)}>
           <Choice
@@ -109,8 +111,19 @@ function Manual({ assets, back, close }: { assets: Asset[]; back: () => void; cl
           />
         </div>
       </Fields>
-      <Context value={context} change={setContext} />
-      <Price name={name} context={context} amount={amount} change={setAmount} brand={setSite} />
+      <Field label="Context">
+        <Area value={context} onChange={(event) => setContext(event.target.value)} />
+      </Field>
+      <Price
+        name={name}
+        context={context}
+        amount={amount}
+        change={setAmount}
+        found={(amount, site) => {
+          setAmount(amount)
+          setSite(site)
+        }}
+      />
       <Button type="submit" disabled={add.isPending}>
         Add
       </Button>
@@ -118,48 +131,31 @@ function Manual({ assets, back, close }: { assets: Asset[]; back: () => void; cl
   )
 }
 
-const Name = ({ value, change }: { value: string; change: (value: string) => void }) => (
-  <Field label="Name">
-    <Input required pattern=".*\S.*" value={value} onChange={(event) => change(event.target.value)} />
-  </Field>
-)
-
-const Context = ({ value, change }: { value: string; change: (value: string) => void }) => (
-  <Field label="Context">
-    <Area value={value} onChange={(event) => change(event.target.value)} />
-  </Field>
-)
-
 function Price({
   name,
   context,
-  amount,
-  change,
-  brand,
-}: {
+  found,
+  ...props
+}: Counted & {
   name: string
   context: string
-  amount: number | null
-  change: (amount: number | null) => void
-  brand: (site: string | null) => void
+  found: (amount: number, site: string | null) => void
 }) {
   const look = useMutation({
     mutationFn: (json: { name: string; context: string }) => parseResponse(api.lookup.$post({ json })),
     onSuccess: ({ value, site }) => {
-      if (!value) return
-      change(value)
-      brand(site)
+      if (value) found(value, site)
     },
   })
   const current = look.variables?.name === name && look.variables.context === context
-  const found = current ? look.data : undefined
-  const note = current && look.isError ? notes.lookup : found && (found.value ? found.rough && notes.rough : notes.unsure)
+  const price = current ? look.data : undefined
+  const note = current && look.isError ? notes.lookup : price && (price.value ? price.rough && notes.rough : notes.unsure)
 
   return (
     <>
-      <Value amount={amount} change={change}>
+      <Value {...props}>
         <Button look="bare" disabled={look.isPending || !name.trim()} onClick={() => look.mutate({ name, context })} style={styles.look}>
-          {look.isPending ? notes.looking : found?.value ? 'Look again' : 'Look up'}
+          {look.isPending ? notes.looking : price?.value ? 'Look again' : 'Look up'}
         </Button>
       </Value>
       <Note>{note}</Note>
@@ -168,40 +164,49 @@ function Price({
 }
 
 function Edit({ asset, close }: { asset: Asset; close: () => void }) {
-  const held = asset.held === null ? undefined : Number(asset.held)
-  const [amount, setAmount] = useState<number | null>(held ?? Math.abs(asset.amount))
-  const [name, setName] = useState(asset.name)
-  const [context, setContext] = useState(asset.context)
-  const [site, setSite] = useState<string | null>(null)
-  const logo = useLogo({ ...asset, id: asset.bundle, site: asset.site ?? site })
+  const [words, setWords] = useState({ name: asset.name, context: asset.context })
+  const logo = useLogo({ ...asset, id: asset.bundle })
+  const edit = useEdit()
   const param = { id: asset.id }
-  const save = useSave(() => parseResponse(api.assets[':id'].$put({ param, json: { name, context, site, amount } })), close)
   const remove = useSave(() => parseResponse(api.assets[':id'].$delete({ param })), close)
   if (logo.search) return logo.search
 
+  const amount = asset.held === null ? Math.abs(asset.amount) : Number(asset.held)
+  const put = (json: Parameters<(typeof api.assets)[':id']['$put']>[0]['json']) => () => parseResponse(api.assets[':id'].$put({ param, json }))
+  const write = (next: Partial<typeof words>, last: Partial<typeof words>) => {
+    setWords({ ...words, ...next })
+    return edit(put(next), () => {
+      setWords((words) => ({ ...words, ...last }))
+      return put(last)()
+    })
+  }
+  const value = (next: number, site?: string | null) => edit(put({ amount: next, site }), put({ amount }))
+
   return (
-    <Form title={asset.name} save={() => save.mutate()}>
-      {held === undefined ? (
-        <>
-          <Name value={name} change={setName} />
-          {logo.field}
-          <Context value={context} change={setContext} />
-          <Price name={name} context={context} amount={amount} change={setAmount} brand={setSite} />
-        </>
-      ) : (
-        <>
-          {logo.field}
-          <Held ticker={asset.ticker} amount={amount} change={setAmount} />
-          {held > 0 && <Total amount={((amount ?? 0) * asset.amount) / held} />}
-        </>
-      )}
-      <Stack tight>
-        <Button type="submit" disabled={save.isPending || remove.isPending}>
-          Save
-        </Button>
-        <Remove remove={remove} />
+    <>
+      <Heading title={asset.name} />
+      <Stack>
+        {asset.held === null ? (
+          <>
+            <Field label="Name">
+              <TextEdit value={asset.name} save={(name) => write({ name }, { name: asset.name })} />
+            </Field>
+            {logo.field}
+            <Field label="Context">
+              <TextEdit tall optional value={asset.context} save={(context) => write({ context }, { context: asset.context })} />
+            </Field>
+            <Price {...words} amount={amount} save={value} found={value} />
+          </>
+        ) : (
+          <>
+            {logo.field}
+            <Held ticker={asset.ticker} amount={amount} save={value} />
+            <Total amount={asset.amount} />
+          </>
+        )}
+        <Remove pick={() => remove.mutate()} busy={remove.isPending} />
       </Stack>
-    </Form>
+    </>
   )
 }
 
@@ -216,7 +221,7 @@ function Bank({ asset, close }: { asset: Asset; close: () => void }) {
       <Stack>
         {logo.field}
         <Total amount={asset.amount} />
-        <Remove remove={remove} />
+        <Remove pick={() => remove.mutate()} busy={remove.isPending} />
       </Stack>
     </>
   )
@@ -235,7 +240,7 @@ function Wallet({ asset, coins, close }: { asset: Asset; coins: Asset[]; close: 
         {logo.field}
         <Coins coins={coins} />
         <Total amount={coins.reduce((total, { amount }) => total + amount, 0)} />
-        <Remove remove={remove} />
+        <Remove pick={() => remove.mutate()} busy={remove.isPending} />
       </Stack>
     </>
   )

@@ -4,10 +4,10 @@ import { useState } from 'react'
 import { Button } from './button'
 import { Drawer, Heading } from './drawer'
 import { Fact } from './fact'
-import { Note } from './field'
+import { Note, TextEdit } from './field'
 import { Icon } from './icon'
 import { looks, text, tones } from './styles'
-import { toast } from './toast'
+import { saved, toast } from './toast'
 import { colors, heights, lights, lines, page, space } from './tokens.stylex'
 import icon from './user-icon.png'
 
@@ -20,7 +20,8 @@ const notes: Record<string, string> = {
 const failed = new URLSearchParams(location.search).get('error')
 if (failed) history.replaceState(null, '', location.pathname)
 const reason = (error: object | null | undefined) => (error && 'code' in error ? String(error.code) : '')
-const check = ({ error }: { error: unknown }) => error && toast()
+const attempt = (run: Promise<{ error: unknown }>, done = () => {}) => run.then(({ error }) => (error ? toast() : done()), () => toast())
+const rename = (id: string, name: string) => authClient.passkey.updatePasskey({ id, name })
 const day = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' })
 
 export function Account() {
@@ -83,21 +84,16 @@ function Passkeys({ email, close }: { email: string; close: () => void }) {
         .map(({ id, name, createdAt }) => (
           <div key={id} {...stylex.props(styles.passkey)}>
             <label {...stylex.props(text.label, tones.quiet, styles.words)}>
-              <input
+              <TextEdit
                 aria-label="Name"
-                defaultValue={name ?? ''}
+                value={name ?? ''}
                 placeholder="Passkey"
-                onKeyDown={({ key, currentTarget }) => key === 'Enter' && currentTarget.blur()}
-                onBlur={({ target }) => {
-                  const next = target.value.trim()
-                  if (next && next !== name) authClient.passkey.updatePasskey({ id, name: next }).then(check, () => toast())
-                  else target.value = name ?? ''
-                }}
-                {...stylex.props(text.name, tones.ink, styles.name)}
+                save={(next) => attempt(rename(id, next), () => saved(() => attempt(rename(id, name ?? 'Passkey'))))}
+                style={styles.name}
               />
               Added {day.format(createdAt)}
             </label>
-            <Button look="bare" aria-label="Remove" onClick={() => authClient.passkey.deletePasskey({ id }).then(check, () => toast())} style={styles.remove}>
+            <Button look="bare" aria-label="Remove" onClick={() => attempt(authClient.passkey.deletePasskey({ id }))} style={styles.remove}>
               <Icon name="close" />
             </Button>
           </div>
@@ -158,11 +154,6 @@ const styles = stylex.create({
   },
   name: {
     width: '100%',
-    padding: 0,
-    borderWidth: 0,
-    outlineStyle: 'none',
-    backgroundColor: 'transparent',
-    '::placeholder': { color: 'inherit' },
     textOverflow: 'ellipsis',
   },
   remove: {

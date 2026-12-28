@@ -1,6 +1,6 @@
 import { authClient, pass } from '@salad/auth/client'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@salad/state/query'
-import { toast } from '@salad/ui/toast'
+import { saved as done, toast } from '@salad/ui/toast'
 import { DetailedError, hc, parseResponse } from 'hono/client'
 import type { Api } from './api'
 import { settings } from './settings'
@@ -61,4 +61,18 @@ export function useSave<Input = void>(mutationFn: (input: Input) => Promise<unkn
     },
     onError: (error) => toast(error instanceof DetailedError && error.statusCode === 409 ? settings.notes.twice : undefined),
   })
+}
+
+type Run = () => Promise<unknown>
+
+export function useEdit(name?: string, close = () => {}) {
+  const save = useSave((run: Run) => run(), () => {}, name)
+  return (run: Run, undo: Run) =>
+    save.mutateAsync(run).then(
+      () => {
+        close()
+        done(() => save.mutate(undo))
+      },
+      () => {},
+    )
 }

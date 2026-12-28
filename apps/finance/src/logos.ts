@@ -77,11 +77,12 @@ export const logos = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
     const response = await ask('search', { q: c.req.valid('query').text, method: 'typeahead' })
     return c.json(brands.parse(await response.json()).data)
   })
-  .put('/logos', zValidator('json', z.object({ id: z.string(), site: z.hostname().nullable() })), async (c) => {
+  .put('/logos', zValidator('json', z.object({ id: z.string(), site: z.hostname().nullable().optional() })), async (c) => {
     const owner = c.get('jwtPayload').sub
     const { id, site } = c.req.valid('json')
     await within(owner, async (tx) => {
-      await tx.insert(logo).values({ owner, id, site }).onConflictDoUpdate({ target: [logo.owner, logo.id], set: { site } })
+      if (site === undefined) await tx.delete(logo).where(eq(logo.id, id))
+      else await tx.insert(logo).values({ owner, id, site }).onConflictDoUpdate({ target: [logo.owner, logo.id], set: { site } })
       if (site) await tx.insert(image).values({ source: site }).onConflictDoUpdate({ target: image.source, set: { id: sql`gen_random_uuid()`, file: null } })
     })
     return c.body(null, 204)

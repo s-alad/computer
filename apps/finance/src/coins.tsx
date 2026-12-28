@@ -1,6 +1,6 @@
 import { Button } from '@salad/ui/button'
 import { Choice } from '@salad/ui/choice'
-import { Field, Input, Note, NumberInput } from '@salad/ui/field'
+import { Field, Input, Note } from '@salad/ui/field'
 import { looks, text, tones } from '@salad/ui/styles'
 import { heights, letters, screens, space } from '@salad/ui/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
@@ -8,7 +8,7 @@ import { useQuery } from '@salad/state/query'
 import { parseResponse, type InferResponseType } from 'hono/client'
 import { useState, type ComponentProps, type ReactNode } from 'react'
 import { api, useSave } from './client'
-import { Form, Picked, Result, Search, Total } from './form'
+import { Count, Form, Picked, Result, Search, Total, type Counted } from './form'
 import { fraction, money, quantity } from './money'
 import { settings } from './settings'
 
@@ -114,17 +114,9 @@ export const Address = (props: Omit<ComponentProps<typeof Input>, 'style'>) => (
   </Field>
 )
 
-export const Held = ({
-  ticker,
-  amount,
-  change,
-}: {
-  ticker: string | null | undefined
-  amount: number | null
-  change: (amount: number | null) => void
-}) => (
+export const Held = ({ ticker, ...props }: Counted & { ticker: string | null | undefined }) => (
   <Field label="Amount">
-    <NumberInput required min={0} step="any" format={fraction} value={amount} onValueChange={change} />
+    <Count format={fraction} {...props} />
     <span {...stylex.props(text.label, tones.quiet)}>{ticker}</span>
   </Field>
 )

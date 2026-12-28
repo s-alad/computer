@@ -1,6 +1,6 @@
 import { parseResponse } from 'hono/client'
 import { useState } from 'react'
-import { api, branded, saved, useSave } from './client'
+import { api, branded, saved, useEdit } from './client'
 import { Picked, Result, Search } from './form'
 
 export function useLogo({
@@ -19,13 +19,16 @@ export function useLogo({
   list?: string
 }) {
   const [picking, setPicking] = useState(false)
-  const save = useSave((site: string | null) => parseResponse(api.logos.$put({ json: { id, site } })), () => {}, list)
-  const picked = save.isError ? undefined : save.variables
+  const [picked, setPicked] = useState<string | null>()
+  const edit = useEdit(list)
+  const put = (site: string | null | undefined) => () => parseResponse(api.logos.$put({ json: { id, site } }))
   const shown = picked === undefined ? site : picked
   const picture = (picked === undefined && image && saved(image)) || (shown && branded(shown))
-  const pick = (site: string | null) => {
-    save.mutate(site)
+  const pick = async (next: string | null) => {
+    setPicked(next)
     setPicking(false)
+    await edit(put(next), put(site ?? (image ? undefined : null)))
+    setPicked(undefined)
   }
 
   return {

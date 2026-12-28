@@ -96,7 +96,7 @@ export function Worth({ bank }: { bank: Bank }) {
       </Side>
       <Panel
         open={panel.open}
-        asset={panel.asset}
+        asset={accounts.data.find(({ id }) => id === panel.asset?.id) ?? panel.asset}
         assets={accounts.data}
         bank={() => {
           setPanel({ open: false })

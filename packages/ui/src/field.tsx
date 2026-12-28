@@ -1,6 +1,6 @@
 import { NumberField } from '@base-ui/react/number-field'
 import * as stylex from '@stylexjs/stylex'
-import type { ComponentProps, ReactNode } from 'react'
+import { useState, type ComponentProps, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { Icon } from './icon'
 import { text, tones } from './styles'
 import { colors, heights, lights, space } from './tokens.stylex'
@@ -39,6 +39,53 @@ export const NumberInput = (props: Omit<NumberField.Root.Props, 'style' | 'class
     <NumberField.Input {...stylex.props(text.figure, tones.ink, styles.input)} />
   </NumberField.Root>
 )
+
+export function TextEdit({
+  value,
+  save,
+  tall,
+  optional,
+  ...props
+}: { value: string; save: (value: string) => void; tall?: boolean; optional?: boolean } & Pick<Plain<'input'>, 'aria-label' | 'placeholder' | 'maxLength' | 'style'>) {
+  const edit = {
+    ...props,
+    defaultValue: value,
+    onKeyDown: (event: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation()
+        event.currentTarget.value = value
+      }
+      if (event.key === 'Escape' || (event.key === 'Enter' && !tall)) event.currentTarget.blur()
+    },
+    onBlur: ({ target }: FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      const next = target.value.trim()
+      if (next === value || (!next && !optional)) target.value = value
+      else save(next)
+    },
+  }
+  return tall ? <Area key={value} {...edit} /> : <Input key={value} {...edit} />
+}
+
+export function NumberEdit({ value, save, ...props }: Omit<ComponentProps<typeof NumberInput>, 'value'> & { value: number; save: (value: number) => void }) {
+  const [turn, setTurn] = useState(0)
+  const reset = () => setTurn(turn + 1)
+
+  return (
+    <NumberInput
+      key={`${value} ${turn}`}
+      {...props}
+      defaultValue={value}
+      onValueCommitted={(next) => (next === null ? reset() : next !== value && save(next))}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.stopPropagation()
+          reset()
+        }
+        if (event.key === 'Enter') (event.target as HTMLElement).blur()
+      }}
+    />
+  )
+}
 
 export const Note = ({ children }: { children: ReactNode }) =>
   children && (

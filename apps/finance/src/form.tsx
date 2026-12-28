@@ -1,7 +1,7 @@
 import { Button } from '@salad/ui/button'
 import { Heading } from '@salad/ui/drawer'
 import { Fact } from '@salad/ui/fact'
-import { Box, Field, Input, Note, NumberInput } from '@salad/ui/field'
+import { Box, Field, Input, Note, NumberEdit, NumberInput } from '@salad/ui/field'
 import { Icon } from '@salad/ui/icon'
 import { looks, text, tones } from '@salad/ui/styles'
 import { colors, heights, lights, lines, space } from '@salad/ui/tokens.stylex'
@@ -82,7 +82,7 @@ export const Picked = ({ label, picture, name, open }: { label: string; picture?
   </Field>
 )
 
-export const Stack = ({ tight, children }: { tight?: boolean; children: ReactNode }) => <div {...stylex.props(styles.stack, tight && styles.tight)}>{children}</div>
+export const Stack = ({ children }: { children: ReactNode }) => <div {...stylex.props(styles.stack)}>{children}</div>
 
 export const Form = ({ title, back, save, children }: { title: string; back?: () => void; save: () => void; children: ReactNode }) => (
   <form
@@ -96,28 +96,25 @@ export const Form = ({ title, back, save, children }: { title: string; back?: ()
   </form>
 )
 
-export const Value = ({
-  label = 'Value',
-  amount,
-  change,
-  children,
-}: {
-  label?: string
-  amount: number | null
-  change: (amount: number | null) => void
-  children?: ReactNode
-}) => (
+export type Counted = { amount: number | null; change: (amount: number | null) => void } | { amount: number; save: (amount: number) => void }
+
+export function Count({ format, ...props }: Counted & { format: Intl.NumberFormatOptions }) {
+  const rules = { required: true, min: 0, step: 'any', format } as const
+  return 'save' in props ? <NumberEdit {...rules} value={props.amount} save={props.save} /> : <NumberInput {...rules} value={props.amount} onValueChange={props.change} />
+}
+
+export const Value = ({ label = 'Value', children, ...props }: Counted & { label?: string; children?: ReactNode }) => (
   <Field label={label}>
     <span {...stylex.props(text.figure, tones.quiet)}>{symbol}</span>
-    <NumberInput required min={0} step="any" format={cents} value={amount} onValueChange={change} />
+    <Count format={cents} {...props} />
     {children}
   </Field>
 )
 
 export const Total = ({ label = 'Value', amount }: { label?: string; amount: number }) => <Fact label={label}>{money(amount)}</Fact>
 
-export const Remove = ({ remove, label = 'Remove' }: { remove: { mutate: () => void; isPending: boolean }; label?: string }) => (
-  <Button look="warm" disabled={remove.isPending} onClick={() => remove.mutate()}>
+export const Remove = ({ pick, busy, label = 'Remove' }: { pick: () => void; busy?: boolean; label?: string }) => (
+  <Button look="warm" disabled={busy} onClick={pick}>
     {label}
   </Button>
 )
@@ -167,5 +164,4 @@ const styles = stylex.create({
     gridTemplateColumns: 'minmax(0, 1fr)',
     gap: space.wide,
   },
-  tight: { gap: space.small },
 })
