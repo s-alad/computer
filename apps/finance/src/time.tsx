@@ -1,8 +1,8 @@
 import { Button } from '@salad/ui/button'
 import { Choice } from '@salad/ui/choice'
 import { Icon } from '@salad/ui/icon'
-import { looks, text, tones } from '@salad/ui/styles'
-import { colors, heights, lines, screens, space } from '@salad/ui/tokens.stylex'
+import { text, tones } from '@salad/ui/styles'
+import { screens, space } from '@salad/ui/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { use, type ReactNode } from 'react'
 import { Calendar, type Cell } from './calendar'
@@ -17,7 +17,7 @@ const times = spans.map(([label, key]) => ({ key, label }))
 const pictures = (['line', 'calendar'] as const).map((key) => ({ key, name: key, label: <Icon name={key} /> }))
 
 export function Time({
-  time: { span, turn, rolling, roll, calendar, show, now, from, to, grid, daily, dates },
+  time: { span, turn, calendar, show, now, from, to, grid, daily, dates },
   name = dates.name,
   change,
   picked,
@@ -37,9 +37,6 @@ export function Time({
     <>
       <div {...stylex.props(styles.under)}>
         {change}
-        <Switch on={rolling} flip={roll}>
-          {settings.rolling}
-        </Switch>
         <Choice label="Time" options={times} value={span} change={turn} style={styles.times} />
         <Choice label="Picture" options={pictures} value={calendar ? 'calendar' : 'line'} change={show} style={styles.pictures} />
       </div>
@@ -80,17 +77,6 @@ export function Change({ change, base, good }: { change: number; base: number; g
         {(base ? Math.abs(change / base) * 100 : 0).toFixed(2)}%
       </span>
     </p>
-  )
-}
-
-function Switch({ on, flip, children }: { on: boolean; flip: (on: boolean) => void; children: ReactNode }) {
-  return (
-    <button role="switch" aria-checked={on} onClick={() => flip(!on)} {...stylex.props(text.action, on ? tones.ink : tones.quiet, looks.plain, looks.inline, styles.switch)}>
-      <i {...stylex.props(styles.track, on && styles.live)}>
-        <i {...stylex.props(styles.knob, on && styles.moved)} />
-      </i>
-      {children}
-    </button>
   )
 }
 
@@ -139,35 +125,11 @@ const styles = stylex.create({
     gap: space.small,
   },
   flip: { transform: 'rotate(180deg)' },
-  times: { width: { default: 'auto', [screens.phone]: '100%' } },
-  pictures: {
+  times: {
     order: { default: 0, [screens.phone]: 1 },
-    marginLeft: 'auto',
+    width: { default: 'auto', [screens.phone]: '100%' },
   },
-  switch: {
-    gap: space.small,
-    order: { default: 0, [screens.phone]: 1 },
-    height: heights.small,
-  },
-  track: {
-    display: 'flex',
-    boxSizing: 'content-box',
-    width: `calc(${space.medium} * 2)`,
-    padding: space.hair,
-    borderWidth: lines.thin,
-    borderStyle: 'solid',
-    borderColor: colors.strong,
-  },
-  live: { borderColor: colors.accent },
-  knob: {
-    width: space.medium,
-    height: space.medium,
-    backgroundColor: colors.quiet,
-  },
-  moved: {
-    marginInlineStart: space.medium,
-    backgroundColor: colors.accent,
-  },
+  pictures: { marginLeft: 'auto' },
   dates: {
     display: 'grid',
     gridTemplateColumns: 'minmax(max-content, 1fr) auto minmax(max-content, 1fr)',

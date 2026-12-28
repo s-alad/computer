@@ -37,10 +37,9 @@ const weekly = (day: string) => {
   return { from, to: move(from, 6, 'day') }
 }
 
-export function frame(span: Span, at: string, since = at, rolling = false) {
+export function frame(span: Span, at: string, since = at) {
   const { step, shown = step, start } = table[span]
   if (!shown) return { from: first(since), to: monthly(today()).to }
-  if (rolling && !start) return { from: move(move(at, -shown[0], shown[1]), 1, 'day'), to: at }
   if (shown[1] === 'day') return weekly(at)
   return { from: start ? `${at.slice(0, 4)}-01-01` : move(first(at), 1 - shown[0], 'month'), to: monthly(at).to }
 }

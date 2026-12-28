@@ -40,7 +40,7 @@ export function Spending({ bank }: { bank: Bank }) {
   const [panel, setPanel] = useState<{ open: boolean; view?: Open }>({ open: false })
   const goals = useTargets().data
   const time = usePeriod(goals?.since)
-  const { span, rolling, now, from, to, day: single, before, grid, daily, leap } = time
+  const { span, now, from, to, day: single, before, grid, daily, leap } = time
   const view = search.view ?? Category
   const billed = monthly(to < now ? to : now)
   const keys = slots(from, to)
@@ -93,7 +93,7 @@ export function Spending({ bank }: { bank: Bank }) {
             came={category ? [] : each(all.in, keys)}
             due={each(coming, keys)}
             past={past.slice(0, keys.length)}
-            target={span === settings.span && !rolling ? budget : undefined}
+            target={span === settings.span ? budget : undefined}
             before={before}
             day={day}
             pick={pick}

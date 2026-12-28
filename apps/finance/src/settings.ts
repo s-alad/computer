@@ -54,7 +54,6 @@ export const settings = {
   sorts: { money: 'Money', az: 'A–Z' },
   order: 'money',
   banked: 'Group',
-  rolling: 'Last',
   pause: 300,
   notes: {
     twice: 'Already added',
