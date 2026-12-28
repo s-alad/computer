@@ -127,7 +127,7 @@ export function Row({
     <Line pick={pick} style={[styles.account, inset && styles.inset]}>
       {!bare && (
         <span {...stylex.props(styles.badge)}>
-          {picture ? <img {...stylex.props(styles.logo)} src={picture} alt="" /> : name.slice(0, 2)}
+          {picture ? <img {...stylex.props(styles.logo(picture))} src={picture} alt="" /> : name.slice(0, 2)}
         </span>
       )}
       <span {...stylex.props(styles.lines, styles.grow)}>
@@ -359,10 +359,14 @@ const styles = stylex.create({
       maskSize: `calc(100% - ${sizes.tick}) calc(100% - ${sizes.tick})`,
     },
   },
-  logo: {
+  // Coin logos are round, so the corners are filled with a zoomed-in bit of the logo's own edge.
+  logo: (picture: string) => ({
     width: `calc(100% - 2 * ${sizes.line})`,
     height: `calc(100% - 2 * ${sizes.line})`,
-  },
+    backgroundImage: `url("${picture}")`,
+    backgroundSize: '4000%',
+    backgroundPosition: '50% 6%',
+  }),
   name: {
     fontSize: text.coin,
     letterSpacing: sizes.track,
