@@ -1,12 +1,12 @@
 import { Chart, fit, level } from '@salad/ui/chart'
 import { lines, space } from '@salad/ui/tokens.stylex'
 import { use } from 'react'
-import { cells, dated, days, marks, month, monthly, move, number, titled, weekday } from './dates'
+import { dated, days, marks, monthly, move, titled } from './dates'
 import { compact, money, Veil } from './money'
-import { Axis, Calendar, Change, Dates, Frame, Layer, Mark, Picture, Tag, Under } from './picture'
-import { useCalendar, useGo, usePeriod } from './route'
-import { settings } from './settings'
+import { Axis, Frame, Layer, Mark, Picture, Tag } from './picture'
+import { usePeriod } from './route'
 import { chart } from './theme.stylex'
+import { Change, Time } from './time'
 
 export type Point = { day: string; amount: number }
 
@@ -14,9 +14,8 @@ const signed = (amount: number) => `${amount < 0 ? '−' : '+'}${money(Math.abs(
 
 export function History({ points, read, pick: choose }: { points: Point[]; read: Point | undefined; pick: (point: Point | undefined) => void }) {
   const { hidden } = use(Veil)
-  const [calendar, show] = useCalendar()
-  const go = useGo()
-  const { span, rolling, roll, now, from, to, day, pick, dates } = usePeriod(points[0]!.day)
+  const time = usePeriod(points[0]!.day)
+  const { calendar, now, from, to, day, daily, leap, dates } = time
   const [open, shut] = day && !calendar ? [move(day, -1, 'day'), day] : [from, to]
   const [start, end] = calendar ? [open, shut] : [[open, points[0]!.day].toSorted()[1]!, [shut, now].toSorted()[0]!]
   const valued = (day: string) => points.findLast((point) => point.day <= day)?.amount
@@ -36,53 +35,36 @@ export function History({ points, read, pick: choose }: { points: Point[]; read:
     choose(share === undefined || values[index] === undefined ? undefined : { day: keys[index]!, amount: values[index] })
   }
   const [high, low] = [Math.max(...values), Math.min(...values)]
-  const grid = cells(from, to)
-  const daily = grid[0]!.length === now.length
 
   return (
-    <>
-      <Under span={span} turn={pick} rolling={rolling} roll={roll} calendar={calendar} show={show}>
-        <Change change={shown - first} base={first} good={shown >= first} />
-      </Under>
-      {calendar ? (
-        <Calendar
-          heads={daily ? grid.slice(0, 7).map(weekday) : []}
-          columns={daily ? 7 : settings.quarter}
-          now={now.slice(0, grid[0]!.length)}
-          {...(!daily && { pick: (key: string) => go({ span: settings.span, at: monthly(`${key}-01`).to }) })}
-          cells={grid.map((key) => {
-            const [start, end] = daily ? [key, key] : [`${key}-01`, monthly(`${key}-01`).to]
-            const [before, after] = [valued(move(start, -1, 'day')), start > now ? undefined : valued(end)]
-            const moved = before === undefined || after === undefined ? 0 : after - before
-            return {
-              key,
-              label: daily ? number(key) : month(start),
-              size: Math.abs(moved),
-              warm: moved < 0,
-              text: moved ? signed(moved) : undefined,
-              outside: key < from.slice(0, key.length) || key > to.slice(0, key.length),
-            }
-          })}
-        />
-      ) : (
-        <Picture>
-          <Frame ticks={ticks} read={point}>
-            <Layer lit>
-              <Chart slots={values.length} domain={domain} series={[{ values, line: lines.bold, dots: true }]} />
-            </Layer>
-            {!hidden && high > low && at < 0 && (
-              <>
-                <Tag {...spot(values.indexOf(high), `calc(-1 * ${space.wide})`)}>{compact.format(high).replace('-', '−')}</Tag>
-                <Tag {...spot(values.indexOf(low), space.small)}>{compact.format(low).replace('-', '−')}</Tag>
-              </>
-            )}
-            {at >= 0 && <Tag {...spot(at, `calc(-1 * ${space.wide})`)}>{dated(keys[at]!, now)}</Tag>}
-            {values.length > 0 && <Mark left={at < 0 ? '100%' : `${((at + 1) / values.length) * 100}%`} top={`${level(domain, shown) * 100}%`} />}
-          </Frame>
-        </Picture>
-      )}
-      {!calendar && <Axis {...ticks} />}
-      <Dates {...dates} name={day ? dates.name : titled({ from, to }, { from: start, to: end })} />
-    </>
+    <Time
+      time={time}
+      name={day ? dates.name : titled({ from, to }, { from: start, to: end })}
+      change={<Change change={shown - first} base={first} good={shown >= first} />}
+      pick={daily ? undefined : leap}
+      cell={(key) => {
+        const [start, end] = daily ? [key, key] : [`${key}-01`, monthly(key).to]
+        const [before, after] = [valued(move(start, -1, 'day')), start > now ? undefined : valued(end)]
+        const moved = before === undefined || after === undefined ? 0 : after - before
+        return { size: Math.abs(moved), warm: moved < 0, text: moved ? signed(moved) : undefined }
+      }}
+    >
+      <Picture>
+        <Frame ticks={ticks} read={point}>
+          <Layer lit>
+            <Chart slots={values.length} domain={domain} series={[{ values, line: lines.bold, dots: true }]} />
+          </Layer>
+          {!hidden && high > low && at < 0 && (
+            <>
+              <Tag {...spot(values.indexOf(high), `calc(-1 * ${space.wide})`)}>{compact.format(high).replace('-', '−')}</Tag>
+              <Tag {...spot(values.indexOf(low), space.small)}>{compact.format(low).replace('-', '−')}</Tag>
+            </>
+          )}
+          {at >= 0 && <Tag {...spot(at, `calc(-1 * ${space.wide})`)}>{dated(keys[at]!, now)}</Tag>}
+          {values.length > 0 && <Mark left={at < 0 ? '100%' : `${((at + 1) / values.length) * 100}%`} top={`${level(domain, shown) * 100}%`} />}
+        </Frame>
+      </Picture>
+      <Axis {...ticks} />
+    </Time>
   )
 }

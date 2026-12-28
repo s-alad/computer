@@ -11,6 +11,13 @@ export const sum = (rows: Sized[]) => rows.reduce((total, { amount }) => total +
 
 export const running = (amounts: number[]) => amounts.reduce<number[]>((sums, amount) => [...sums, (sums.at(-1) ?? 0) + amount], [])
 
+export const scale = (amounts: number[]) => {
+  const sizes = amounts.filter((amount) => amount > 0)
+  const low = Math.min(...sizes)
+  const span = Math.log(Math.max(...sizes) / low)
+  return (amount: number) => (span ? Math.log(amount / low) / span : 1)
+}
+
 export const each = (rows: (Sized & { day: string })[], keys: string[]) => keys.map((key) => sum(rows.filter(({ day }) => day.startsWith(key))))
 
 export const bunch = <Row extends Sized>(rows: Row[], key: (row: Row) => string) =>

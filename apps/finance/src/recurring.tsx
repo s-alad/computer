@@ -4,24 +4,22 @@ import { tones } from '@salad/ui/styles'
 import { space } from '@salad/ui/tokens.stylex'
 import { useState } from 'react'
 import { useStreams, useTargets } from './client'
-import { cells, month, monthly, named, number, short, slots, weekday } from './dates'
+import { short, slots } from './dates'
 import { bills, bunch, each, label, owed, running, sum, type Stream } from './flows'
 import { Group, List, Row, Section } from './list'
 import { money } from './money'
-import { Calendar, Change, Dates, Flows, Under } from './picture'
-import { useCalendar, useGo, usePeriod } from './route'
+import { Flows } from './picture'
+import { useGo, usePeriod } from './route'
 import { Billing } from './rules'
-import { settings } from './settings'
+import { Change, Time } from './time'
 import { Head, Main, Side, type Bank } from './view'
 
 export function Recurring({ bank }: { bank: Bank }) {
-  const [calendar, show] = useCalendar()
   const go = useGo()
   const [panel, setPanel] = useState<{ open: boolean; stream?: Stream }>({ open: false })
-  const { span, rolling, roll, now, from, to, day, before, pick: turn, dates } = usePeriod(useTargets().data?.since)
+  const time = usePeriod(useTargets().data?.since)
+  const { now, from, to, day, before, grid, daily, leap } = time
   const keys = slots(from, to)
-  const grid = cells(from, to)
-  const daily = grid[0]!.length === now.length
   const streams = useStreams().data ?? []
   const drawn = bills(streams, from, daily ? grid.at(-1)! : to)
   const { paid, due } = day ? bills(streams, day, day) : drawn
@@ -37,7 +35,7 @@ export function Recurring({ bank }: { bank: Bank }) {
   const total = sum([...sent, ...coming])
   const edge = [now, ...spent.map(({ day }) => day)].toSorted().at(-1)!
   const reach = keys.filter((key) => key <= edge.slice(0, key.length)).length
-  const pick = (!daily || day) && { pick: (key: string) => go(daily ? { at: key } : { span: settings.span, at: monthly(`${key}-01`).to }) }
+  const pick = day ? (key: string) => go({ at: key }) : daily ? undefined : leap
   const open = (stream: Stream) => () => setPanel({ open: true, stream })
   const about = ({ frequency, last, average }: Stream) => (
     <>
@@ -50,43 +48,29 @@ export function Recurring({ bank }: { bank: Bank }) {
     <>
       <Main>
         <Head amount={total} />
-        <Under span={span} turn={turn} rolling={rolling} roll={roll} calendar={calendar} show={show}>
-          {sum(settled) > 0 && <Change change={total - sum(settled)} base={sum(settled)} good={total <= sum(settled)} />}
-        </Under>
-        {!calendar ? (
+        <Time
+          time={time}
+          change={sum(settled) > 0 && <Change change={total - sum(settled)} base={sum(settled)} good={total <= sum(settled)} />}
+          picked={day}
+          pick={pick}
+          cell={(key) => {
+            const amount = sum(spent.filter((bill) => bill.day.startsWith(key)))
+            return { size: amount, text: amount ? money(amount) : undefined, due: owed(drawn.due.filter((bill) => bill.day.startsWith(key))) }
+          }}
+        >
           <Flows
             keys={keys}
             reach={reach}
             went={each(spent, keys)}
             came={[]}
-            ahead={each(ahead, keys).map((amount, index) => (index < reach ? 0 : amount))}
+            due={each(ahead, keys)}
             past={before ? running(each(settled, slots(before.from, before.to))).slice(0, keys.length) : []}
             target={undefined}
-            before={before ? named(before) : ''}
+            before={before}
             day={day}
-            {...pick}
+            pick={pick}
           />
-        ) : (
-          <Calendar
-            heads={daily ? grid.slice(0, 7).map(weekday) : []}
-            columns={daily ? 7 : settings.quarter}
-            now={now.slice(0, grid[0]!.length)}
-            picked={day}
-            {...pick}
-            cells={grid.map((key) => {
-              const amount = sum(spent.filter((bill) => bill.day.startsWith(key)))
-              return {
-                key,
-                label: daily ? number(key) : month(`${key}-01`),
-                size: amount,
-                text: amount ? money(amount) : undefined,
-                due: owed(drawn.due.filter((bill) => bill.day.startsWith(key))),
-                outside: key < from.slice(0, key.length) || key > to.slice(0, key.length),
-              }
-            })}
-          />
-        )}
-        <Dates {...dates} />
+        </Time>
       </Main>
       <Side bank={bank}>
         <List>

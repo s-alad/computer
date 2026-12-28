@@ -103,7 +103,7 @@ export const short = (day: string) => {
 
 export const dated = (day: string, other: string) => (day.slice(0, 4) === other.slice(0, 4) ? short(day) : `${short(day)} ${day.slice(0, 4)}`)
 
-type Range = { from: string; to: string }
+export type Range = { from: string; to: string }
 
 const whole = ({ from, to }: Range) => from === monthly(from).from && to === monthly(from).to
 

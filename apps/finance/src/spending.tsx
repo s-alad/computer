@@ -8,14 +8,15 @@ import { looks, text, tones } from '@salad/ui/styles'
 import { colors, heights, lines, screens, space } from '@salad/ui/tokens.stylex'
 import { useState } from 'react'
 import { useCharges, useStreams, useTargets } from './client'
-import { cells, days, month, monthly, named, number, short, slots, weekday } from './dates'
+import { days, monthly, named, short, slots, weekday } from './dates'
 import { bills, bunch, each, label, running, sides, sum, type Charge } from './flows'
 import { Bar, Group, Inside, List, Mask, Money, Row, Section, Track } from './list'
 import { money } from './money'
-import { Calendar, Change, Dates, Flows, Under } from './picture'
-import { route, useCalendar, useGo, usePeriod } from './route'
+import { Flows } from './picture'
+import { route, useGo, usePeriod } from './route'
 import { Rule, Target } from './rules'
 import { settings } from './settings'
+import { Change, Time } from './time'
 import { type Bank, Chip, Chips, Head, Main, Pinned, Side, Sort, Sorting, Tools } from './view'
 
 type Open = { kind: 'target' | 'merchant' | 'charge'; id?: string }
@@ -33,18 +34,16 @@ const kinds = [
 export function Spending({ bank }: { bank: Bank }) {
   const search = route.useSearch()
   const go = useGo()
-  const [calendar, show] = useCalendar()
   const [sorting, setSorting] = useState(false)
   const [find, setFind] = useState('')
   const [opens, setOpens] = useState<Record<string, boolean>>({})
   const [panel, setPanel] = useState<{ open: boolean; view?: Open }>({ open: false })
   const goals = useTargets().data
-  const { span, rolling, roll, now, from, to, day: single, before, pick: turn, dates } = usePeriod(goals?.since)
+  const time = usePeriod(goals?.since)
+  const { span, rolling, now, from, to, day: single, before, grid, daily, leap } = time
   const view = search.view ?? Category
   const billed = monthly(to < now ? to : now)
   const keys = slots(from, to)
-  const grid = cells(from, to)
-  const daily = grid[0]!.length === now.length
   const charges = useCharges(from, to).data ?? []
   const older = sides(useCharges((before ?? { from }).from, (before ?? { to }).to).data ?? []).out
   const budgeted = sides(useCharges(billed.from, billed.to).data ?? []).out
@@ -66,7 +65,7 @@ export function Spending({ bank }: { bank: Bank }) {
   const past = before ? running(each(scoped(older), slots(before.from, before.to))) : []
   const prior = past[Math.min(reach, past.length) - 1] ?? 0
   const pick = (key: string) => {
-    if (key.length < now.length) return go({ span: settings.span, at: monthly(`${key}-01`).to })
+    if (key.length < now.length) return leap(key)
     return single ? go({ at: key }) : go({ day: key === day ? undefined : key })
   }
   const found = (rows: Charge[]) => (find ? rows.filter(({ name }) => name.toLowerCase().includes(find.toLowerCase())) : rows)
@@ -77,43 +76,29 @@ export function Spending({ bank }: { bank: Bank }) {
     <>
       <Main>
         <Head amount={sum(listed)} />
-        <Under span={span} turn={turn} rolling={rolling} roll={roll} calendar={calendar} show={show}>
-          {!day && prior > 0 && <Change change={sum(out) - prior} base={prior} good={sum(out) <= prior} />}
-        </Under>
-        {calendar ? (
-          <Calendar
-            heads={daily ? grid.slice(0, 7).map(weekday) : []}
-            columns={daily ? 7 : settings.quarter}
-            now={now.slice(0, grid[0]!.length)}
-            picked={day}
-            pick={pick}
-            cells={grid.map((key) => {
-              const amount = sum(out.filter((row) => row.day.startsWith(key)))
-              return {
-                key,
-                label: daily ? number(key) : month(`${key}-01`),
-                size: Math.max(amount, 0),
-                text: amount ? money(amount) : undefined,
-                due: sum(coming.filter((bill) => bill.day.startsWith(key))),
-                outside: key < from.slice(0, key.length) || key > to.slice(0, key.length),
-              }
-            })}
-          />
-        ) : (
+        <Time
+          time={time}
+          change={!day && prior > 0 && <Change change={sum(out) - prior} base={prior} good={sum(out) <= prior} />}
+          picked={day}
+          pick={pick}
+          cell={(key) => {
+            const amount = sum(out.filter((row) => row.day.startsWith(key)))
+            return { size: Math.max(amount, 0), text: amount ? money(amount) : undefined, due: sum(coming.filter((bill) => bill.day.startsWith(key))) }
+          }}
+        >
           <Flows
             keys={keys}
             reach={reach}
             went={each(out, keys)}
             came={category ? [] : each(all.in, keys)}
-            ahead={each(coming, keys).map((amount, index) => (index < reach ? 0 : amount))}
+            due={each(coming, keys)}
             past={past.slice(0, keys.length)}
             target={span === settings.span && !rolling ? budget : undefined}
-            before={before ? named(before) : ''}
+            before={before}
             day={day}
             pick={pick}
           />
-        )}
-        <Dates {...dates} />
+        </Time>
       </Main>
       <Side bank={bank}>
         <Pinned>
