@@ -7,16 +7,19 @@ import { drawer, motion, screens } from './tokens.stylex'
 export const Title = Base.Title
 export const Close = Base.Close
 
-export function Drawer({ open, close, style, children }: { open: boolean; close: () => void; style?: stylex.StyleXStyles; children: ReactNode }) {
+type Props = { side?: 'left' | 'right'; open: boolean; close: () => void; style?: stylex.StyleXStyles; children: ReactNode }
+
+export function Drawer({ side = 'right', open, close, style, children }: Props) {
   const phone = useMediaQuery(screens.phone, { noSsr: true })
+  const edge = side === 'right' && phone ? 'down' : side
 
   return (
-    <Base.Root open={open} onOpenChange={(open) => !open && close()} swipeDirection={phone ? 'down' : 'right'}>
+    <Base.Root open={open} onOpenChange={(open) => !open && close()} swipeDirection={edge}>
       <Base.VirtualKeyboardProvider>
         <Base.Portal>
           <Base.Backdrop {...stylex.props(styles.cover, styles.backdrop)} />
           <Base.Viewport {...stylex.props(styles.cover, styles.viewport)}>
-            <Base.Popup {...stylex.props(styles.popup, phone ? styles.sheet : styles.panel, style)}>
+            <Base.Popup {...stylex.props(styles.popup, edge !== 'down' && styles.panel, styles[edge], style)}>
               <Base.Content>{children}</Base.Content>
             </Base.Popup>
           </Base.Viewport>
@@ -61,13 +64,23 @@ const styles = stylex.create({
     maxWidth: drawer.width,
     height: '100%',
     padding: drawer.panel,
+  },
+  left: {
+    marginRight: 'auto',
+    boxShadow: drawer.left,
+    transform: {
+      default: 'translateX(var(--drawer-swipe-movement-x))',
+      ':is([data-starting-style], [data-ending-style])': 'translateX(-100%)',
+    },
+  },
+  right: {
     boxShadow: drawer.right,
     transform: {
       default: 'translateX(var(--drawer-swipe-movement-x))',
       ':is([data-starting-style], [data-ending-style])': 'translateX(100%)',
     },
   },
-  sheet: {
+  down: {
     maxHeight: drawer.height,
     paddingTop: drawer.sheet,
     paddingInline: drawer.sheet,

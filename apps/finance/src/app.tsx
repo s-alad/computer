@@ -5,6 +5,7 @@ import { fonts } from '@salad/fonts/fonts.stylex'
 import { log } from '@salad/log/client'
 import { Outlet } from '@salad/state/router'
 import mark from '@salad/ui/mark.svg'
+import { Menu } from '@salad/ui/menu'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { parseResponse } from 'hono/client'
 import { useEffect, useState } from 'react'
@@ -27,7 +28,7 @@ export function App() {
       <header {...stylex.props(styles.bar)}>
         <h1 {...stylex.props(styles.wordmark)}>
           <img src={mark} alt="" {...stylex.props(styles.mark)} />
-          {location.hostname}
+          <Menu />
         </h1>
         <Avatar />
       </header>

@@ -1,8 +1,12 @@
+import { Menu } from '@salad/ui/menu'
+
 function App() {
   return (
     <main>
       paper
-      <div className="muted">paper.salad.computer</div>
+      <div className="muted">
+        <Menu />
+      </div>
     </main>
   )
 }
