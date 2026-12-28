@@ -59,6 +59,31 @@ in
     initialDatabases = [ { name = "salad"; } ];
   };
 
+  # https://devenv.sh/scripts/
+  scripts.sync-live = {
+    description = "replace the data on live with local's";
+    exec = ''
+      set -euo pipefail
+      cd "$DEVENV_ROOT/.."
+      ask() { psql "${config.env.DATABASE_URL}" -Atc "$1"; }
+      owner="select user_id from account where provider_id = 'github'"
+      me=$(ask "$owner")
+      tables=$(ask "select string_agg(schemaname || '.' || tablename, ', ') from pg_tables where schemaname in ('core', 'finance')")
+      data=$(pg_dump "${config.env.DATABASE_URL}" --data-only -t "core.*" -t "finance.*")
+      key=$(ssh-keygen -lf ~/.ssh/id_ed25519.pub | cut -d" " -f2)
+      trap 'railway ssh keys remove "$key"' EXIT
+      railway ssh keys add --key "$key" --name sync-live
+      railway ssh --service postgres -i ~/.ssh/id_ed25519 -- "sed s/$me/\$(psql -U postgres -Atc \"$owner\" railway)/ | psql -U postgres -qo /dev/null -v ON_ERROR_STOP=1 railway" <<SQL
+      begin;
+      truncate $tables;
+      $data
+      commit;
+      SQL
+      printf %s "$SEAL_KEY" | railway variable set SEAL_KEY --stdin --service finance
+      echo "live now matches local"
+    '';
+  };
+
   # https://devenv.sh/basics/
   enterShell = ''
     echo " ▸ devenv online"
