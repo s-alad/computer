@@ -18,6 +18,7 @@
 - FOR EVERY CONCERN (AUTH, DATA, UI, STORAGE), FIND THE WELL ADOPTED LIBRARY THAT OWNS THE WHOLE CONCERN AND PICK THE DESIGN THAT DELETES THE MOST CODE. QUESTION EVERY FILE THAT EXISTS ONLY TO GLUE THINGS TOGETHER.
 - OUR PACKAGES OWN THEIR CONCERNS. Apps import from the package that owns the concern, such as the database or auth package, and never import the library behind it directly.
 - DO NOT SCATTER HARDCODED VALUES. Take a value from the source that owns it. When a fixed value makes sense, put it in one easy to read settings file, never inline in the code. Sizes and colors come from the shared design tokens, never typed inline.
+- START FROM THE STANDARD PATTERN. Name the usual way to solve the problem first, in one line, and explain any step away from it.
 - LEAD WITH THE BEST ANSWER. Compare the real options before proposing, open with the best one, and say if it isn't the standard choice.
 - USE THE DOCUMENTED PATH. Check what the docs and our own stack already offer. If we're inventing something, say so first.
 - CHECK THE PLAN AGAINST THESE RULES BEFORE SENDING IT. If it adds a server, service, file or setting, look for a way without it. Don't chase unlikely risks.
