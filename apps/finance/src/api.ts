@@ -225,7 +225,10 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
     })
     return c.body(null, 204)
   })
-  .post('/lookup', zValidator('json', words.pick({ name: true })), async (c) => c.json({ value: await lookup(c.req.valid('json').name) }))
+  .post('/lookup', zValidator('json', words), async (c) => {
+    const { name, context } = c.req.valid('json')
+    return c.json(await lookup(name, context))
+  })
   .post(
     '/assets',
     zValidator('json', words.extend({ type: kind, amount: z.coerce.number().positive() })),

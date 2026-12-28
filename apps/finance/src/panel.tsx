@@ -100,7 +100,7 @@ function Manual({ assets, back, close }: { assets: Asset[]; back: () => void; cl
         </Options>
       </fieldset>
       <Context text={context} change={setContext} />
-      <Price name={name} amount={amount} change={setAmount} />
+      <Price name={name} context={context} amount={amount} change={setAmount} />
       <Save label="Add" pending={add.isPending} note={add.isError && notes.failed} />
     </Form>
   )
@@ -118,19 +118,19 @@ const Context = ({ text, change }: { text: string; change: (text: string) => voi
   </Field>
 )
 
-function Price({ name, amount, change }: { name: string; amount: number | null; change: (amount: number | null) => void }) {
+function Price({ name, context, amount, change }: { name: string; context: string; amount: number | null; change: (amount: number | null) => void }) {
   const look = useMutation({
-    mutationFn: (name: string) => parseResponse(api.lookup.$post({ json: { name } })),
+    mutationFn: (json: { name: string; context: string }) => parseResponse(api.lookup.$post({ json })),
     onSuccess: ({ value }) => value && change(value),
   })
-  const current = look.variables === name
+  const current = look.variables?.name === name && look.variables.context === context
   const found = current ? look.data : undefined
-  const note = current && look.isError ? notes.lookup : found && !found.value && notes.unsure
+  const note = current && look.isError ? notes.lookup : found && (found.value ? found.rough && notes.rough : notes.unsure)
 
   return (
     <>
       <Value amount={amount} change={change}>
-        <button type="button" disabled={look.isPending || !name.trim()} onClick={() => look.mutate(name)} {...stylex.props(shared.label, shared.plain, styles.look)}>
+        <button type="button" disabled={look.isPending || !name.trim()} onClick={() => look.mutate({ name, context })} {...stylex.props(shared.label, shared.plain, styles.look)}>
           {look.isPending ? notes.looking : found?.value ? 'Look again' : 'Look up'}
         </button>
       </Value>
@@ -158,7 +158,7 @@ function Edit({ asset, close }: { asset: Asset; close: () => void }) {
         <>
           <Name text={name} change={setName} />
           <Context text={context} change={setContext} />
-          <Price name={name} amount={amount} change={setAmount} />
+          <Price name={name} context={context} amount={amount} change={setAmount} />
         </>
       ) : (
         <>

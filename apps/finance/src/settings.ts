@@ -66,12 +66,15 @@ export const settings = {
     lookup: 'Lookup failed, try again',
     empty: 'Nothing found',
     unsure: 'Not sure about this one, type your own value',
+    rough: 'Rough guess, prices vary a lot',
   },
   lookup: {
     url: 'https://api.parallel.ai/v1/decisions',
     state: { condition: 'used, good, working', country: 'United States' },
-    known: 'Is `item` specific enough to price: an exact product or model, a street address, or a home described by its area and size?',
-    price: 'What does `item` typically sell for today, whole and in this condition, in this country?',
+    known:
+      'Could a stranger look up a price for `item`, because its name or `context` gives a brand, a model, an address, or the area and size of a home, rather than only a type of thing?',
+    price:
+      'What do buyers pay today for a used `item` that matches `context`, in this country? Leave out trade-in and buyback offers, and leave out new prices.',
     low: 10,
     high: 10_000_000,
     step: 1.07,
