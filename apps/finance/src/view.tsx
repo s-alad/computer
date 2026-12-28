@@ -4,6 +4,7 @@ import { use, type ReactNode } from 'react'
 import { useAccounts, useCharges, useFresh, useStreams, useTargets } from './client'
 import { ago } from './dates'
 import { Figure } from './figure'
+import { Icon } from './form'
 import { bills, owed, sides, sum } from './flows'
 import { Money } from './list'
 import { Veil } from './money'
@@ -17,7 +18,8 @@ export type Bank = { start: (connection?: string) => void; busy: boolean; clash:
 export function Head({ amount }: { amount: number }) {
   const { lens } = route.useParams()
   const { hidden, toggle } = use(Veil)
-  const { from, to } = usePeriod(useTargets().data?.since)
+  const period = usePeriod(useTargets().data?.since)
+  const [from, to] = period.day ? [period.day, period.day] : [period.from, period.to]
   const accounts = useAccounts().data ?? []
   const charges = useCharges(from, to).data ?? []
   const { paid, due } = bills(useStreams().data ?? [], from, to)
@@ -96,6 +98,15 @@ export const Choice = ({ on, pick, children }: { on: boolean; pick: () => void; 
   </button>
 )
 
+export const Chips = ({ children }: { children: ReactNode }) => <div {...stylex.props(styles.chips)}>{children}</div>
+
+export const Chip = ({ clear, children }: { clear: () => void; children: ReactNode }) => (
+  <button onClick={clear} {...stylex.props(shared.label, styles.chip, styles.lit)}>
+    {children}
+    <Icon small path="M5 5l14 14M19 5L5 19" />
+  </button>
+)
+
 const roomy = '@media (min-width: 901px) and (min-height: 820px)'
 
 const styles = stylex.create({
@@ -136,6 +147,23 @@ const styles = stylex.create({
     gridAutoColumns: 'minmax(0, 1fr)',
     gap: space.button,
     marginTop: space.button,
+  },
+  chips: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: space.button,
+    marginTop: space.choice,
+  },
+  chip: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: space.choice,
+    height: heights.pill,
+    paddingInline: space.tab,
+    borderWidth: 0,
+    backgroundColor: 'transparent',
+    fontWeight: 700,
+    cursor: 'pointer',
   },
   option: {
     display: 'flex',

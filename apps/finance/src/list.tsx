@@ -1,6 +1,7 @@
 import * as stylex from '@stylexjs/stylex'
 import { fonts } from '@salad/fonts/fonts.stylex'
 import { use, type ReactNode } from 'react'
+import { Icon } from './form'
 import { money, Veil } from './money'
 import { settings } from './settings'
 import { tones } from './shared'
@@ -20,6 +21,13 @@ const Line = ({ pick, style, children }: { pick: Pick; style: stylex.StyleXStyle
     <div {...stylex.props(styles.row, style)}>{children}</div>
   )
 
+const Caret = ({ open }: { open: boolean | undefined }) =>
+  open !== undefined && (
+    <span {...stylex.props(styles.caret)}>
+      <Icon small path={open ? 'M5 9l7 7 7-7' : 'M9 5l7 7-7 7'} />
+    </span>
+  )
+
 export const List = ({ children }: { children: ReactNode }) => <section {...stylex.props(styles.list)}>{children}</section>
 
 export const Focus = ({ on, children }: { on: boolean | undefined; children: ReactNode }) => (
@@ -29,26 +37,31 @@ export const Focus = ({ on, children }: { on: boolean | undefined; children: Rea
 export function Bar({ parts, pick }: { parts: { key: string; label: string; size: number; fill: number; tone?: Tone; faded?: boolean }[]; pick: (key: string) => void }) {
   return (
     <div {...stylex.props(styles.bar)}>
-      {parts.map(({ key, label, size, fill, tone = 'ink', faded }) => (
+      {parts
+        .filter(({ size }) => size > 0)
+        .map(({ key, label, size, fill, tone = 'ink', faded }) => (
         <button
           key={key}
           aria-label={label}
           onClick={() => pick(key)}
-          {...stylex.props(styles.plain, tones[tone], fills[fill % fills.length], styles.share(Math.max(size, 0)), faded && styles.faded)}
+          {...stylex.props(styles.plain, tones[tone], fills[fill % fills.length], styles.share(size), faded && styles.faded)}
         />
-      ))}
+        ))}
     </div>
   )
 }
 
-export const Section = ({ name, amount, tone = 'ink', dim }: { name: string; amount: number; tone?: Tone; dim?: boolean }) => (
-  <div {...stylex.props(styles.row, styles.section, dim && styles.dim)}>
-    <span {...stylex.props(styles.label, styles.small, tones.quiet)}>{name}</span>
+export const Section = ({ name, amount, tone = 'ink', dim, open, pick }: { name: string; amount: number; tone?: Tone; dim?: boolean; open?: boolean; pick?: Pick }) => (
+  <Line pick={pick} style={[styles.section, dim && styles.dim]}>
+    <span {...stylex.props(styles.label, styles.small, styles.grow, tones.quiet)}>{name}</span>
     <span {...stylex.props(styles.amount, styles.large, tones[tone])}>
       <Money amount={amount} />
     </span>
-  </div>
+    <Caret open={open} />
+  </Line>
 )
+
+export const Inside = ({ children }: { children: ReactNode }) => <div {...stylex.props(styles.inside)}>{children}</div>
 
 export function Group({
   name,
@@ -58,6 +71,7 @@ export function Group({
   share,
   note,
   inset,
+  open,
   pick,
 }: {
   name: string
@@ -67,6 +81,7 @@ export function Group({
   share?: number | false
   note?: ReactNode
   inset?: boolean
+  open?: boolean
   pick?: Pick
 }) {
   return (
@@ -78,6 +93,7 @@ export function Group({
       <span {...stylex.props(styles.amount)}>
         <Money amount={amount} />
       </span>
+      <Caret open={open} />
     </Line>
   )
 }
@@ -198,7 +214,14 @@ const styles = stylex.create({
   share: (amount: number) => ({
     flexGrow: amount,
     flexBasis: 0,
+    minWidth: sizes.swatch,
   }),
+  caret: {
+    display: 'inline-flex',
+    flexShrink: 0,
+    color: colors.quiet,
+  },
+  inside: { paddingInlineStart: `calc(${sizes.swatch} + ${space.choice})` },
   row: {
     display: 'flex',
     alignItems: 'center',
@@ -222,7 +245,7 @@ const styles = stylex.create({
   },
   inset: { paddingInline: space.choice },
   section: {
-    justifyContent: 'space-between',
+    boxSizing: 'border-box',
     height: heights.button,
     borderTopWidth: sizes.line,
     borderTopStyle: 'solid',

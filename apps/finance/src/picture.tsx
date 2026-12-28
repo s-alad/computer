@@ -3,6 +3,7 @@ import { fonts } from '@salad/fonts/fonts.stylex'
 import { Chart, fit, level } from '@salad/ui/chart'
 import { Window } from '@salad/ui/window'
 import { use, type ReactNode } from 'react'
+import { marks } from './dates'
 import { running } from './flows'
 import { Icon } from './form'
 import { compact, currency, money, Veil } from './money'
@@ -28,8 +29,6 @@ export function Change({ change, base, good }: { change: number; base: number; g
     </p>
   )
 }
-
-export const Day = ({ children }: { children: ReactNode }) => <p {...stylex.props(shared.label, styles.day)}>{children}</p>
 
 export function Tabs<Key extends string>({ tabs, on, pick }: { tabs: [name: string, key: Key][]; on: Key; pick: (key: Key) => void }) {
   return (
@@ -72,8 +71,24 @@ export function Toggle({ on, pick }: { on: keyof typeof pictures; pick: (picture
 
 export const Picture = ({ children }: { children: ReactNode }) => <div {...stylex.props(styles.picture)}>{children}</div>
 
-export const Frame = ({ children }: { children: ReactNode }) => (
+type Ticks = { marks: { index: number; label: string }[]; slots: number }
+
+const Posts = ({ marks, slots }: Ticks) =>
+  marks.filter(({ index }) => index > 0).map(({ index }) => <i key={index} {...stylex.props(styles.post, styles.at(`${(index / slots) * 100}%`, '0'))} />)
+
+export const Axis = ({ marks, slots }: Ticks) => (
+  <p {...stylex.props(shared.label, styles.tiny, styles.axis)}>
+    {marks.map(({ index, label }) => (
+      <span key={index} {...stylex.props(styles.tick, index > 0 && styles.shy, styles.at(`${(index / slots) * 100}%`, '0'))}>
+        {label}
+      </span>
+    ))}
+  </p>
+)
+
+export const Frame = ({ ticks, children }: { ticks?: Ticks; children: ReactNode }) => (
   <div {...stylex.props(styles.frame)}>
+    {ticks && <Posts {...ticks} />}
     {[25, 50, 75].map((top) => (
       <i key={top} {...stylex.props(styles.rule, styles.at('0', `${top}%`))} />
     ))}
@@ -115,7 +130,7 @@ const scale = (amounts: number[]) => {
 
 type Bar = { key: string; up: number; down: number; due: number }
 
-function Strip({ bars, picked, pick }: { bars: Bar[]; picked?: string | undefined; pick?: (key: string) => void }) {
+function Strip({ bars, ticks, picked, pick }: { bars: Bar[]; ticks: Ticks; picked?: string | undefined; pick?: (key: string) => void }) {
   const rise = scale(bars.map(({ up }) => up))
   const fall = scale(bars.flatMap(({ down, due }) => [down, due]))
   const drop = (amount: number) => styles.tall(`calc(round(calc((${strip.drop} - ${strip.least}) * ${fall(amount)}), ${dots.tile}) + ${strip.least})`)
@@ -123,6 +138,7 @@ function Strip({ bars, picked, pick }: { bars: Bar[]; picked?: string | undefine
 
   return (
     <div {...stylex.props(styles.strip)}>
+      <Posts {...ticks} />
       <Layer lit>
         <div {...stylex.props(styles.slots)}>
           {bars.map(({ key, down }) => (
@@ -177,60 +193,64 @@ export function Flows({
   const at = `${(reach / keys.length) * 100}%`
   const beside = reach * 2 > keys.length ? { right: `calc(100% - ${at} + ${tags.beside})` } : { left: `calc(${at} + ${tags.beside})` }
   const tone = target !== undefined && (projected.at(-1) ?? used) > target ? colors.warm : colors.accent
+  const ticks = { marks: marks(keys), slots: keys.length }
 
   return (
-    <Picture>
-      <Frame>
-        <Layer lit>
-          <Chart
-            slots={keys.length}
-            domain={domain}
-            series={[came.length ? { values: ins.map((amount, index) => (amount > outs[index]! ? amount : undefined)), base: outs, dots: true } : { values: outs, line: lines.bold, dots: true }]}
-          />
-        </Layer>
-        <Layer>
-          <Chart
-            slots={keys.length}
-            domain={domain}
-            series={[
-              { values: past, tone: colors.strong, line: lines.thin },
-              ...(came.length ? [{ values: outs.map((amount, index) => (amount > ins[index]! ? amount : undefined)), base: ins, tone: colors.warm, dots: true }] : []),
-              { values: projected, tone: colors.quiet, line: lines.mid, dash: lines.dash },
-              ...(came.length
-                ? [
-                    { values: outs, tone: colors.ink, line: lines.bold },
-                    { values: ins, tone: colors.accent, line: lines.bold },
-                  ]
-                : []),
-            ]}
-          />
-        </Layer>
-        {target !== undefined && <Goal top={y(target)} tone={tone} />}
-        {target !== undefined && !hidden && (
-          <Tag left={`calc(100% - ${tags.goal})`} top={y(target, up)} tone={tone}>
-            {compact.format(target)}
-          </Tag>
-        )}
-        {(past.at(-1) ?? 0) > 0 && (
-          <Tag left={`calc(${(past.length / keys.length) * 100}% - ${tags.past})`} top={y(past.at(-1)!, tags.near)} tone={colors.quiet}>
-            {before}
-          </Tag>
-        )}
-        {reach > 0 && came.length > 0 && !hidden && Boolean(gained || used) && (
-          <>
-            <Tag {...beside} top={y(gained, gained < used ? tags.half : `calc(-1 * (${tags.tall} + ${tags.half}))`)} tone={colors.accent}>
-              In {money(gained)}
+    <>
+      <Picture>
+        <Frame ticks={ticks}>
+          <Layer lit>
+            <Chart
+              slots={keys.length}
+              domain={domain}
+              series={[came.length ? { values: ins.map((amount, index) => (amount > outs[index]! ? amount : undefined)), base: outs, dots: true } : { values: outs, line: lines.bold, dots: true }]}
+            />
+          </Layer>
+          <Layer>
+            <Chart
+              slots={keys.length}
+              domain={domain}
+              series={[
+                { values: past, tone: colors.strong, line: lines.thin },
+                ...(came.length ? [{ values: outs.map((amount, index) => (amount > ins[index]! ? amount : undefined)), base: ins, tone: colors.warm, dots: true }] : []),
+                { values: projected, tone: colors.quiet, line: lines.mid, dash: lines.dash },
+                ...(came.length
+                  ? [
+                      { values: outs, tone: colors.ink, line: lines.bold },
+                      { values: ins, tone: colors.accent, line: lines.bold },
+                    ]
+                  : []),
+              ]}
+            />
+          </Layer>
+          {target !== undefined && <Goal top={y(target)} tone={tone} />}
+          {target !== undefined && !hidden && (
+            <Tag left={`calc(100% - ${tags.goal})`} top={y(target, up)} tone={tone}>
+              {compact.format(target)}
             </Tag>
-            <Tag {...beside} top={y((gained + used) / 2, up)}>
-              Kept {money(gained - used)}
+          )}
+          {(past.at(-1) ?? 0) > 0 && (
+            <Tag left={`calc(${(past.length / keys.length) * 100}% - ${tags.past})`} top={y(past.at(-1)!, tags.near)} tone={colors.quiet}>
+              {before}
             </Tag>
-          </>
-        )}
-        {reach > 0 && came.length > 0 && <Mark left={at} top={y(gained)} tone={colors.accent} />}
-        {reach > 0 && <Mark left={at} top={y(used)} />}
-      </Frame>
-      <Strip bars={keys.map((key, index) => ({ key, up: came[index] ?? 0, down: went[index]!, due: ahead[index]! }))} picked={day} {...(pick && { pick })} />
-    </Picture>
+          )}
+          {reach > 0 && came.length > 0 && !hidden && Boolean(gained || used) && (
+            <>
+              <Tag {...beside} top={y(gained, gained < used ? tags.half : `calc(-1 * (${tags.tall} + ${tags.half}))`)} tone={colors.accent}>
+                In {money(gained)}
+              </Tag>
+              <Tag {...beside} top={y((gained + used) / 2, up)}>
+                Kept {money(gained - used)}
+              </Tag>
+            </>
+          )}
+          {reach > 0 && came.length > 0 && <Mark left={at} top={y(gained)} tone={colors.accent} />}
+          {reach > 0 && <Mark left={at} top={y(used)} />}
+        </Frame>
+        <Strip bars={keys.map((key, index) => ({ key, up: came[index] ?? 0, down: went[index]!, due: ahead[index]! }))} ticks={ticks} picked={day} {...(pick && { pick })} />
+      </Picture>
+      <Axis {...ticks} />
+    </>
   )
 }
 
@@ -367,21 +387,13 @@ const styles = stylex.create({
   good: { color: colors.accent },
   bad: { color: colors.warm },
   flip: { transform: 'rotate(180deg)' },
-  day: {
-    marginTop: 0,
-    marginBottom: 0,
-    marginLeft: space.hair,
-    color: colors.ink,
-    fontWeight: 700,
-    lineHeight: 1,
-  },
   tabs: {
     display: 'flex',
     gap: space.tabs,
   },
   tab: {
     height: heights.pill,
-    paddingInline: space.tab,
+    paddingInline: { default: space.tab, '@media (max-width: 600px)': space.label },
     borderWidth: 0,
     backgroundColor: 'transparent',
     fontWeight: 700,
@@ -470,6 +482,22 @@ const styles = stylex.create({
     borderTopStyle: 'dotted',
     borderTopColor: colors.rule,
   },
+  post: {
+    position: 'absolute',
+    bottom: 0,
+    borderLeftWidth: lines.thin,
+    borderLeftStyle: 'dotted',
+    borderLeftColor: colors.rule,
+  },
+  axis: {
+    position: 'relative',
+    height: text.tiny,
+    marginTop: space.label,
+    marginBottom: 0,
+    lineHeight: 1,
+  },
+  tick: { position: 'absolute' },
+  shy: { paddingInlineStart: space.tabs },
   cross: {
     position: 'absolute',
     top: `calc((${lines.thin} - ${sizes.cross}) / 2)`,

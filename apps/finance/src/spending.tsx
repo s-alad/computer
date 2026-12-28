@@ -2,23 +2,23 @@ import * as stylex from '@stylexjs/stylex'
 import { fonts } from '@salad/fonts/fonts.stylex'
 import { Drawer } from '@salad/ui/drawer'
 import { Fold } from '@salad/ui/fold'
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { useCharges, useStreams, useTargets } from './client'
 import { cells, dated, days, month, monthly, named, number, short, slots, spans, weekday } from './dates'
 import { bills, bunch, each, label, running, sides, sum, type Charge } from './flows'
-import { Bar, Focus, Group, List, Mask, Member, Money, Row, Section, Track } from './list'
+import { Bar, Focus, Group, Inside, List, Mask, Money, Row, Section, Track } from './list'
 import { money } from './money'
-import { Calendar, Change, Dates, Day, Flows, Switch, Tabs, Toggle, Under } from './picture'
+import { Calendar, Change, Dates, Flows, Switch, Tabs, Toggle, Under } from './picture'
 import { route, useCalendar, useGo, usePeriod } from './route'
 import { Rule, Target } from './rules'
 import { settings } from './settings'
 import { shared, styles as shell, tones } from './shared'
 import { colors, glass, heights, sizes, space, text } from './theme.stylex'
-import { Choice, Choices, Head, Main, Pinned, Side, Sort, Tools, type Bank } from './view'
+import { Chip, Chips, Choice, Choices, Head, Main, Pinned, Side, Sort, Tools, type Bank } from './view'
 
 type Open = { kind: 'target' | 'merchant' | 'charge'; id?: string }
 
-const { Category, Merchant, Day: Daily } = settings.groups
+const { Category } = settings.views
 
 const kinds = [
   { name: 'Out', key: 'out', swatch: 'ink', word: 'charges', row: 'soft', charge: 'soft', closed: false },
@@ -32,10 +32,11 @@ export function Spending({ bank }: { bank: Bank }) {
   const [calendar, show] = useCalendar()
   const [sorting, setSorting] = useState(false)
   const [find, setFind] = useState('')
+  const [opens, setOpens] = useState<Record<string, boolean>>({})
   const [panel, setPanel] = useState<{ open: boolean; view?: Open }>({ open: false })
   const goals = useTargets().data
-  const { span, rolling, roll, now, from, to, before, pick: turn, earlier, later } = usePeriod(goals?.since)
-  const levels = search.group?.length ? [...new Set(search.group)] : [Category]
+  const { span, rolling, roll, now, from, to, day: single, before, pick: turn, earlier, later } = usePeriod(goals?.since)
+  const view = search.view ?? Category
   const billed = monthly(to < now ? to : now)
   const keys = slots(from, to)
   const grid = cells(from, to)
@@ -47,10 +48,11 @@ export function Spending({ bank }: { bank: Bank }) {
   const targets = goals?.targets ?? []
   const all = sides(charges)
   const category = all.out.some((row) => row.category === search.category) ? search.category : undefined
-  const day = search.day && search.day >= from && search.day <= to ? search.day : undefined
+  const day = single ?? (search.day && search.day >= from && search.day <= to ? search.day : undefined)
   const scoped = (rows: Charge[]) => (category ? rows.filter((row) => row.category === category) : rows)
+  const picked = (rows: Charge[]) => (day ? rows.filter((row) => row.day === day) : rows)
   const out = scoped(all.out)
-  const listed = day ? out.filter((row) => row.day === day) : out
+  const listed = picked(out)
   const edge = [now, charges[0]?.day ?? ''].toSorted().at(-1)!
   const reach = keys.filter((key) => key <= edge.slice(0, key.length)).length
   const coming = category ? [] : bills(streams, from, daily ? grid.at(-1)! : to).due.filter(({ amount }) => amount > 0)
@@ -59,7 +61,10 @@ export function Spending({ bank }: { bank: Bank }) {
   const left = (budget ?? 0) - sum(scoped(budgeted))
   const past = before ? running(each(scoped(older), slots(before.from, before.to))) : []
   const prior = past[Math.min(reach, past.length) - 1] ?? 0
-  const pick = (key: string) => (key.length < now.length ? go({ span: settings.span, at: `${key}-01` }) : go({ day: key === day ? undefined : key }))
+  const pick = (key: string) => {
+    if (key.length < now.length) return go({ span: settings.span, at: `${key}-01` })
+    return single ? go({ at: key }) : go({ day: key === day ? undefined : key })
+  }
   const found = (rows: Charge[]) => (find ? rows.filter(({ name }) => name.toLowerCase().includes(find.toLowerCase())) : rows)
   const close = () => setPanel((panel) => ({ ...panel, open: false }))
   const { kind: showing, id: chosen } = panel.view ?? {}
@@ -69,11 +74,6 @@ export function Spending({ bank }: { bank: Bank }) {
       <Main>
         <Head amount={sum(listed)} />
         <Under>
-          {day && (
-            <Day>
-              {weekday(day)} {short(day)}
-            </Day>
-          )}
           {!day && prior > 0 && <Change change={sum(out) - prior} base={prior} good={sum(out) <= prior} />}
           <Switch on={rolling} flip={roll}>
             {settings.rolling}
@@ -114,7 +114,7 @@ export function Spending({ bank }: { bank: Bank }) {
             pick={pick}
           />
         )}
-        <Dates from={dated(from, to)} to={dated(to, from)} earlier={earlier} later={later} />
+        <Dates from={single ? `${weekday(single)} ${short(single)}` : dated(from, to)} to={single ? '' : dated(to, from)} earlier={earlier} later={later} />
       </Main>
       <Side bank={bank}>
         <Pinned>
@@ -129,22 +129,11 @@ export function Spending({ bank }: { bank: Bank }) {
           </Tools>
           <Fold open={sorting}>
             <Choices>
-              {Object.entries(settings.groups).map(([name, key]) => (
-                <Choice
-                  key={key}
-                  on={levels.includes(key)}
-                  pick={() => {
-                    const next = levels.includes(key) ? levels.filter((level) => level !== key) : [...levels, key]
-                    if (next.length) void go({ group: next })
-                  }}
-                >
+              {Object.entries(settings.views).map(([name, key]) => (
+                <Choice key={key} on={view === key} pick={() => go({ view: key === Category ? undefined : key })}>
                   {name}
-                  {levels.length > 1 && levels.includes(key) && <span>{levels.indexOf(key) + 1}</span>}
                 </Choice>
               ))}
-              <Choice on={Boolean(search.details)} pick={() => go({ details: !search.details || undefined })}>
-                Details
-              </Choice>
             </Choices>
             <label {...stylex.props(styles.find)}>
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square">
@@ -153,16 +142,27 @@ export function Spending({ bank }: { bank: Bank }) {
               <input value={find} onChange={(event) => setFind(event.target.value)} placeholder="Find a charge" {...stylex.props(shell.input, shared.label, styles.typed)} />
             </label>
           </Fold>
+          {((day && !single) || category) && (
+            <Chips>
+              {day && !single && (
+                <Chip clear={() => go({ day: undefined })}>
+                  {weekday(day)} {short(day)}
+                </Chip>
+              )}
+              {category && <Chip clear={() => go({ category: undefined })}>{label(category)}</Chip>}
+            </Chips>
+          )}
         </Pinned>
         <Ledger
-          rows={{ out: found(day || levels[0] !== Category ? listed : all.out), in: found(all.in), moved: found(all.moved) }}
-          parts={bunch(day ? listed : all.out, (row) => row.category)}
-          whole={sum(all.out)}
+          rows={{ out: found(view === Category ? picked(all.out) : listed), in: found(picked(all.in)), moved: found(picked(all.moved)) }}
+          sums={{ out: sum(found(listed)), in: sum(found(picked(all.in))), moved: sum(found(picked(all.moved))) }}
+          parts={bunch(picked(all.out), (row) => row.category)}
+          whole={sum(picked(all.out))}
           category={category}
-          flat={Boolean(day)}
-          levels={levels}
-          open={Boolean(search.details || find)}
-          used={(key) => (goal(key) === undefined ? undefined : sum(budgeted.filter((row) => row.category === key)) / goal(key)!)}
+          view={view}
+          opened={(key, usual) => opens[key] ?? (usual || Boolean(day || find))}
+          flip={(key, open) => setOpens({ ...opens, [key]: !open })}
+          used={(key) => (day || goal(key) === undefined ? undefined : sum(budgeted.filter((row) => row.category === key)) / goal(key)!)}
           focus={(key) => go({ category: key === category ? undefined : key })}
           show={(kind, id) => setPanel({ open: true, view: { kind, id } })}
         />
@@ -212,95 +212,92 @@ function Gauge({ budget, left, daily, set }: { budget: number | undefined; left:
   )
 }
 
-type Level = (typeof settings.groups)[keyof typeof settings.groups]
 type Kind = (typeof kinds)[number]
-
-const keyed = { category: (row: Charge) => row.category, merchant: (row: Charge) => row.merchant, day: (row: Charge) => row.day }
+type View = (typeof settings.views)[keyof typeof settings.views]
 
 function Ledger({
   rows,
+  sums,
   parts,
   whole,
   category,
-  flat,
-  levels,
-  open,
+  view,
+  opened,
+  flip,
   used,
   focus,
   show,
 }: {
   rows: Record<Kind['key'], Charge[]>
+  sums: Record<Kind['key'], number>
   parts: { key: string; amount: number }[]
   whole: number
   category: string | undefined
-  flat: boolean
-  levels: Level[]
-  open: boolean
+  view: View
+  opened: (key: string, usual: boolean) => boolean
+  flip: (key: string, open: boolean) => void
   used: (key: string) => number | undefined
   focus: (key: string) => void
   show: (kind: 'merchant' | 'charge', id: string) => void
 }) {
-  const charge = (row: Charge, tone: keyof typeof tones, inset = false) => (
-    <Row
-      key={row.id}
-      site={row.site}
-      name={row.name}
-      sub={row.detail && label(row.detail)}
-      digits={row.pending ? 'Pending' : row.mask && <Mask mask={row.mask} />}
-      amount={row.amount}
-      tone={row.pending ? 'quiet' : tone}
-      inset={inset}
-      pick={() => show('charge', row.id)}
-    />
-  )
-  const nest = (kind: Kind, found: Charge[], [level, ...rest]: Level[], depth = 0, inset = false, shop = false): ReactNode => {
-    if (!level)
-      return (
-        open &&
-        found.map((row) =>
-          shop ? (
-            <Member key={row.id} name={short(row.day)} digits={row.mask && <Mask mask={row.mask} />} amount={row.amount} indent inset={inset} pick={() => show('charge', row.id)} />
-          ) : (
-            charge(row, kind.charge, inset)
-          ),
-        )
-      )
-    const groups = bunch(found, keyed[level])
-    return (level === Daily ? groups.toSorted((a, b) => b.key.localeCompare(a.key)) : groups).map(({ key, rows: [first, ...more], amount }, index) => {
-      const top = level === Category && !depth && kind.key === 'out'
-      const within = inset || (top && key === category)
-      const name = level === Daily ? `${weekday(key)} ${short(key)}` : label(key)
-      return (
-        <Focus key={key} on={top && category ? key === category : undefined}>
-          {level === Merchant ? (
-            <Row
-              site={[first, ...more].find((row) => row?.site)?.site}
-              name={first!.name}
-              sub={first!.detail && label(first!.detail)}
-              digits={more.length ? `${more.length + 1} ${kind.word}` : first!.pending && 'Pending'}
-              amount={amount}
-              tone={!more.length && first!.pending ? 'quiet' : kind.row}
-              inset={within}
-              pick={() => show('merchant', key)}
-            />
-          ) : depth ? (
-            <Member name={name} amount={amount} indent={shop} inset={within} />
-          ) : (
+  const shops = (kind: Kind, found: Charge[], inset = false) =>
+    bunch(found, (row) => row.merchant).map(({ key, rows: [first, ...more], amount }) => (
+      <Row
+        key={key}
+        site={[first, ...more].find((row) => row?.site)?.site}
+        name={first!.name}
+        sub={first!.detail && label(first!.detail)}
+        digits={more.length ? `${more.length + 1} ${kind.word}` : first!.pending && 'Pending'}
+        amount={amount}
+        tone={!more.length && first!.pending ? 'quiet' : kind.row}
+        inset={inset}
+        pick={() => show('merchant', key)}
+      />
+    ))
+  const lists = {
+    category: (kind: Kind, found: Charge[]) =>
+      bunch(found, (row) => row.category).map(({ key, rows, amount }, index) => {
+        const top = kind.key === 'out'
+        const lit = top && key === category
+        const open = opened(`${kind.key} ${key}`, kind.closed || lit)
+        return (
+          <Focus key={key} on={top && category ? lit : undefined}>
             <Group
-              name={name}
+              name={label(key)}
               amount={amount}
-              {...(level === Category && !kind.closed && { fill: top ? parts.findIndex((part) => part.key === key) : index })}
+              {...(!kind.closed && { fill: top ? parts.findIndex((part) => part.key === key) : index })}
               tone={kind.swatch}
               share={top && amount > 0 && amount / whole}
               note={top && used(key) !== undefined && <Track share={used(key)!} />}
-              inset={within}
-              {...(top && { pick: () => focus(key) })}
+              inset={lit}
+              open={open}
+              pick={() => flip(`${kind.key} ${key}`, open)}
             />
-          )}
-          {nest(kind, [first!, ...more], top && key === category && !rest.length ? [Merchant] : rest, depth + 1, within, shop || level === Merchant)}
-        </Focus>
-      )
-    })
+            {open && <Inside>{shops(kind, rows, lit)}</Inside>}
+          </Focus>
+        )
+      }),
+    merchant: shops,
+    day: (kind: Kind, found: Charge[]) =>
+      bunch(found, (row) => row.day)
+        .toSorted((a, b) => b.key.localeCompare(a.key))
+        .map(({ key, rows, amount }) => (
+          <div key={key}>
+            <Group name={`${weekday(key)} ${short(key)}`} amount={amount} />
+            {rows.map((row) => (
+              <Row
+                key={row.id}
+                site={row.site}
+                name={row.name}
+                sub={row.detail && label(row.detail)}
+                digits={row.pending ? 'Pending' : row.mask && <Mask mask={row.mask} />}
+                amount={row.amount}
+                tone={row.pending ? 'quiet' : kind.charge}
+                pick={() => show('charge', row.id)}
+              />
+            ))}
+          </div>
+        )),
   }
 
   return (
@@ -308,17 +305,15 @@ function Ledger({
       {parts.filter(({ amount }) => amount > 0).length > 1 && (
         <Bar parts={parts.map(({ key, amount }, fill) => ({ key, label: label(key), size: amount, fill, faded: Boolean(category) && key !== category }))} pick={focus} />
       )}
-      {kinds
-        .filter(({ key }) => key === 'out' || (rows[key].length > 0 && !flat && (!category || levels[0] === Category)))
-        .map((kind) => (
+      {kinds.map((kind) => {
+        const open = opened(kind.key, !kind.closed)
+        return (
           <Focus key={kind.key} on={category && kind.key !== 'out' ? false : undefined}>
-            <Section name={kind.name} amount={sum(rows[kind.key])} tone={kind.closed ? 'quiet' : 'ink'} dim={Boolean(category) && kind.key === 'out' && levels[0] === Category} />
-            <div {...stylex.props(kind.closed && tones.quiet)}>
-              {flat && rows[kind.key].toSorted((a, b) => b.amount - a.amount).map((row) => charge(row, kind.charge))}
-              {!flat && (open || !kind.closed) && nest(kind, rows[kind.key], levels)}
-            </div>
+            <Section name={kind.name} amount={sums[kind.key]} tone={kind.closed ? 'quiet' : 'ink'} open={open} pick={() => flip(kind.key, open)} />
+            {open && <div {...stylex.props(kind.closed && tones.quiet)}>{lists[view](kind, rows[kind.key])}</div>}
           </Focus>
-        ))}
+        )
+      })}
     </List>
   )
 }

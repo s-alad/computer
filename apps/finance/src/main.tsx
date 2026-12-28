@@ -28,8 +28,7 @@ const page = createRoute({
     day: kept(z.iso.date()),
     kind: kept(z.string()),
     category: kept(z.string()),
-    group: kept(z.array(z.enum(settings.groups))),
-    details: kept(z.boolean()),
+    view: kept(z.enum(settings.views)),
   }),
   component: Page,
 })

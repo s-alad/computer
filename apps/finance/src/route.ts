@@ -1,6 +1,6 @@
 import { getRouteApi } from '@salad/state/router'
 import { useSyncExternalStore } from 'react'
-import { frame, shift, today, type Span } from './dates'
+import { frame, shift, single, today, type Span } from './dates'
 import { settings } from './settings'
 
 export const route = getRouteApi('/{-$lens}')
@@ -36,7 +36,9 @@ export function usePeriod(since?: string | null) {
   const go = useGo()
   const now = today()
   const { from, to } = frame(span, at, since ?? now, rolling)
+  const day = single(span) ? at : undefined
   const back = shift(span, at, -1)
+  const prior = shift(span, at, -1, true)
   return {
     span,
     rolling,
@@ -44,9 +46,10 @@ export function usePeriod(since?: string | null) {
     now,
     from,
     to,
-    before: back ? frame(span, back, back, rolling) : undefined,
+    day,
+    before: prior ? frame(span, prior, prior, rolling) : undefined,
     pick: (span: Span) => go({ span }),
-    earlier: back && from > (since ?? now) ? () => go({ at: back }) : undefined,
-    later: back && to < now ? () => go({ at: shift(span, at, 1) }) : undefined,
+    earlier: back && (day ?? from) > (since ?? now) ? () => go({ at: back }) : undefined,
+    later: back && (day ?? to) < now ? () => go({ at: shift(span, at, 1) }) : undefined,
   }
 }

@@ -18,23 +18,26 @@ export function Recurring({ bank }: { bank: Bank }) {
   const [calendar, show] = useCalendar()
   const go = useGo()
   const [panel, setPanel] = useState<{ open: boolean; stream?: Stream }>({ open: false })
-  const { span, rolling, roll, now, from, to, before, pick: turn, earlier, later } = usePeriod(useTargets().data?.since)
+  const { span, rolling, roll, now, from, to, day, before, pick: turn, earlier, later } = usePeriod(useTargets().data?.since)
   const keys = slots(from, to)
   const grid = cells(from, to)
   const daily = grid[0]!.length === now.length
   const streams = useStreams().data ?? []
-  const { paid, due } = bills(streams, from, daily ? grid.at(-1)! : to)
+  const drawn = bills(streams, from, daily ? grid.at(-1)! : to)
+  const { paid, due } = day ? bills(streams, day, day) : drawn
   const settled = before ? bills(streams, before.from, before.to).paid.filter(({ amount }) => amount > 0) : []
   const coming = due.filter(({ day, amount }) => amount > 0 && day <= to)
   const sent = paid.filter(({ amount }) => amount > 0)
+  const spent = drawn.paid.filter(({ amount }) => amount > 0)
+  const ahead = drawn.due.filter(({ day, amount }) => amount > 0 && day <= to)
   const earned = bunch(
     paid.filter(({ amount }) => amount < 0).map((bill) => ({ ...bill, amount: -bill.amount })),
     ({ stream }) => stream.id,
   )
   const total = sum([...sent, ...coming])
-  const edge = [now, ...sent.map(({ day }) => day)].toSorted().at(-1)!
+  const edge = [now, ...spent.map(({ day }) => day)].toSorted().at(-1)!
   const reach = keys.filter((key) => key <= edge.slice(0, key.length)).length
-  const pick = !daily && { pick: (key: string) => go({ span: settings.span, at: `${key}-01` }) }
+  const pick = (!daily || day) && { pick: (key: string) => go(daily ? { at: key } : { span: settings.span, at: `${key}-01` }) }
   const open = (stream: Stream) => () => setPanel({ open: true, stream })
   const about = ({ frequency, last, average }: Stream) => (
     <>
@@ -59,12 +62,13 @@ export function Recurring({ bank }: { bank: Bank }) {
           <Flows
             keys={keys}
             reach={reach}
-            went={each(sent, keys)}
+            went={each(spent, keys)}
             came={[]}
-            ahead={each(coming, keys).map((amount, index) => (index < reach ? 0 : amount))}
+            ahead={each(ahead, keys).map((amount, index) => (index < reach ? 0 : amount))}
             past={before ? running(each(settled, slots(before.from, before.to))).slice(0, keys.length) : []}
             target={undefined}
             before={before ? named(before) : ''}
+            day={day}
             {...pick}
           />
         ) : (
@@ -72,21 +76,22 @@ export function Recurring({ bank }: { bank: Bank }) {
             heads={daily ? grid.slice(0, 7).map(weekday) : []}
             columns={daily ? 7 : settings.quarter}
             now={now.slice(0, grid[0]!.length)}
+            picked={day}
             {...pick}
             cells={grid.map((key) => {
-              const amount = sum(sent.filter((bill) => bill.day.startsWith(key)))
+              const amount = sum(spent.filter((bill) => bill.day.startsWith(key)))
               return {
                 key,
                 label: daily ? number(key) : month(`${key}-01`),
                 size: amount,
                 text: amount ? money(amount) : undefined,
-                due: owed(due.filter((bill) => bill.day.startsWith(key))),
+                due: owed(drawn.due.filter((bill) => bill.day.startsWith(key))),
                 outside: key < from.slice(0, key.length) || key > to.slice(0, key.length),
               }
             })}
           />
         )}
-        <Dates from={dated(from, to)} to={dated(to, from)} earlier={earlier} later={later} />
+        <Dates from={day ? `${weekday(day)} ${short(day)}` : dated(from, to)} to={day ? '' : dated(to, from)} earlier={earlier} later={later} />
       </Main>
       <Side bank={bank}>
         <List>

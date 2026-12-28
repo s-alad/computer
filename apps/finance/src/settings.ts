@@ -6,6 +6,7 @@ export const settings = {
   currency: 'USD',
   span: '1M',
   spans: {
+    '1D': { step: [1, 'day'], shown: [7, 'day'] },
     '1W': { step: [7, 'day'] },
     '1M': { step: [1, 'month'] },
     '3M': { step: [3, 'month'] },
@@ -13,7 +14,7 @@ export const settings = {
     '1Y': { step: [12, 'month'] },
     All: {},
   },
-  fine: { bars: 100, cells: 42 },
+  fine: { bars: 100, cells: 42, labels: 12, week: 7 },
   kinds: {
     depository: { label: 'Cash', owed: false },
     investment: { label: 'Investments', owed: false },
@@ -47,7 +48,7 @@ export const settings = {
   lenses: { Worth: 'worth', Spending: 'spending', Recurring: 'recurring' },
   quarter: 3,
   target: { months: 3 },
-  groups: { Category: 'category', Merchant: 'merchant', Day: 'day' },
+  views: { Category: 'category', Merchant: 'merchant', Date: 'day' },
   daily: { pattern: '0 22 * * *', timezone: 'UTC' },
   sorts: { money: 'Money', az: 'A–Z' },
   order: 'money',

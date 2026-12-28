@@ -11,7 +11,7 @@ declare global {
 export type Span = keyof typeof settings.spans
 type Unit = 'day' | 'month'
 
-const table: Record<Span, { step?: readonly [number, Unit]; start?: string }> = settings.spans
+const table: Record<Span, { step?: readonly [number, Unit]; shown?: readonly [number, Unit]; start?: string }> = settings.spans
 
 export const spans = Object.keys(table).map((name) => [name, name]) as [string, Span][]
 
@@ -38,17 +38,20 @@ const weekly = (day: string) => {
 }
 
 export function frame(span: Span, at: string, since = at, rolling = false) {
-  const { step, start } = table[span]
-  if (rolling && step && !start) return { from: move(move(at, -step[0], step[1]), 1, 'day'), to: at }
-  if (step?.[1] === 'day') return weekly(at)
-  const from = start ? `${at.slice(0, 4)}-01-01` : step ? move(first(at), 1 - step[0], 'month') : first(since)
+  const { step, shown = step, start } = table[span]
+  if (rolling && shown && !start) return { from: move(move(at, -shown[0], shown[1]), 1, 'day'), to: at }
+  if (shown?.[1] === 'day') return weekly(at)
+  const from = start ? `${at.slice(0, 4)}-01-01` : shown ? move(first(at), 1 - shown[0], 'month') : first(since)
   return { from, to: monthly(at).to }
 }
 
-export const shift = (span: Span, at: string, by: number) => {
-  const { step } = table[span]
-  return step && move(at, by * step[0], step[1])
+export const shift = (span: Span, at: string, by: number, whole = false) => {
+  const { step, shown = step } = table[span]
+  const [count, unit] = (whole ? shown : step) ?? []
+  return count && unit && move(at, by * count, unit)
 }
+
+export const single = (span: Span) => Boolean(table[span].shown)
 
 export const days = (from: string, to: string) =>
   Array.from({ length: (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1 }, (_, index) => move(from, index, 'day'))
@@ -62,6 +65,14 @@ export const slots = (from: string, to: string) => (days(from, to).length > sett
 
 export const cells = (from: string, to: string) =>
   days(from, to).length > settings.fine.cells ? months(from, to) : days(weekly(from).from, weekly(to).to)
+
+export function marks(keys: string[]) {
+  const { labels, cells, week } = settings.fine
+  if (keys[0]?.length !== today().length) return keys.flatMap((key, index) => (index % Math.ceil(keys.length / labels) ? [] : [{ index, label: month(`${key}-01`) }]))
+  if (keys.length <= week) return keys.map((key, index) => ({ index, label: weekday(key) }))
+  if (keys.length <= cells) return keys.flatMap((key, index) => (index % week ? [] : [{ index, label: number(key) }]))
+  return keys.flatMap((key, index) => (key.endsWith('-01') ? [{ index, label: month(key) }] : []))
+}
 
 export const dues = (next: string | null, to: string, every: readonly [number, Unit] | undefined, turn = 0): string[] => {
   const day = next && every ? move(next, turn * every[0], every[1]) : next
