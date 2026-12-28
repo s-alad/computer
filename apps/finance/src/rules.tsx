@@ -5,10 +5,10 @@ import { Fact } from '@salad/ui/fact'
 import { Field, Fields, Select, TextEdit } from '@salad/ui/field'
 import { Pill } from '@salad/ui/pill'
 import { parseResponse } from 'hono/client'
-import { useState } from 'react'
-import { api, useCategories, useCharges, useEdit, useTargets } from './client'
-import { monthly, move, short, titled, today } from './dates'
-import { label, sentence, sides, sum, type Charge, type Stream } from './flows'
+import { useState, type ReactNode } from 'react'
+import { api, useCharges, useEdit, useTargets } from './client'
+import { monthly, move, short, today } from './dates'
+import { bunch, label, moved, sentence, sides, sum, type Charge, type Stream } from './flows'
 import { Form, Remove, Stack, Total, Value } from './form'
 import { Entry, Group, Mask, Section } from './list'
 import { useLogo } from './logo'
@@ -21,30 +21,71 @@ const Name = ({ value, hint, save }: { value: string | null; hint: string; save:
   </Field>
 )
 
-export function Rule({ rows, heading, merchant, back, show }: { rows: Charge[]; heading: string; merchant: boolean; back: (() => void) | undefined; show: (id: string) => void }) {
-  const [first] = rows
-  const categories = useCategories().data ?? []
-  const ruled = merchant && rows.every((row) => row.group === row.merchant)
+type Edit = { category?: string | null; counted?: boolean | null; label?: string }
+
+export function Rule({
+  rows,
+  heading,
+  categories,
+  title,
+  back,
+  show,
+  children,
+}: {
+  rows: Charge[]
+  heading: string
+  categories: string[]
+  title?: string
+  back?: (() => void) | undefined
+  show?: (id: string) => void
+  children?: ReactNode
+}) {
+  const first = rows[0]!
+  const ids = rows.map(({ id }) => id)
+  const whole = show !== undefined
+  const named = first.group !== first.merchant
+  const ruled = whole && !named && rows.every(({ own }) => own.category === null && own.counted === null)
   const edit = useEdit('charges')
+  const put = (of: string | string[], rule: Edit) => parseResponse(api.charges.$put({ json: { of, ...rule } }))
   const drawn = rows.find(({ site }) => site)
-  const logo = useLogo({ id: first?.group ?? '', name: first?.name ?? '', site: drawn?.site, image: drawn?.image, list: 'charges' })
-  if (!first) return null
+  const logo = useLogo({
+    id: first.group,
+    name: first.name,
+    site: drawn?.site,
+    image: drawn?.image,
+    list: 'charges',
+    adopt: !whole && !named && first.merchant === first.memo && ((label) => put(ids, { label })),
+  })
   if (logo.search) return logo.search
 
-  const put = (rule: (row: Charge) => { category?: string; counted?: boolean; label?: string }) => () =>
-    ruled
-      ? parseResponse(api.merchants.$put({ json: { id: first.merchant, ...rule(first) } }))
-      : Promise.all(rows.map((row) => parseResponse(api.charges.$put({ json: { id: row.id, ...rule(row) } }))))
+  const save = (rule: Edit, old: (row: Charge) => Edit) => {
+    if (ruled) {
+      const put = (rule: Edit) => () => parseResponse(api.merchants.$put({ json: { id: first.merchant, ...rule } }))
+      return edit(put(rule), put(old(first)))
+    }
+    if (whole && named) {
+      const changed = { ids }
+      const run = async () => {
+        changed.ids = await put(first.group, rule)
+      }
+      return edit(run, () => put(changed.ids, old(first)))
+    }
+    const undo = () => Promise.all(bunch(rows, (row) => JSON.stringify(old(row))).map(({ rows: same }) => put(same.map(({ id }) => id), old(same[0]!))))
+    return edit(() => put(ids, rule), undo)
+  }
 
   return (
     <>
-      <Heading title={first.name} back={back} />
+      <Heading title={title ?? first.name} back={back} />
       <Stack>
-        {!merchant && <Name value={first.label} hint={first.memo ?? first.name} save={(label) => edit(put(() => ({ label })), put(({ label }) => ({ label: label ?? '' })))} />}
+        <Name value={first.label} hint={(first.label && first.memo) || first.name} save={(label) => save({ label }, ({ label }) => ({ label: label ?? '' }))} />
         {logo.field}
         <Field label="Category">
-          <Select value={first.category} onChange={({ target: { value: category } }) => edit(put(() => ({ category })), put(({ category }) => ({ category })))}>
-            {[...new Set([first.category, ...categories])].map((name) => (
+          <Select
+            value={first.category}
+            onChange={({ target: { value: category } }) => save({ category, counted: !moved(category) }, ({ own, category, counted }) => (ruled ? { category, counted } : own))}
+          >
+            {[...new Set([first.category, ...categories, settings.income])].map((name) => (
               <option key={name} value={name}>
                 {sentence(name)}
               </option>
@@ -59,17 +100,18 @@ export function Rule({ rows, heading, merchant, back, show }: { rows: Charge[]; 
               { key: 'false', label: 'Not counted' },
             ]}
             value={String(first.counted)}
-            change={(key) => edit(put(() => ({ counted: key === 'true' })), put(({ counted }) => ({ counted })))}
+            change={(key) => save({ counted: key === 'true' }, ({ own, counted }) => ({ counted: ruled ? counted : own.counted }))}
           />
         </Fields>
-        <Section name={merchant ? heading : titled({ from: first.day, to: first.day })} amount={sum(rows)}>
+        <Section name={heading} amount={sum(rows)}>
           <Group>
             {rows.map((row) => (
-              <Entry key={row.id} row={row} card={!merchant} pick={merchant ? () => show(row.id) : undefined} />
+              <Entry key={row.id} row={row} card={!whole && !title} pick={show && (() => show(row.id))} />
             ))}
           </Group>
         </Section>
       </Stack>
+      {children}
     </>
   )
 }

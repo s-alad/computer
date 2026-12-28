@@ -28,6 +28,23 @@ export const bunch = <Row extends Sized>(rows: Row[], key: (row: Row) => string)
 
 export const label = (name: string) => name.replaceAll('_', ' ')
 
+export const moved = (category: string) => settings.uncounted.categories.some((name) => name === category)
+
+export function piles(rows: Charge[]) {
+  const runs = rows
+    .toSorted((a, b) => a.amount - b.amount)
+    .reduce<Charge[][]>((runs, row) => {
+      const last = runs.at(-1)
+      return last && row.amount <= last.at(-1)!.amount * settings.near ? [...runs.slice(0, -1), [...last, row]] : [...runs, [row]]
+    }, [])
+  const similar = runs.flatMap((run) => {
+    const same = run.map(({ amount }) => run.filter((row) => row.amount === amount)).toSorted((a, b) => b.length - a.length)[0]!
+    if (same.length > run.length / 2) return same.length > 1 ? [same] : []
+    return run.length > 2 ? [run] : []
+  })
+  return similar.map((pile) => rows.filter((row) => pile.includes(row))).toSorted((a, b) => rows.indexOf(a[0]!) - rows.indexOf(b[0]!))
+}
+
 export const sentence = (name: string) => label(name).charAt(0) + label(name).slice(1).toLowerCase()
 
 export function sides(rows: Charge[]) {

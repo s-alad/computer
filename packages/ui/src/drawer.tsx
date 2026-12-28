@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { Button } from './button'
 import { Icon } from './icon'
 import { looks, text } from './styles'
-import { colors, heights, lights, motion, panel, screens, space } from './tokens.stylex'
+import { colors, heights, lights, lines, motion, panel, screens, space } from './tokens.stylex'
 
 type Props = { side?: 'left' | 'right'; open: boolean; close: () => void; style?: stylex.StyleXStyles; children: ReactNode }
 
@@ -20,7 +20,7 @@ export function Drawer({ side = 'right', open, close, style, children }: Props) 
           <Base.Backdrop {...stylex.props(styles.cover, styles.backdrop)} />
           <Base.Viewport {...stylex.props(styles.cover, styles.viewport)}>
             <Base.Popup {...stylex.props(styles.popup, edge !== 'down' && styles.panel, styles[edge], style)}>
-              <Base.Content>{children}</Base.Content>
+              <Base.Content {...stylex.props(styles.content)}>{children}</Base.Content>
             </Base.Popup>
           </Base.Viewport>
         </Base.Portal>
@@ -43,6 +43,8 @@ export const Heading = ({ title, back }: { title: string; back?: (() => void) | 
     )}
   </div>
 )
+
+export const Foot = ({ children }: { children: ReactNode }) => <div {...stylex.props(styles.foot)}>{children}</div>
 
 const styles = stylex.create({
   cover: {
@@ -68,6 +70,8 @@ const styles = stylex.create({
   popup: {
     backgroundColor: colors.ground,
     color: colors.ink,
+    display: 'flex',
+    flexDirection: 'column',
     boxSizing: 'border-box',
     width: '100%',
     overflowY: 'auto',
@@ -76,6 +80,25 @@ const styles = stylex.create({
     transitionProperty: 'transform',
     transitionDuration: { default: motion.speed, ':is([data-swiping])': '0ms' },
     transitionTimingFunction: motion.ease,
+  },
+  content: {
+    display: 'flex',
+    flexDirection: 'column',
+    flexGrow: 1,
+    flexShrink: 0,
+  },
+  foot: {
+    position: 'sticky',
+    bottom: `calc(-1 * ${space.huge})`,
+    display: 'grid',
+    marginTop: 'auto',
+    marginInline: { default: `calc(-1 * ${space.huge})`, [screens.phone]: `calc(-1 * ${space.wide})` },
+    marginBottom: `calc(-1 * ${space.huge})`,
+    paddingInline: { default: space.huge, [screens.phone]: space.wide },
+    paddingTop: space.large,
+    paddingBottom: space.wide,
+    backgroundColor: colors.ground,
+    boxShadow: { default: lights.foot, [screens.phone]: `inset 0 ${lines.thin} 0 ${colors.strong}` },
   },
   heading: {
     display: 'flex',

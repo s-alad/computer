@@ -1,17 +1,18 @@
 import * as stylex from '@stylexjs/stylex'
 import { Button } from '@salad/ui/button'
 import { Choice } from '@salad/ui/choice'
-import { Drawer } from '@salad/ui/drawer'
+import { Drawer, Foot } from '@salad/ui/drawer'
 import { Box, Input } from '@salad/ui/field'
 import { Icon } from '@salad/ui/icon'
 import { Pill } from '@salad/ui/pill'
 import { looks, text, tones } from '@salad/ui/styles'
 import { colors, heights, lines, screens, space } from '@salad/ui/tokens.stylex'
 import { useState } from 'react'
-import { useCharges, useStreams, useTargets } from './client'
+import { useCategories, useCharges, useStreams, useTargets } from './client'
 import { days, monthly, short, slots, titled, weekday } from './dates'
 import { bills, bunch, each, label, running, sides, sum, type Charge } from './flows'
 import { Bar, Group, List, Mask, Money, Pending, Row, Section, Track } from './list'
+import { Manage } from './manage'
 import { money } from './money'
 import { Flows } from './picture'
 import { route, useGo, usePeriod } from './route'
@@ -20,7 +21,7 @@ import { settings } from './settings'
 import { Change, Time } from './time'
 import { type Bank, Chip, Chips, Head, Main, Pinned, Side, Sort, Sorting, Tools } from './view'
 
-type Open = { kind: 'target' | 'merchant' | 'charge'; id?: string; back?: Open | undefined }
+type Open = { kind: 'target' | 'merchant' | 'charge' | 'manage'; ids: string[]; from?: { group: string; ids: string[] } | undefined }
 
 const { Category } = settings.views
 
@@ -49,6 +50,7 @@ export function Spending({ bank }: { bank: Bank }) {
   const older = sides(useCharges((before ?? { from }).from, (before ?? { to }).to).data ?? []).out
   const budgeted = sides(useCharges(billed.from, billed.to).data ?? []).out
   const streams = useStreams().data ?? []
+  const categories = useCategories().data ?? []
   const targets = goals?.targets ?? []
   const all = sides(charges)
   const category = all.out.some((row) => row.category === search.category) ? search.category : undefined
@@ -71,8 +73,10 @@ export function Spending({ bank }: { bank: Bank }) {
   }
   const found = (rows: Charge[]) => (find ? rows.filter(({ name }) => name.toLowerCase().includes(find.toLowerCase())) : rows)
   const close = () => setPanel((panel) => ({ ...panel, open: false }))
-  const { kind: showing, id: chosen, back } = panel.view ?? {}
-  const rows = [...all.out, ...all.in, ...all.moved]
+  const show = (kind: Open['kind'], ids: string[] = [], from?: Open['from']) => setPanel({ open: true, view: { kind, ids, from } })
+  const { kind: showing, ids: chosen = [], from: origin } = panel.view ?? {}
+  const sided = [...all.out, ...all.in, ...all.moved]
+  const shown = chosen.flatMap((id) => sided.find((row) => row.id === id) ?? [])
 
   return (
     <>
@@ -109,7 +113,7 @@ export function Spending({ bank }: { bank: Bank }) {
               budget={budget}
               left={left}
               daily={!category && billed.to >= now && left > 0 ? left / days(now, billed.to).length : undefined}
-              set={() => setPanel({ open: true, view: { kind: 'target' } })}
+              set={() => show('target')}
             />
             <Sort open={sorting} toggle={() => setSorting(!sorting)} />
           </Tools>
@@ -142,19 +146,35 @@ export function Spending({ bank }: { bank: Bank }) {
           flip={(key, open) => setOpens({ ...opens, [key]: !open })}
           used={(key) => (day || goal(key) === undefined ? undefined : sum(budgeted.filter((row) => row.category === key)) / goal(key)!)}
           focus={(key) => go({ category: key === category ? undefined : key })}
-          show={(kind, id) => setPanel({ open: true, view: { kind, id } })}
+          show={show}
         />
       </Side>
       <Drawer open={panel.open} close={close}>
         {showing === 'target' && <Target key={category} category={category} goal={budget} close={close} />}
-        {showing && showing !== 'target' && (
-          <Rule
-            key={chosen}
-            merchant={showing === 'merchant'}
+        {showing === 'charge' &&
+          shown.map((row) => {
+            const rest = origin?.ids.filter((id) => id !== row.id || row.group === origin.group) ?? []
+            return <Rule key={row.id} heading={titled({ from: row.day, to: row.day })} categories={categories} rows={[row]} back={rest.length ? () => show('merchant', rest) : undefined} />
+          })}
+        {showing === 'merchant' && shown.length > 0 && (
+          <Rule key={chosen[0]} heading={titled({ from, to })} categories={categories} rows={shown} show={(id) => show('charge', [id], { group: shown[0]!.group, ids: chosen })}>
+            {shown.length > 1 && (
+              <Foot>
+                <Button look="line" onClick={() => show('manage', chosen)}>
+                  Manage
+                </Button>
+              </Foot>
+            )}
+          </Rule>
+        )}
+        {showing === 'manage' && (
+          <Manage
+            key={chosen[0]}
             heading={titled({ from, to })}
-            rows={rows.filter((row) => (showing === 'merchant' ? row.group : row.id) === chosen)}
-            back={back && rows.some(({ group }) => group === back.id) ? () => setPanel({ open: true, view: back }) : undefined}
-            show={(id) => setPanel({ open: true, view: { kind: 'charge', id, back: panel.view } })}
+            categories={categories}
+            rows={shown}
+            back={(ids) => show('merchant', ids)}
+            close={close}
           />
         )}
       </Drawer>
@@ -221,7 +241,7 @@ function Ledger({
   flip: (key: string, open: boolean) => void
   used: (key: string) => number | undefined
   focus: (key: string) => void
-  show: (kind: 'merchant' | 'charge', id: string) => void
+  show: (kind: 'merchant' | 'charge', ids: string[]) => void
 }) {
   const shops = (kind: Kind, found: Charge[]) =>
     bunch(found, (row) => row.group).map(({ key, rows: [first, ...more], amount }) => (
@@ -233,7 +253,7 @@ function Ledger({
         digits={!more.length && card(first!)}
         amount={amount}
         tone={!more.length && first!.pending ? 'quiet' : kind.row}
-        pick={() => show('merchant', key)}
+        pick={() => show('merchant', [first!, ...more].map(({ id }) => id))}
       />
     ))
   const lists = {
@@ -274,7 +294,7 @@ function Ledger({
                 digits={card(row)}
                 amount={row.amount}
                 tone={row.pending ? 'quiet' : kind.charge}
-                pick={() => show('charge', row.id)}
+                pick={() => show('charge', [row.id])}
               />
             ))}
           </Group>

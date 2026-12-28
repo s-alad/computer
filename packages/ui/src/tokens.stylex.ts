@@ -25,6 +25,7 @@ export const lights = stylex.defineVars({
   tint: 'color-mix(in srgb, currentColor 16%, transparent)',
   left: `inset -1px 0 0 ${colors.lit}, inset -18px 0 36px -18px ${colors.strong}, 40px 0 80px ${colors.cover}`,
   right: `inset 1px 0 0 ${colors.lit}, inset 18px 0 36px -18px ${colors.strong}, -40px 0 80px ${colors.cover}`,
+  foot: `inset 0 1px 0 ${colors.strong}, inset 1px 0 0 ${colors.lit}, inset 18px 0 36px -18px ${colors.strong}`,
   down: `inset 0 1px 0 ${colors.lit}, inset 0 18px 36px -18px ${colors.strong}, 0 -40px 80px ${colors.cover}`,
 })
 

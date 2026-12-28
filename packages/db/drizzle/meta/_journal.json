@@ -134,6 +134,13 @@
       "when": 1798446695854,
       "tag": "0018_image",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798449684509,
+      "tag": "0019_rename",
+      "breakpoints": true
     }
   ]
 }

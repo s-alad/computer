@@ -87,6 +87,7 @@ export const merchant = finance.table(
     id: text('id').notNull(),
     category: text('category'),
     counted: boolean('counted'),
+    label: text('label'),
   },
   (table) => [primaryKey({ columns: [table.owner, table.id] }), own()],
 )

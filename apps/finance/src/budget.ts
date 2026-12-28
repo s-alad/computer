@@ -1,7 +1,7 @@
 import { zValidator } from '@hono/zod-validator'
 import { open } from '@salad/auth/seal'
 import { account, connection, image, logo, merchant, stream, target, transaction } from '@salad/db/finance'
-import { and, between, desc, eq, inArray, isNotNull, min, notInArray, or, sql, within, type SQLWrapper, type Tx } from '@salad/db/index'
+import { and, between, desc, eq, inArray, isNotNull, max, min, notInArray, or, sql, within, type SQLWrapper, type Tx } from '@salad/db/index'
 import { log } from '@salad/log/server'
 import { Hono } from 'hono'
 import type { JwtVariables } from 'hono/jwt'
@@ -26,6 +26,36 @@ const given = ({ website, counterparties }: Plaid.Transaction) => (website ?? co
 
 const payee = (charge: Plaid.Transaction) => charge.merchant_entity_id ?? charge.merchant_name ?? charge.name
 
+const called = sql<string | null>`coalesce(${transaction.label}, (select named.label from ${stream} as named where ${transaction.id} = any(named.charges) and named.label is not null limit 1))`
+
+const habits = (tx: Tx) =>
+  tx
+    .select({
+      account: account.plaid,
+      merchant: transaction.merchant,
+      came: sql<boolean>`${transaction.amount} < 0`.as('came'),
+      low: sql`min(abs(${transaction.amount}))`.mapWith(Number),
+      high: sql`max(abs(${transaction.amount}))`.mapWith(Number),
+      label: called.as('called'),
+      category: transaction.category,
+      counted: transaction.counted,
+    })
+    .from(transaction)
+    .innerJoin(account, eq(account.id, transaction.account))
+    .where(and(eq(transaction.merchant, transaction.memo), or(isNotNull(called), isNotNull(transaction.category))))
+    .groupBy(account.plaid, transaction.merchant, sql`came`, sql`called`, transaction.category, transaction.counted)
+    .having(sql`count(*) > 1`)
+    .orderBy(desc(max(transaction.day)))
+
+const follow = (known: Awaited<ReturnType<typeof habits>>, charge: Plaid.Transaction) =>
+  known
+    .filter((habit) => habit.account === charge.account_id && habit.merchant === payee(charge) && habit.came === charge.amount < 0)
+    .filter(({ low, high }) => {
+      const room = low === high ? 1 : settings.near
+      return Math.abs(charge.amount) >= low / room && Math.abs(charge.amount) <= high * room
+    })
+    .map(({ label, category, counted }) => ({ label, category, counted }))[0]
+
 async function charges(plaid: PlaidClient, owner: string, { id, token, cursor }: Bank) {
   const read = await pages(plaid, await open(token!), cursor)
   const found = [...new Map(read.flatMap(({ added, modified }) => [...added, ...modified]).map((charge) => [charge.transaction_id, charge])).values()]
@@ -42,15 +72,16 @@ async function charges(plaid: PlaidClient, owner: string, { id, token, cursor }:
     await fill(tx, sites)
     const accounts = await held(tx, id)
     const corrected = await tx
-      .select({ id: transaction.id, category: transaction.category, counted: transaction.counted })
+      .select({ id: transaction.id, category: transaction.category, counted: transaction.counted, label: transaction.label })
       .from(transaction)
       .where(inArray(transaction.id, found.flatMap(({ pending_transaction_id: pending }) => pending ?? [])))
     const kept = new Map(corrected.map(({ id, ...mine }) => [id, mine]))
+    const known = await habits(tx)
     const rows = found.flatMap((charge) => {
       const mine = accounts.get(charge.account_id)
       if (!mine) return []
       return {
-        ...kept.get(charge.pending_transaction_id ?? ''),
+        ...(kept.get(charge.pending_transaction_id ?? '') ?? follow(known, charge)),
         id: charge.transaction_id,
         owner,
         account: mine,
@@ -113,8 +144,6 @@ export async function track(plaid: PlaidClient, owner: string) {
   await within(owner, (tx) => Promise.all(read.flatMap((result) => (result.status === 'fulfilled' ? [result.value(tx)] : []))))
 }
 
-const called = sql<string | null>`coalesce(${transaction.label}, (select named.label from ${stream} as named where ${transaction.id} = any(named.charges) and named.label is not null limit 1))`
-
 const paid = sql<string>`coalesce((select ${transaction.merchant} from ${transaction} where ${transaction.id} = any(${stream.charges}) limit 1), ${stream.id})`
 
 const site = (label: SQLWrapper, merchant = label) =>
@@ -123,8 +152,8 @@ const site = (label: SQLWrapper, merchant = label) =>
 const drawn = (label: SQLWrapper, merchant = label) =>
   sql<string | null>`(select ${image.id} from ${image} where ${image.source} = ${site(label, merchant)})`
 
-const rule = z.object({ id: z.string(), category: z.string().optional(), counted: z.boolean().optional() })
 const named = z.string().trim().max(settings.name.long).optional()
+const rule = z.object({ category: z.string().nullish(), counted: z.boolean().nullish(), label: named })
 
 export const budget = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
   .get('/charges', zValidator('query', z.object({ from: z.iso.date(), to: z.iso.date() })), async (c) => {
@@ -149,6 +178,8 @@ export const budget = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
           detail: sql<string | null>`substr(${transaction.fine}, length(${transaction.broad}) + 2)`,
           category: sql<string>`coalesce(${transaction.category}, ${merchant.category}, ${transaction.broad}, ${settings.uncategorized})`,
           counted: sql<boolean>`coalesce(${transaction.counted}, ${merchant.counted}, (${moved}) is not true)`,
+          own: { category: transaction.category, counted: transaction.counted },
+          given: merchant.label,
           label: called,
         })
         .from(transaction)
@@ -159,29 +190,46 @@ export const budget = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
         .orderBy(desc(transaction.day), desc(transaction.amount)),
     )
     return c.json(
-      rows.map((row) => ({ ...row, name: row.label ?? row.name, group: row.label ?? row.merchant })),
+      rows.map(({ given, ...row }) => ({ ...row, name: row.label ?? given ?? row.name, group: row.label ?? row.merchant, label: row.label ?? given })),
     )
   })
-  .put('/charges', zValidator('json', rule.extend({ label: named })), async (c) => {
-    const { id, label, ...mine } = c.req.valid('json')
-    await within(c.get('jwtPayload').sub, async (tx) => {
-      if (Object.keys(mine).length) await tx.update(transaction).set(mine).where(eq(transaction.id, id))
-      if (label === undefined) return
-      const streams = await tx
-        .update(stream)
-        .set({ label: label || null })
-        .where(sql`${id} = any(${stream.charges})`)
-        .returning({ id: stream.id })
+  .put('/charges', zValidator('json', rule.extend({ of: z.union([z.array(z.string()), z.string()]) })), async (c) => {
+    const { of, label, ...mine } = c.req.valid('json')
+    const changed = await within(c.get('jwtPayload').sub, async (tx) => {
+      const picked = await tx
+        .select({ id: transaction.id, name: called })
+        .from(transaction)
+        .innerJoin(account, eq(account.id, transaction.account))
+        .where(Array.isArray(of) ? inArray(transaction.id, of) : eq(called, of))
+      const ids = picked.map(({ id }) => id)
+      const [old, ...others] = new Set(picked.map(({ name }) => name))
+      if (label !== undefined) await tx.update(stream).set({ label: label || null }).where(sql`${stream.charges} && ${sql.param(ids)}`)
       await tx
         .update(transaction)
-        .set({ label: streams.length ? null : label || null })
-        .where(eq(transaction.id, id))
+        .set({
+          ...mine,
+          ...(label !== undefined && { label: sql`case when exists (select from ${stream} where ${transaction.id} = any(${stream.charges})) then null else ${label || null} end` }),
+        })
+        .where(inArray(transaction.id, ids))
+      if (label && old && !others.length)
+        await tx
+          .update(logo)
+          .set({ id: label })
+          .where(
+            and(
+              eq(logo.id, old),
+              sql`not exists (select from ${logo} as taken where taken.id = ${label})`,
+              sql`not exists (select from ${transaction} where ${called} = ${old})`,
+            ),
+          )
+      return ids
     })
-    return c.body(null, 204)
+    return c.json(changed)
   })
-  .put('/merchants', zValidator('json', rule), async (c) => {
+  .put('/merchants', zValidator('json', rule.extend({ id: z.string() })), async (c) => {
     const owner = c.get('jwtPayload').sub
-    const { id, ...mine } = c.req.valid('json')
+    const { id, label, ...rest } = c.req.valid('json')
+    const mine = { ...rest, ...(label !== undefined && { label: label || null }) }
     await within(owner, (tx) =>
       tx
         .insert(merchant)
@@ -202,7 +250,7 @@ export const budget = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
         tx
           .select({
             id: stream.id,
-            name: sql<string>`coalesce(${stream.label}, ${stream.name})`,
+            name: sql<string>`coalesce(${stream.label}, (select ${merchant.label} from ${merchant} where ${merchant.id} = ${paid}), ${stream.name})`,
             label: stream.label,
             frequency: stream.frequency,
             last: stream.last,
@@ -228,12 +276,14 @@ export const budget = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
   )
   .put('/streams', zValidator('json', z.object({ id: z.string(), hidden: z.boolean().optional(), label: named })), async (c) => {
     const { id, hidden, label } = c.req.valid('json')
-    await within(c.get('jwtPayload').sub, (tx) =>
-      tx
+    await within(c.get('jwtPayload').sub, async (tx) => {
+      const [changed] = await tx
         .update(stream)
         .set({ ...(hidden !== undefined && { hidden }), ...(label !== undefined && { label: label || null }) })
-        .where(eq(stream.id, id)),
-    )
+        .where(eq(stream.id, id))
+        .returning({ charges: stream.charges })
+      if (label !== undefined) await tx.update(transaction).set({ label: null }).where(inArray(transaction.id, changed?.charges ?? []))
+    })
     return c.body(null, 204)
   })
   .get('/targets', async (c) =>

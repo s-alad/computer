@@ -33,6 +33,7 @@ export const settings = {
     page: 500,
   },
   name: { long: 60 },
+  near: 1.2,
   uncounted: {
     categories: ['TRANSFER_IN', 'TRANSFER_OUT', 'LOAN_DISBURSEMENTS', 'LOAN_PAYMENTS_CREDIT_CARD_PAYMENT'],
     accounts: ['loan'] satisfies Plaid.AccountType[],
