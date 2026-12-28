@@ -62,7 +62,7 @@ export function Spending({ bank }: { bank: Bank }) {
   const past = before ? running(each(scoped(older), slots(before.from, before.to))) : []
   const prior = past[Math.min(reach, past.length) - 1] ?? 0
   const pick = (key: string) => {
-    if (key.length < now.length) return go({ span: settings.span, at: `${key}-01` })
+    if (key.length < now.length) return go({ span: settings.span, at: monthly(`${key}-01`).to })
     return single ? go({ at: key }) : go({ day: key === day ? undefined : key })
   }
   const found = (rows: Charge[]) => (find ? rows.filter(({ name }) => name.toLowerCase().includes(find.toLowerCase())) : rows)

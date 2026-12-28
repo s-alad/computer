@@ -31,10 +31,11 @@ export function useCalendar() {
 }
 
 export function usePeriod(since?: string | null) {
-  const { span = settings.span, at = today() } = route.useSearch()
+  const now = today()
+  const { span = settings.span, at: asked = now } = route.useSearch()
+  const at = [since ?? '', asked, now].toSorted()[1]!
   const [rolling, roll] = useKept('rolling')
   const go = useGo()
-  const now = today()
   const { from, to } = frame(span, at, since ?? now, rolling)
   const day = single(span) ? at : undefined
   const back = shift(span, at, -1)
@@ -48,7 +49,7 @@ export function usePeriod(since?: string | null) {
     to,
     day,
     before: prior ? frame(span, prior, prior, rolling) : undefined,
-    pick: (span: Span) => go({ span }),
+    pick: (span: Span) => go({ span, at: undefined }),
     earlier: back && (day ?? from) > (since ?? now) ? () => go({ at: back }) : undefined,
     later: back && (day ?? to) < now ? () => go({ at: shift(span, at, 1) }) : undefined,
   }

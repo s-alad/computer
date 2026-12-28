@@ -2,7 +2,7 @@ import * as stylex from '@stylexjs/stylex'
 import { Drawer } from '@salad/ui/drawer'
 import { useState } from 'react'
 import { useStreams, useTargets } from './client'
-import { cells, dated, month, named, number, short, slots, spans, weekday } from './dates'
+import { cells, dated, month, monthly, named, number, short, slots, spans, weekday } from './dates'
 import { bills, bunch, each, label, owed, running, sum, type Stream } from './flows'
 import { Group, List, Row, Section } from './list'
 import { money } from './money'
@@ -37,7 +37,7 @@ export function Recurring({ bank }: { bank: Bank }) {
   const total = sum([...sent, ...coming])
   const edge = [now, ...spent.map(({ day }) => day)].toSorted().at(-1)!
   const reach = keys.filter((key) => key <= edge.slice(0, key.length)).length
-  const pick = (!daily || day) && { pick: (key: string) => go(daily ? { at: key } : { span: settings.span, at: `${key}-01` }) }
+  const pick = (!daily || day) && { pick: (key: string) => go(daily ? { at: key } : { span: settings.span, at: monthly(`${key}-01`).to }) }
   const open = (stream: Stream) => () => setPanel({ open: true, stream })
   const about = ({ frequency, last, average }: Stream) => (
     <>

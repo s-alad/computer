@@ -53,7 +53,7 @@ export function History({ points, read, pick: choose }: { points: Point[]; read:
           heads={daily ? grid.slice(0, 7).map(weekday) : []}
           columns={daily ? 7 : settings.quarter}
           now={now.slice(0, grid[0]!.length)}
-          {...(!daily && { pick: (key: string) => go({ span: settings.span, at: `${key}-01` }) })}
+          {...(!daily && { pick: (key: string) => go({ span: settings.span, at: monthly(`${key}-01`).to }) })}
           cells={grid.map((key) => {
             const [start, end] = daily ? [key, key] : [`${key}-01`, monthly(`${key}-01`).to]
             const [before, after] = [valued(move(start, -1, 'day')), start > now ? undefined : valued(end)]

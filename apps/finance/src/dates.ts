@@ -39,10 +39,10 @@ const weekly = (day: string) => {
 
 export function frame(span: Span, at: string, since = at, rolling = false) {
   const { step, shown = step, start } = table[span]
-  if (rolling && shown && !start) return { from: move(move(at, -shown[0], shown[1]), 1, 'day'), to: at }
-  if (shown?.[1] === 'day') return weekly(at)
-  const from = start ? `${at.slice(0, 4)}-01-01` : shown ? move(first(at), 1 - shown[0], 'month') : first(since)
-  return { from, to: monthly(at).to }
+  if (!shown) return { from: first(since), to: monthly(today()).to }
+  if (rolling && !start) return { from: move(move(at, -shown[0], shown[1]), 1, 'day'), to: at }
+  if (shown[1] === 'day') return weekly(at)
+  return { from: start ? `${at.slice(0, 4)}-01-01` : move(first(at), 1 - shown[0], 'month'), to: monthly(at).to }
 }
 
 export const shift = (span: Span, at: string, by: number, whole = false) => {
