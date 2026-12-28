@@ -1,206 +1,82 @@
-import * as stylex from '@stylexjs/stylex'
-import { fonts } from '@salad/fonts/fonts.stylex'
-import { Chart, level } from '@salad/ui/chart'
-import { Window } from '@salad/ui/window'
-import { useState } from 'react'
-import { compact, currency } from './money'
+import { Chart, fit, level } from '@salad/ui/chart'
+import { use, useState } from 'react'
+import { useCharges } from './client'
+import { days, frame, move, number, short, today, weekday } from './dates'
+import { each, sides } from './flows'
+import { compact, money, Veil } from './money'
+import { Calendar, Change, Dates, Frame, Layer, Mark, Picture, Strip, Tabs, Tag, Toggle, Under } from './picture'
 import { settings } from './settings'
-import { chosen, colors } from './theme.stylex'
+import { lines, tags } from './theme.stylex'
+import { route, useGo } from './route'
 
 type Point = { day: string; amount: number }
 
-const date = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' })
+const signed = (amount: number) => `${amount < 0 ? '−' : '+'}${money(Math.abs(amount))}`
 
-const short = (day: string) => {
-  const parts = date.formatToParts(new Date(day))
-  return ['day', 'month'].map((type) => parts.find((part) => part.type === type)?.value).join(' ')
-}
-
-export function History({ points, hidden }: { points: Point[]; hidden: boolean }) {
+export function History({ points }: { points: Point[] }) {
+  const { hidden } = use(Veil)
+  const { calendar, at = today() } = route.useSearch()
+  const picture = calendar ? 'calendar' : 'line'
+  const go = useGo()
   const [range, setRange] = useState<string>(settings.range)
-  const days = settings.ranges[range]
-  const year = points.at(-1)?.day.slice(0, 4)
-  const shown = days === undefined ? points.filter(({ day }) => day.slice(0, 4) === year) : points.slice(-(days + 1))
-  const values = shown.map(({ amount }) => amount)
+  const span = settings.ranges[range]
+  const last = points.at(-1)!.day
+  const lined = span === undefined ? points.filter(({ day }) => day.slice(0, 4) === last.slice(0, 4)) : points.slice(-(span + 1))
+  const { from, to } = picture === 'line' ? { from: lined[0]!.day, to: last } : frame('month', at)
+  const charges = sides(useCharges(from, to).data ?? [])
+  const values = lined.map(({ amount }) => amount)
   const first = values[0] ?? 0
   const change = (values.at(-1) ?? 0) - first
-  const high = values.indexOf(Math.max(...values))
-  const low = values.indexOf(Math.min(...values))
+  const domain = fit(values)
+  const spot = (index: number, shift: string) => ({
+    left: `clamp(0px, calc(${((index + 0.5) / values.length) * 100}% - ${tags.centre}), calc(100% - ${tags.room}))`,
+    top: `calc(${level(domain, values[index]!) * 100}% + ${shift})`,
+  })
+  const [high, low] = [values.indexOf(Math.max(...values)), values.indexOf(Math.min(...values))]
+  const keys = days(from, to)
+  const [came, went] = [each(charges.in, keys), each(charges.out, keys)]
+  const worth = new Map(points.map(({ day, amount }) => [day, amount]))
+  const grid = days(frame('week', from).from, frame('week', to).to)
 
   return (
     <>
-      <div {...stylex.props(styles.top)}>
-        <p {...stylex.props(styles.figures, styles.change)}>
-          <span {...stylex.props(styles.tone, change < 0 && styles.down)}>
-            <svg viewBox="0 0 10 10" width="9" height="9" {...stylex.props(change < 0 && styles.flip)}>
-              <path d="M5 1l4.5 8h-9z" fill="currentColor" />
-            </svg>
-            {!hidden && currency.format(Math.abs(change))}
-          </span>
-          <span {...stylex.props(styles.tone, change < 0 && styles.down)}>
-            {change < 0 ? '−' : '+'}
-            {(first ? Math.abs(change / first) * 100 : 0).toFixed(2)}%
-          </span>
-        </p>
-        <nav {...stylex.props(styles.ranges)}>
-          {Object.keys(settings.ranges).map((name) => (
-            <button key={name} onClick={() => setRange(name)} {...stylex.props(styles.label, styles.tab, name === range && styles.on)}>
-              {name}
-            </button>
-          ))}
-        </nav>
-      </div>
-      <div {...stylex.props(styles.frame)}>
-        <Window style={styles.plot}>
-          <Chart values={values} />
-        </Window>
-        {[25, 50, 75].map((top) => (
-          <i key={top} {...stylex.props(styles.rule, styles.at(`${top}%`))} />
-        ))}
-        <i {...stylex.props(styles.cross, styles.left)} />
-        <i {...stylex.props(styles.cross, styles.right)} />
-        {!hidden &&
-          high !== low &&
-          [
-            { index: high, shift: '-20px' },
-            { index: low, shift: '12px' },
-          ].map(({ index, shift }) => (
-            <span
-              key={shift}
-              {...stylex.props(
-                styles.figures,
-                styles.extreme,
-                styles.spot(`${((index + 0.5) / values.length) * 100}%`, `${level(values, values[index]!) * 100}%`, shift),
-              )}
-            >
-              {compact.format(values[index]!).replace('-', '−')}
-            </span>
-          ))}
-        <i {...stylex.props(styles.now, styles.at(`${level(values, values.at(-1)!) * 100}%`))} />
-      </div>
-      <p {...stylex.props(styles.label, styles.dates)}>
-        <span>{short(shown[0]!.day)}</span>
-        <span>{short(shown.at(-1)!.day)}</span>
-      </p>
+      <Under>
+        <Change change={change} base={first} good={change >= 0} />
+        <Tabs tabs={Object.keys(settings.ranges).map((name) => [name, name])} on={range} pick={setRange} />
+        <Toggle on={picture} pick={(picture) => go({ calendar: picture === 'calendar' || undefined })} />
+      </Under>
+      {picture === 'line' ? (
+        <Picture>
+          <Frame>
+            <Layer lit>
+              <Chart slots={values.length} domain={domain} series={[{ values, line: lines.bold, dots: true }]} />
+            </Layer>
+            {!hidden && high !== low && (
+              <>
+                <Tag {...spot(high, `calc(-1 * ${tags.above})`)}>{compact.format(values[high]!).replace('-', '−')}</Tag>
+                <Tag {...spot(low, tags.below)}>{compact.format(values[low]!).replace('-', '−')}</Tag>
+              </>
+            )}
+            <Mark left="100%" top={`${level(domain, values.at(-1)!) * 100}%`} />
+          </Frame>
+          {[...came, ...went].some((amount) => amount > 0) && <Strip bars={keys.map((key, index) => ({ key, up: came[index]!, down: went[index]!, due: 0 }))} />}
+        </Picture>
+      ) : (
+        <Calendar
+          heads={grid.slice(0, 7).map(weekday)}
+          columns={7}
+          now={today()}
+          cells={grid.map((key) => {
+            const moved = worth.has(key) && worth.has(move(key, -1, 'day')) ? worth.get(key)! - worth.get(move(key, -1, 'day'))! : 0
+            return { key, label: number(key), size: Math.abs(moved), warm: moved < 0, text: moved ? signed(moved) : undefined, outside: key < from || key > to }
+          })}
+        />
+      )}
+      <Dates
+        from={short(from)}
+        to={short(to)}
+        {...(picture === 'calendar' && { earlier: () => go({ at: move(from, -1, 'month') }), later: to < today() ? () => go({ at: move(from, 1, 'month') }) : undefined })}
+      />
     </>
   )
 }
-
-const styles = stylex.create({
-  figures: {
-    fontFamily: fonts.mono,
-    letterSpacing: '0.02em',
-    lineHeight: 1,
-    whiteSpace: 'nowrap',
-  },
-  label: {
-    color: colors.quiet,
-    fontFamily: fonts.mono,
-    fontSize: '11px',
-    textTransform: 'uppercase',
-    letterSpacing: '0.12em',
-    lineHeight: 1,
-  },
-  top: {
-    display: 'flex',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    columnGap: '24px',
-    rowGap: '12px',
-    marginTop: '20px',
-    marginBottom: '25px',
-  },
-  change: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '14px',
-    marginTop: 0,
-    marginBottom: 0,
-    marginLeft: '2px',
-    fontSize: '15px',
-  },
-  tone: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '8px',
-    color: colors.accent,
-  },
-  down: { color: colors.warm },
-  flip: { transform: 'rotate(180deg)' },
-  frame: {
-    position: 'relative',
-    height: '400px',
-    borderBottomWidth: '1px',
-    borderBottomStyle: 'solid',
-    borderBottomColor: colors.strong,
-  },
-  plot: {
-    height: '100%',
-    shapeRendering: 'crispEdges',
-  },
-  rule: {
-    position: 'absolute',
-    insetInline: 0,
-    borderTopWidth: '1px',
-    borderTopStyle: 'dotted',
-    borderTopColor: 'rgba(255, 255, 255, 0.1)',
-  },
-  at: (top: string) => ({ top }),
-  cross: {
-    position: 'absolute',
-    top: '-4px',
-    width: '9px',
-    height: '9px',
-    backgroundImage: 'linear-gradient(currentColor, currentColor), linear-gradient(currentColor, currentColor)',
-    backgroundSize: '9px 1px, 1px 9px',
-    backgroundPosition: 'center',
-    backgroundRepeat: 'no-repeat',
-    color: colors.quiet,
-  },
-  left: { left: '-4px' },
-  right: { right: '-4px' },
-  extreme: {
-    position: 'absolute',
-    paddingBlock: '3px',
-    paddingInline: '5px',
-    backgroundColor: colors.ground,
-    color: colors.soft,
-    fontSize: '10px',
-  },
-  spot: (left: string, top: string, shift: string) => ({
-    left: `clamp(0px, calc(${left} - 27px), calc(100% - 60px))`,
-    top: `calc(${top} + ${shift} - 3px)`,
-  }),
-  now: {
-    position: 'absolute',
-    right: '-4px',
-    width: '8px',
-    height: '8px',
-    marginTop: '-4px',
-    backgroundColor: colors.ink,
-  },
-  dates: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    marginTop: '12px',
-    marginBottom: 0,
-    fontSize: '10px',
-  },
-  ranges: {
-    display: 'flex',
-    gap: '4px',
-  },
-  tab: {
-    height: '32px',
-    paddingInline: '14px',
-    borderWidth: 0,
-    backgroundColor: 'transparent',
-    fontWeight: 700,
-    cursor: 'pointer',
-  },
-  on: {
-    color: colors.ink,
-    backgroundImage: chosen.fill,
-    boxShadow: chosen.glow,
-  },
-})

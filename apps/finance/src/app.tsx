@@ -3,31 +3,23 @@ import { Avatar } from '@salad/auth/avatar'
 import { authClient } from '@salad/auth/client'
 import { fonts } from '@salad/fonts/fonts.stylex'
 import { log } from '@salad/log/client'
-import { Fold } from '@salad/ui/fold'
+import { Outlet } from '@salad/state/router'
 import mark from '@salad/ui/mark.svg'
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { parseResponse } from 'hono/client'
 import { useEffect, useState } from 'react'
 import { usePlaidLink } from 'react-plaid-link'
-import { Breakdown } from './breakdown'
-import { api } from './client'
-import { Figure } from './figure'
-import { History } from './history'
-import { Panel, type Asset } from './panel'
-import { settings } from './settings'
-import { shared } from './shared'
-import { chosen, colors, heights, sizes, space } from './theme.stylex'
+import { api, useAccounts } from './client'
+import { Veil } from './money'
+import { Recurring } from './recurring'
+import { route } from './route'
+import { Spending } from './spending'
+import { banner, colors } from './theme.stylex'
+import { Worth } from './worth'
 
-const relative = new Intl.RelativeTimeFormat(undefined, { style: 'narrow' })
+const views = { worth: Worth, spending: Spending, recurring: Recurring }
 
-const ago = (time: number) => {
-  if (!Number.isFinite(time)) return ''
-  const minutes = Math.round((time - Date.now()) / 60000)
-  if (minutes > -60) return relative.format(minutes, 'minute')
-  return minutes > -1440 ? relative.format(Math.round(minutes / 60), 'hour') : relative.format(Math.round(minutes / 1440), 'day')
-}
-
-function App() {
+export function App() {
   const { data: session } = authClient.useSession()
 
   return (
@@ -39,33 +31,15 @@ function App() {
         </h1>
         <Avatar />
       </header>
-      {session && <Worth user={session.user.id} />}
+      {session && <Outlet />}
     </main>
   )
 }
 
-function Worth({ user }: { user: string }) {
+export function Page() {
+  const { lens } = route.useParams()
   const [hidden, setHidden] = useState(localStorage.getItem('hidden') === 'true')
-  const [focus, setFocus] = useState<string>()
-  const [panel, setPanel] = useState<{ open: boolean; asset?: Asset }>({ open: false })
-  const [sorting, setSorting] = useState(false)
-  const [banked, setBanked] = useState(localStorage.getItem('banked') === 'true')
-  const [order, setOrder] = useState(() => (localStorage.getItem('order') ?? settings.order).split(',').filter((key) => key in settings.sorts))
-  const fresh = useQuery({ queryKey: ['fresh', user], queryFn: async () => (await api.refresh.$post()).json() })
-  const accounts = useQuery({
-    queryKey: ['accounts', user, fresh.dataUpdatedAt],
-    queryFn: async () => (await (await api.accounts.$get()).json()).map((row) => ({ ...row, amount: Number(row.amount) })),
-    placeholderData: keepPreviousData,
-  })
-  const history = useQuery({
-    queryKey: ['history', user, accounts.dataUpdatedAt],
-    queryFn: async () => {
-      const { timeZone: zone } = Intl.DateTimeFormat().resolvedOptions()
-      return (await parseResponse(api.history.$get({ query: { zone } }))).map((row) => ({ ...row, amount: Number(row.amount) }))
-    },
-    enabled: accounts.isSuccess,
-    placeholderData: keepPreviousData,
-  })
+  const accounts = useAccounts()
   const queries = useQueryClient()
   const returned = location.search.includes('oauth_state_id')
   const started = useMutation({
@@ -97,125 +71,24 @@ function Worth({ user }: { user: string }) {
   useEffect(() => {
     if (token && ready) open()
   }, [token, ready, open])
-  if (!accounts.data || !history.data) return null
-  const expired = fresh.data ?? []
-  const rows = accounts.data.map((row) => ({
-    ...row,
-    late: expired.some(({ connection }) => connection === row.connection) ? ago(Date.parse(row.synced ?? '')) : undefined,
-  }))
-  const kind = [accounts.data, history.data].every((rows) => rows.some(({ type }) => type === focus)) ? focus : undefined
-  const shown = ({ type }: { type: string }) => !kind || type === kind
-  const days = history.data
-    .filter(shown)
-    .reduce((days, { day, amount }) => days.set(day, (days.get(day) ?? 0) + amount), new Map<string, number>())
+  const View = accounts.data?.length ? views[lens] : Worth
+  const toggle = () => {
+    localStorage.setItem('hidden', String(!hidden))
+    setHidden(!hidden)
+  }
 
   return (
-    <div {...stylex.props(styles.columns)}>
-      {accounts.data.length > 0 && (
-        <div>
-          <button
-            aria-label={hidden ? 'Show balances' : 'Hide balances'}
-            onClick={() => {
-              localStorage.setItem('hidden', String(!hidden))
-              setHidden(!hidden)
-            }}
-            {...stylex.props(shared.plain)}
-          >
-            <Figure amount={hidden ? undefined : accounts.data.filter(shown).reduce((total, { amount }) => total + amount, 0)} />
-          </button>
-          {days.size > 0 && <History points={[...days].map(([day, amount]) => ({ day, amount }))} hidden={hidden} />}
-        </div>
-      )}
-      <div {...stylex.props(styles.side)}>
-        {connect.data === 409 && <p {...stylex.props(styles.notice)}>{connect.variables.bank} is already connected</p>}
-        {expired.map(({ connection, institution }) => (
-          <div key={connection} {...stylex.props(styles.notice)}>
-            <span {...stylex.props(styles.wide)}>{institution} needs you to sign in again</span>
-            <button onClick={() => started.mutate(connection)} disabled={started.isPending || fresh.isFetching} {...stylex.props(shared.label, styles.reconnect)}>
-              Reconnect
-            </button>
-          </div>
-        ))}
-        <div>
-          <div {...stylex.props(styles.top)}>
-            <button onClick={() => setPanel({ open: true })} disabled={started.isPending || connect.isPending} {...stylex.props(shared.action, styles.wide)}>
-              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M12 4v16M4 12h16" />
-              </svg>
-              Add account
-            </button>
-            {accounts.data.length > 1 && (
-              <button aria-label="Sort" aria-pressed={sorting} onClick={() => setSorting(!sorting)} {...stylex.props(styles.sort, sorting && styles.open)}>
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square">
-                  <path d="M4 7h16M4 12h11M4 17h6" />
-                </svg>
-              </button>
-            )}
-          </div>
-          <Fold open={sorting}>
-            <div {...stylex.props(styles.across)}>
-              {Object.entries(settings.sorts).map(([key, name]) => (
-                <button
-                  key={key}
-                  aria-pressed={order.includes(key)}
-                  onClick={() => {
-                    const next = order.includes(key) ? order.filter((item) => item !== key) : [...order, key]
-                    if (!next.length) return
-                    localStorage.setItem('order', next.join())
-                    setOrder(next)
-                  }}
-                  {...stylex.props(shared.label, styles.option, order.includes(key) && styles.on)}
-                >
-                  {name}
-                  {order.length > 1 && order.includes(key) && <span>{order.indexOf(key) + 1}</span>}
-                </button>
-              ))}
-              <button
-                aria-pressed={banked}
-                onClick={() => {
-                  localStorage.setItem('banked', String(!banked))
-                  setBanked(!banked)
-                }}
-                {...stylex.props(shared.label, styles.option, banked && styles.on)}
-              >
-                {settings.banked}
-              </button>
-            </div>
-          </Fold>
-        </div>
-        {accounts.data.length > 0 && (
-          <>
-            <Breakdown
-              accounts={rows}
-              hidden={hidden}
-              focus={kind}
-              order={order}
-              banked={banked}
-              pick={(type) => setFocus(type === kind ? undefined : type)}
-              edit={(asset) => setPanel({ open: true, asset })}
-            />
-            {accounts.data.some(({ connection }) => connection) && (
-              <button onClick={() => fresh.refetch()} disabled={fresh.isFetching} {...stylex.props(shared.label, styles.row, shared.plain, styles.updated)}>
-                Updated {ago(Math.min(...rows.flatMap(({ synced, late }) => (synced && late === undefined ? [Date.parse(synced)] : []))))}
-                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square">
-                  <path d="M20 5v5h-5M4 19v-5h5M19.5 10A8 8 0 0 0 5 8.5M4.5 14A8 8 0 0 0 19 15.5" />
-                </svg>
-              </button>
-            )}
-          </>
-        )}
+    <Veil value={{ hidden, toggle }}>
+      <div {...stylex.props(styles.columns)}>
+        <View
+          bank={{
+            start: (connection) => started.mutate(connection),
+            busy: started.isPending || connect.isPending,
+            clash: connect.data === 409 ? connect.variables.bank : undefined,
+          }}
+        />
       </div>
-      <Panel
-        open={panel.open}
-        asset={panel.asset}
-        assets={accounts.data}
-        bank={() => {
-          setPanel({ open: false })
-          started.mutate()
-        }}
-        close={() => setPanel((panel) => ({ ...panel, open: false }))}
-      />
-    </div>
+    </Veil>
   )
 }
 
@@ -236,9 +109,9 @@ const styles = stylex.create({
     top: 0,
     zIndex: 1,
     marginInline: `calc(-1 * ${gutter})`,
-    marginBottom: '31px',
-    paddingTop: '31px',
-    paddingBottom: '25px',
+    marginBottom: banner.gap,
+    paddingTop: banner.top,
+    paddingBottom: banner.bottom,
     paddingInline: gutter,
     backgroundColor: colors.ground,
   },
@@ -249,7 +122,7 @@ const styles = stylex.create({
     marginTop: 0,
     marginBottom: 0,
     fontWeight: 400,
-    fontSize: 'clamp(22px, 2.4vw, 30px)',
+    fontSize: banner.type,
     lineHeight: 1,
     letterSpacing: '-0.01em',
     textTransform: 'uppercase',
@@ -257,102 +130,6 @@ const styles = stylex.create({
   mark: {
     width: '18px',
     height: '18px',
-  },
-  side: {
-    display: 'grid',
-    gap: '24px',
-    gridColumnStart: {
-      default: 2,
-      '@media (max-width: 900px)': 1,
-    },
-  },
-  across: {
-    display: 'grid',
-    gridAutoFlow: 'column',
-    gridAutoColumns: 'minmax(0, 1fr)',
-    gap: space.button,
-    marginTop: space.button,
-  },
-  top: {
-    display: 'flex',
-    gap: space.button,
-  },
-  wide: { flexGrow: 1 },
-  sort: {
-    display: 'grid',
-    placeItems: 'center',
-    flexShrink: 0,
-    width: heights.button,
-    height: heights.button,
-    padding: 0,
-    borderWidth: '1px',
-    borderStyle: 'solid',
-    borderColor: colors.strong,
-    backgroundColor: 'transparent',
-    color: colors.ink,
-    cursor: 'pointer',
-  },
-  open: {
-    borderColor: colors.ink,
-    backgroundColor: colors.faint,
-  },
-  option: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    height: heights.button,
-    paddingInline: space.pill,
-    outlineOffset: '-2px',
-    borderWidth: '1px',
-    borderStyle: 'solid',
-    borderColor: colors.faint,
-    backgroundColor: 'transparent',
-    fontWeight: 700,
-    cursor: 'pointer',
-  },
-  on: {
-    borderColor: 'transparent',
-    color: colors.ink,
-    backgroundImage: chosen.fill,
-    boxShadow: chosen.glow,
-  },
-  row: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '12px',
-  },
-  notice: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: space.heading,
-    boxSizing: 'border-box',
-    minHeight: sizes.bar,
-    marginBlock: 0,
-    paddingBlock: space.button,
-    paddingInlineStart: sizes.inset,
-    paddingInlineEnd: space.choice,
-    backgroundImage: `linear-gradient(90deg, color-mix(in srgb, ${colors.warm} 20%, transparent), color-mix(in srgb, ${colors.warm} 4%, transparent) 70%, transparent)`,
-    boxShadow: `inset ${sizes.edge} 0 0 ${colors.warm}`,
-    fontSize: sizes.title,
-    lineHeight: 1.2,
-    letterSpacing: sizes.track,
-  },
-  reconnect: {
-    flexShrink: 0,
-    height: heights.pill,
-    paddingInline: space.choice,
-    borderWidth: sizes.line,
-    borderStyle: 'solid',
-    borderColor: colors.warm,
-    backgroundColor: 'transparent',
-    color: colors.warm,
-    fontWeight: 700,
-    cursor: { default: 'pointer', ':disabled': 'default' },
-    opacity: { default: 1, ':disabled': 0.5 },
-  },
-  updated: {
-    justifySelf: 'start',
-    gap: '8px',
   },
   columns: {
     display: 'grid',
@@ -364,5 +141,3 @@ const styles = stylex.create({
     alignItems: 'start',
   },
 })
-
-export default App

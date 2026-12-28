@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { numeric, pgRole, pgSchema, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+import { boolean, date, numeric, pgRole, pgSchema, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 import { own, owner } from './core'
 
 export const role = pgRole('finance')
@@ -20,6 +20,7 @@ export const connection = finance.table(
       .notNull()
       .default(sql`'{}'::text[]`),
     synced: timestamp('synced'),
+    cursor: text('cursor'),
   },
   (table) => [unique().on(table.owner, table.address), own()],
 )
@@ -52,6 +53,68 @@ export const balance = finance.table(
     amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
   },
   (table) => [primaryKey({ columns: [table.account, table.taken] }), own()],
+)
+
+export const transaction = finance.table(
+  'transaction',
+  {
+    id: text('id').primaryKey(),
+    owner: owner(),
+    account: uuid('account')
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    day: date('day').notNull(),
+    amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+    name: text('name').notNull(),
+    merchant: text('merchant').notNull(),
+    site: text('site'),
+    broad: text('broad'),
+    fine: text('fine'),
+    pending: boolean('pending').notNull(),
+    category: text('category'),
+    counted: boolean('counted'),
+  },
+  () => [own()],
+)
+
+export const merchant = finance.table(
+  'merchant',
+  {
+    owner: owner(),
+    id: text('id').notNull(),
+    category: text('category'),
+    counted: boolean('counted'),
+  },
+  (table) => [primaryKey({ columns: [table.owner, table.id] }), own()],
+)
+
+export const stream = finance.table(
+  'stream',
+  {
+    id: text('id').primaryKey(),
+    owner: owner(),
+    account: uuid('account')
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    frequency: text('frequency').notNull(),
+    last: numeric('last', { precision: 14, scale: 2 }).notNull(),
+    average: numeric('average', { precision: 14, scale: 2 }).notNull(),
+    next: date('next'),
+    charges: text('charges').array().notNull(),
+    hidden: boolean('hidden').notNull().default(false),
+  },
+  () => [own()],
+)
+
+export const target = finance.table(
+  'target',
+  {
+    owner: owner(),
+    category: text('category'),
+    amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+  },
+  (table) => [unique().on(table.owner, table.category).nullsNotDistinct(), own()],
 )
 
 export const owners = finance.view('owners').as((query) => query.selectDistinct({ owner: account.owner }).from(account))

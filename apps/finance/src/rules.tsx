@@ -1,0 +1,106 @@
+import * as stylex from '@stylexjs/stylex'
+import { parseResponse } from 'hono/client'
+import { useState } from 'react'
+import { api, useCategories, useCharges, useSave, useTargets } from './client'
+import { frame, move, short, today } from './dates'
+import { label, sentence, sides, sum, type Charge, type Stream } from './flows'
+import { Field, Form, Heading, Icon, Options, Remove, Save, Total, Value } from './form'
+import { Mask, Member } from './list'
+import { settings } from './settings'
+import { shared, styles } from './shared'
+
+export function Rule({ rows, heading, merchant }: { rows: Charge[]; heading: string; merchant: boolean }) {
+  const [first] = rows
+  const categories = useCategories().data ?? []
+  const save = useSave(
+    (rule: { category?: string; counted?: boolean }) =>
+      parseResponse((merchant ? api.merchants : api.charges).$put({ json: { id: (merchant ? first?.merchant : first?.id) ?? '', ...rule } })),
+    () => {},
+    'charges',
+  )
+  if (!first) return null
+
+  return (
+    <>
+      <Heading title={first.name} />
+      <div {...stylex.props(styles.fields)}>
+        <Field label="Category">
+          <select value={first.category} onChange={(event) => save.mutate({ category: event.target.value })} {...stylex.props(styles.input, styles.words, local.select)}>
+            {[...new Set([first.category, ...categories])].map((name) => (
+              <option key={name} value={name}>
+                {sentence(name)}
+              </option>
+            ))}
+          </select>
+          <Icon small path="M5 9l7 7 7-7" />
+        </Field>
+        <fieldset {...stylex.props(styles.field)}>
+          <legend {...stylex.props(shared.label, styles.legend)}>Counts as</legend>
+          <Options
+            name="counted"
+            options={[
+              { key: 'true', label: first.category === settings.income ? 'Income' : 'Spending' },
+              { key: 'false', label: 'Not counted' },
+            ]}
+            value={String(first.counted)}
+            change={(key) => save.mutate({ counted: key === 'true' })}
+          />
+        </fieldset>
+        <div>
+          <Total label={heading} amount={sum(rows)} />
+          {rows.map(({ id, day, mask, amount }) => (
+            <Member key={id} name={short(day)} digits={mask && <Mask mask={mask} />} amount={amount} />
+          ))}
+        </div>
+      </div>
+    </>
+  )
+}
+
+export function Target({ category, goal, close }: { category: string | undefined; goal: number | undefined; close: () => void }) {
+  const first = frame('month', today()).from
+  const since = useTargets().data?.since
+  const starts = Array.from({ length: settings.target.months }, (_, index) => move(first, -index - 1, 'month')).filter((start) => since && since <= start)
+  const past = sides(useCharges(move(first, -settings.target.months, 'month'), move(first, -1, 'day')).data ?? []).out.filter(
+    (row) => (!category || row.category === category) && row.day >= (starts.at(-1) ?? first),
+  )
+  const average = starts.length ? sum(past) / starts.length : undefined
+  const [typed, setTyped] = useState<number | null>()
+  const amount = typed === undefined ? (goal ?? average ?? null) : typed
+  const put = (amount: number) => parseResponse(api.targets.$put({ json: { category: category ?? null, amount } }))
+  const save = useSave(() => put(amount ?? 0), close, 'targets')
+  const remove = useSave(() => put(0), close, 'targets')
+
+  return (
+    <Form title={category ? sentence(category) : 'Target'} save={() => save.mutate()}>
+      <Value label="A month" amount={amount} change={setTyped} />
+      {average !== undefined && <Total label={`${starts.length} month average`} amount={average} />}
+      <div {...stylex.props(styles.actions)}>
+        <Save label="Save" pending={save.isPending || remove.isPending} note={(save.isError || remove.isError) && settings.notes.failed} />
+        {goal !== undefined && <Remove remove={remove} />}
+      </div>
+    </Form>
+  )
+}
+
+export function Billing({ stream, close }: { stream: Stream; close: () => void }) {
+  const flip = useSave(() => parseResponse(api.streams.$put({ json: { id: stream.id, hidden: !stream.hidden } })), close, 'streams')
+
+  return (
+    <>
+      <Heading title={stream.name} />
+      <div {...stylex.props(styles.fields)}>
+        <Total label={label(stream.frequency)} amount={Math.abs(stream.last)} />
+        <Remove remove={flip} label={stream.hidden ? 'Recurring' : 'Not recurring'} />
+      </div>
+    </>
+  )
+}
+
+const local = stylex.create({
+  select: {
+    appearance: 'none',
+    colorScheme: 'dark',
+    cursor: 'pointer',
+  },
+})

@@ -8,6 +8,7 @@ import { Hono } from 'hono'
 import type { JwtVariables } from 'hono/jwt'
 import { Plaid, PlaidClient } from 'plaid'
 import { z } from 'zod'
+import { budget, track } from './budget'
 import { crypto, keep, reprice } from './crypto'
 import { record, signed } from './ledger'
 import { prices, wallet } from './okx'
@@ -85,6 +86,7 @@ async function sync(owner: string) {
   await within(owner, (tx) =>
     Promise.all(pulled.flatMap((result) => (result.status === 'fulfilled' ? [result.value(tx)] : []))),
   )
+  await track(plaid, owner)
   return failed
 }
 
@@ -105,6 +107,7 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
   .use(requests)
   .use(guard)
   .route('/', crypto)
+  .route('/', budget)
   .get('/accounts', async (c) => {
     return c.json(
       await within(c.get('jwtPayload').sub, (tx) =>

@@ -1,4 +1,7 @@
+import { createContext } from 'react'
 import { settings } from './settings'
+
+export const Veil = createContext({ hidden: false, toggle: () => {} })
 
 export const cents = { minimumFractionDigits: 2, maximumFractionDigits: 2 }
 

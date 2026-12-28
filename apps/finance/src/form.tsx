@@ -2,7 +2,6 @@ import * as stylex from '@stylexjs/stylex'
 import { Close, Title } from '@salad/ui/drawer'
 import { NumberInput } from '@salad/ui/number'
 import type { ReactNode } from 'react'
-import type { useSave } from './client'
 import { cents, money, symbol } from './money'
 import { shared, styles } from './shared'
 
@@ -54,8 +53,8 @@ export const Field = ({ label, children }: { label: string; children: ReactNode 
   </label>
 )
 
-export const Value = ({ amount, change }: { amount: number | null; change: (amount: number | null) => void }) => (
-  <Field label="Value">
+export const Value = ({ label = 'Value', amount, change }: { label?: string; amount: number | null; change: (amount: number | null) => void }) => (
+  <Field label={label}>
     <span {...stylex.props(styles.figures, styles.quiet)}>{symbol}</span>
     <NumberInput required min={0} step="any" format={cents} value={amount} onValueChange={change} style={[styles.input, styles.figures]} />
   </Field>
@@ -82,9 +81,9 @@ export const Options = ({
   </div>
 )
 
-export const Total = ({ amount }: { amount: number }) => (
+export const Total = ({ label = 'Value', amount }: { label?: string; amount: number }) => (
   <p {...stylex.props(styles.total)}>
-    <span {...stylex.props(shared.label)}>Value</span>
+    <span {...stylex.props(shared.label)}>{label}</span>
     <span {...stylex.props(styles.figures)}>{money(amount)}</span>
   </p>
 )
@@ -102,8 +101,8 @@ export const Save = ({ label, pending, note }: { label: string; pending: boolean
   </>
 )
 
-export const Remove = ({ remove }: { remove: ReturnType<typeof useSave> }) => (
+export const Remove = ({ remove, label = 'Remove' }: { remove: { mutate: () => void; isPending: boolean }; label?: string }) => (
   <button type="button" onClick={() => remove.mutate()} disabled={remove.isPending} {...stylex.props(shared.label, shared.plain, styles.remove)}>
-    Remove
+    {label}
   </button>
 )

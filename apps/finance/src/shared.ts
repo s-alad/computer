@@ -37,6 +37,14 @@ export const shared = stylex.create({
   },
 })
 
+export const tones = stylex.create({
+  ink: { color: colors.ink },
+  soft: { color: colors.soft },
+  quiet: { color: colors.quiet },
+  accent: { color: colors.accent },
+  warm: { color: colors.warm },
+})
+
 export const styles = stylex.create({
   panel: {
     backgroundColor: colors.ground,

@@ -13,7 +13,6 @@ Leftovers from finished work. Work in progress stays in its thread.
 ## Next
 - Finance: look back at a past day on the chart
 - Finance: switching apps
-- Finance: make the phone's back button leave "One kind of money" (needs the router we held off on)
 - Finance: handle accounts that aren't in US dollars (today they are added as if they were)
 
 ## Future

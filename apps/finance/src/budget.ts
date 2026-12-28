@@ -1,0 +1,195 @@
+import { zValidator } from '@hono/zod-validator'
+import { open } from '@salad/auth/seal'
+import { account, connection, merchant, stream, target, transaction } from '@salad/db/finance'
+import { and, between, desc, eq, inArray, isNotNull, min, notInArray, or, sql, within, type Tx } from '@salad/db/index'
+import { log } from '@salad/log/server'
+import { Hono } from 'hono'
+import type { JwtVariables } from 'hono/jwt'
+import type { Plaid, PlaidClient } from 'plaid'
+import { z } from 'zod'
+import { settings } from './settings'
+
+type Bank = { id: string; token: string | null; cursor: string | null }
+
+const excluded = (...columns: string[]) => Object.fromEntries(columns.map((column) => [column, sql.raw(`excluded."${column}"`)]))
+
+const held = async (tx: Tx, bank: string) =>
+  new Map((await tx.select({ id: account.id, plaid: account.plaid }).from(account).where(eq(account.connection, bank))).map(({ id, plaid }) => [plaid, id]))
+
+async function pages(plaid: PlaidClient, access: string, cursor: string | null): Promise<Plaid.TransactionsSyncResponse[]> {
+  const page = await plaid.transactions.sync({ access_token: access, count: settings.plaid.page, ...(cursor && { cursor }) })
+  return page.has_more ? [page, ...(await pages(plaid, access, page.next_cursor))] : [page]
+}
+
+async function charges(plaid: PlaidClient, owner: string, { id, token, cursor }: Bank) {
+  const read = await pages(plaid, await open(token!), cursor)
+  const found = [...new Map(read.flatMap(({ added, modified }) => [...added, ...modified]).map((charge) => [charge.transaction_id, charge])).values()]
+  return async (tx: Tx) => {
+    const accounts = await held(tx, id)
+    const corrected = await tx
+      .select({ id: transaction.id, category: transaction.category, counted: transaction.counted })
+      .from(transaction)
+      .where(inArray(transaction.id, found.flatMap(({ pending_transaction_id: pending }) => pending ?? [])))
+    const kept = new Map(corrected.map(({ id, ...mine }) => [id, mine]))
+    const rows = found.flatMap((charge) => {
+      const mine = accounts.get(charge.account_id)
+      const name = charge.merchant_name ?? charge.name
+      if (!mine) return []
+      return {
+        ...kept.get(charge.pending_transaction_id ?? ''),
+        id: charge.transaction_id,
+        owner,
+        account: mine,
+        day: charge.authorized_date ?? charge.date,
+        amount: String(charge.amount),
+        name,
+        merchant: charge.merchant_entity_id ?? name,
+        site: (charge.website ?? charge.counterparties[0]?.website)?.split('/')[0],
+        broad: charge.personal_finance_category?.primary,
+        fine: charge.personal_finance_category?.detailed,
+        pending: charge.pending,
+      }
+    })
+    if (rows.length)
+      await tx
+        .insert(transaction)
+        .values(rows)
+        .onConflictDoUpdate({ target: transaction.id, set: excluded('account', 'day', 'amount', 'name', 'merchant', 'site', 'broad', 'fine', 'pending') })
+    await tx.delete(transaction).where(inArray(transaction.id, read.flatMap(({ removed }) => removed.map(({ transaction_id: gone }) => gone))))
+    await tx.update(connection).set({ cursor: read.at(-1)?.next_cursor }).where(eq(connection.id, id))
+  }
+}
+
+async function bills(plaid: PlaidClient, owner: string, { id, token }: Bank) {
+  const { inflow_streams: incoming, outflow_streams: outgoing } = await plaid.transactions.getRecurring({ access_token: await open(token!) })
+  return async (tx: Tx) => {
+    const accounts = await held(tx, id)
+    const rows = [...incoming, ...outgoing].flatMap((found) => {
+      const mine = accounts.get(found.account_id)
+      if (!mine || !found.is_active) return []
+      return {
+        id: found.stream_id,
+        owner,
+        account: mine,
+        name: found.merchant_name || found.description,
+        frequency: found.frequency,
+        last: String(found.last_amount.amount),
+        average: String(found.average_amount.amount),
+        next: found.predicted_next_date,
+        charges: found.transaction_ids,
+      }
+    })
+    if (rows.length)
+      await tx
+        .insert(stream)
+        .values(rows)
+        .onConflictDoUpdate({ target: stream.id, set: excluded('account', 'name', 'frequency', 'last', 'average', 'next', 'charges') })
+    await tx.delete(stream).where(and(inArray(stream.account, [...accounts.values()]), notInArray(stream.id, rows.map((row) => row.id))))
+  }
+}
+
+export async function track(plaid: PlaidClient, owner: string) {
+  const banks = await within(owner, (tx) =>
+    tx.select({ id: connection.id, token: connection.token, cursor: connection.cursor }).from(connection).where(isNotNull(connection.token)),
+  )
+  const jobs = banks.flatMap((bank) => [charges, bills].map((read) => ({ connection: bank.id, save: read(plaid, owner, bank) })))
+  const read = await Promise.allSettled(jobs.map(({ save }) => save))
+  const failed = read.flatMap((result, index) => (result.status === 'rejected' ? [{ connection: jobs[index]?.connection, error: result.reason }] : []))
+  if (failed.length) log.error({ action: 'track', failed })
+  await within(owner, (tx) => Promise.all(read.flatMap((result) => (result.status === 'fulfilled' ? [result.value(tx)] : []))))
+}
+
+const rule = zValidator('json', z.object({ id: z.string(), category: z.string().optional(), counted: z.boolean().optional() }))
+
+export const budget = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
+  .get('/charges', zValidator('query', z.object({ from: z.iso.date(), to: z.iso.date() })), async (c) => {
+    const { from, to } = c.req.valid('query')
+    const { categories, accounts } = settings.uncounted
+    const moved = or(inArray(transaction.broad, [...categories]), inArray(transaction.fine, [...categories]), inArray(account.type, [...accounts]))
+    return c.json(
+      await within(c.get('jwtPayload').sub, (tx) =>
+        tx
+          .select({
+            id: transaction.id,
+            day: transaction.day,
+            amount: transaction.amount,
+            name: transaction.name,
+            merchant: transaction.merchant,
+            site: transaction.site,
+            pending: transaction.pending,
+            mask: account.mask,
+            detail: sql<string | null>`substr(${transaction.fine}, length(${transaction.broad}) + 2)`,
+            category: sql<string>`coalesce(${transaction.category}, ${merchant.category}, ${transaction.broad}, ${settings.uncategorized})`,
+            counted: sql<boolean>`coalesce(${transaction.counted}, ${merchant.counted}, (${moved}) is not true)`,
+          })
+          .from(transaction)
+          .innerJoin(account, eq(account.id, transaction.account))
+          .leftJoin(merchant, eq(merchant.id, transaction.merchant))
+          .where(between(transaction.day, from, to))
+          .orderBy(desc(transaction.day), desc(transaction.amount)),
+      ),
+    )
+  })
+  .put('/charges', rule, async (c) => {
+    const { id, ...mine } = c.req.valid('json')
+    await within(c.get('jwtPayload').sub, (tx) => tx.update(transaction).set(mine).where(eq(transaction.id, id)))
+    return c.body(null, 204)
+  })
+  .put('/merchants', rule, async (c) => {
+    const owner = c.get('jwtPayload').sub
+    const { id, ...mine } = c.req.valid('json')
+    await within(owner, (tx) =>
+      tx
+        .insert(merchant)
+        .values({ owner, id, ...mine })
+        .onConflictDoUpdate({ target: [merchant.owner, merchant.id], set: mine }),
+    )
+    return c.body(null, 204)
+  })
+  .get('/categories', async (c) => {
+    const rows = await within(c.get('jwtPayload').sub, (tx) =>
+      tx.selectDistinct({ category: transaction.broad }).from(transaction).where(isNotNull(transaction.broad)).orderBy(transaction.broad),
+    )
+    return c.json(rows.flatMap(({ category }) => category ?? []))
+  })
+  .get('/streams', async (c) =>
+    c.json(
+      await within(c.get('jwtPayload').sub, (tx) =>
+        tx
+          .select({
+            id: stream.id,
+            name: stream.name,
+            frequency: stream.frequency,
+            last: stream.last,
+            average: stream.average,
+            next: stream.next,
+            charges: stream.charges,
+            hidden: stream.hidden,
+            site: sql<string | null>`(select ${transaction.site} from ${transaction} where ${transaction.id} = any(${stream.charges}) and ${transaction.site} is not null limit 1)`,
+          })
+          .from(stream),
+      ),
+    ),
+  )
+  .put('/streams', zValidator('json', z.object({ id: z.string(), hidden: z.boolean() })), async (c) => {
+    const { id, hidden } = c.req.valid('json')
+    await within(c.get('jwtPayload').sub, (tx) => tx.update(stream).set({ hidden }).where(eq(stream.id, id)))
+    return c.body(null, 204)
+  })
+  .get('/targets', async (c) =>
+    c.json(
+      await within(c.get('jwtPayload').sub, async (tx) => {
+        const [first] = await tx.select({ day: min(transaction.day) }).from(transaction)
+        return { since: first?.day ?? null, targets: await tx.select({ category: target.category, amount: target.amount }).from(target) }
+      }),
+    ),
+  )
+  .put('/targets', zValidator('json', z.object({ category: z.string().nullable(), amount: z.coerce.number().nonnegative() })), async (c) => {
+    const owner = c.get('jwtPayload').sub
+    const { category, amount } = c.req.valid('json')
+    await within(owner, async (tx) => {
+      await tx.delete(target).where(sql`${target.category} is not distinct from ${category}`)
+      if (amount) await tx.insert(target).values({ owner, category, amount: String(amount) })
+    })
+    return c.body(null, 204)
+  })
