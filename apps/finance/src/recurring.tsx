@@ -2,11 +2,11 @@ import * as stylex from '@stylexjs/stylex'
 import { Drawer } from '@salad/ui/drawer'
 import { useState } from 'react'
 import { useStreams, useTargets } from './client'
-import { cells, month, named, number, short, slots, spans, weekday } from './dates'
+import { cells, dated, month, named, number, short, slots, spans, weekday } from './dates'
 import { bills, bunch, each, label, owed, running, sum, type Stream } from './flows'
 import { Group, List, Row, Section } from './list'
 import { money } from './money'
-import { Calendar, Change, Dates, Flows, Tabs, Toggle, Under } from './picture'
+import { Calendar, Change, Dates, Flows, Switch, Tabs, Toggle, Under } from './picture'
 import { useCalendar, useGo, usePeriod } from './route'
 import { Billing } from './rules'
 import { settings } from './settings'
@@ -18,7 +18,7 @@ export function Recurring({ bank }: { bank: Bank }) {
   const [calendar, show] = useCalendar()
   const go = useGo()
   const [panel, setPanel] = useState<{ open: boolean; stream?: Stream }>({ open: false })
-  const { span, now, from, to, before, pick: turn, earlier, later } = usePeriod(useTargets().data?.since)
+  const { span, rolling, roll, now, from, to, before, pick: turn, earlier, later } = usePeriod(useTargets().data?.since)
   const keys = slots(from, to)
   const grid = cells(from, to)
   const daily = grid[0]!.length === now.length
@@ -49,6 +49,9 @@ export function Recurring({ bank }: { bank: Bank }) {
         <Head amount={total} />
         <Under>
           {sum(settled) > 0 && <Change change={total - sum(settled)} base={sum(settled)} good={total <= sum(settled)} />}
+          <Switch on={rolling} flip={roll}>
+            {settings.rolling}
+          </Switch>
           <Tabs tabs={spans} on={span} pick={turn} />
           <Toggle on={calendar ? 'calendar' : 'line'} pick={show} />
         </Under>
@@ -83,7 +86,7 @@ export function Recurring({ bank }: { bank: Bank }) {
             })}
           />
         )}
-        <Dates from={short(from)} to={short(to)} earlier={earlier} later={later} />
+        <Dates from={dated(from, to)} to={dated(to, from)} earlier={earlier} later={later} />
       </Main>
       <Side bank={bank}>
         <List>

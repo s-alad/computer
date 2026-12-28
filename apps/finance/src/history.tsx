@@ -1,8 +1,8 @@
 import { Chart, fit, level } from '@salad/ui/chart'
 import { use } from 'react'
-import { cells, days, month, monthly, move, number, short, spans, weekday } from './dates'
+import { cells, dated, days, month, monthly, move, number, spans, weekday } from './dates'
 import { compact, money, Veil } from './money'
-import { Calendar, Change, Dates, Frame, Layer, Mark, Picture, Tabs, Tag, Toggle, Under } from './picture'
+import { Calendar, Change, Dates, Frame, Layer, Mark, Picture, Switch, Tabs, Tag, Toggle, Under } from './picture'
 import { useCalendar, useGo, usePeriod } from './route'
 import { settings } from './settings'
 import { lines, tags } from './theme.stylex'
@@ -15,7 +15,7 @@ export function History({ points }: { points: Point[] }) {
   const { hidden } = use(Veil)
   const [calendar, show] = useCalendar()
   const go = useGo()
-  const { span, now, from, to, pick, earlier, later } = usePeriod(points[0]!.day)
+  const { span, rolling, roll, now, from, to, pick, earlier, later } = usePeriod(points[0]!.day)
   const [start, end] = calendar ? [from, to] : [[from, points[0]!.day].toSorted()[1]!, [to, now].toSorted()[0]!]
   const valued = (day: string) => points.findLast((point) => point.day <= day)?.amount
   const values = days(start, end).flatMap((day) => valued(day) ?? [])
@@ -33,6 +33,9 @@ export function History({ points }: { points: Point[] }) {
     <>
       <Under>
         <Change change={last - first} base={first} good={last >= first} />
+        <Switch on={rolling} flip={roll}>
+          {settings.rolling}
+        </Switch>
         <Tabs tabs={spans} on={span} pick={pick} />
         <Toggle on={calendar ? 'calendar' : 'line'} pick={show} />
       </Under>
@@ -72,7 +75,7 @@ export function History({ points }: { points: Point[] }) {
           </Frame>
         </Picture>
       )}
-      <Dates from={short(start)} to={short(end)} earlier={earlier} later={later} />
+      <Dates from={dated(start, end)} to={dated(end, start)} earlier={earlier} later={later} />
     </>
   )
 }

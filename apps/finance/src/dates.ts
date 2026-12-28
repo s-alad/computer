@@ -37,8 +37,9 @@ const weekly = (day: string) => {
   return { from, to: move(from, 6, 'day') }
 }
 
-export function frame(span: Span, at: string, since = at) {
+export function frame(span: Span, at: string, since = at, rolling = false) {
   const { step, start } = table[span]
+  if (rolling && step && !start) return { from: move(move(at, -step[0], step[1]), 1, 'day'), to: at }
   if (step?.[1] === 'day') return weekly(at)
   const from = start ? `${at.slice(0, 4)}-01-01` : step ? move(first(at), 1 - step[0], 'month') : first(since)
   return { from, to: monthly(at).to }
@@ -88,6 +89,8 @@ export const short = (day: string) => {
   const parts = date.formatToParts(new Date(day))
   return ['day', 'month'].map((type) => parts.find((part) => part.type === type)?.value).join(' ')
 }
+
+export const dated = (day: string, other: string) => (day.slice(0, 4) === other.slice(0, 4) ? short(day) : `${short(day)} ${day.slice(0, 4)}`)
 
 export const named = ({ from, to }: { from: string; to: string }) => (from === monthly(from).from && to === monthly(from).to ? month(from) : short(from))
 

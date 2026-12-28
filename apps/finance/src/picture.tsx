@@ -43,6 +43,17 @@ export function Tabs<Key extends string>({ tabs, on, pick }: { tabs: [name: stri
   )
 }
 
+export function Switch({ on, flip, children }: { on: boolean; flip: (on: boolean) => void; children: ReactNode }) {
+  return (
+    <button role="switch" aria-checked={on} onClick={() => flip(!on)} {...stylex.props(shared.label, styles.switch, on && styles.ink)}>
+      <i {...stylex.props(styles.track, on && styles.live)}>
+        <i {...stylex.props(styles.knob, on && styles.moved)} />
+      </i>
+      {children}
+    </button>
+  )
+}
+
 const pictures = { line: 'M4 17l5-6 4 3 7-9', calendar: 'M4 5h16v15H4zM4 10h16M9 5v15M15 5v15' }
 
 export function Toggle({ on, pick }: { on: keyof typeof pictures; pick: (picture: keyof typeof pictures) => void }) {
@@ -382,9 +393,42 @@ const styles = stylex.create({
     backgroundImage: chosen.fill,
     boxShadow: chosen.glow,
   },
+  switch: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: space.button,
+    order: { default: 0, '@media (max-width: 600px)': 1 },
+    height: heights.pill,
+    padding: 0,
+    borderWidth: 0,
+    backgroundColor: 'transparent',
+    fontWeight: 700,
+    lineHeight: 1,
+    cursor: 'pointer',
+  },
+  track: {
+    display: 'flex',
+    boxSizing: 'content-box',
+    width: `calc(${sizes.swatch} * 2)`,
+    padding: space.hair,
+    borderWidth: sizes.line,
+    borderStyle: 'solid',
+    borderColor: colors.strong,
+  },
+  live: { borderColor: colors.accent },
+  knob: {
+    width: sizes.swatch,
+    height: sizes.swatch,
+    backgroundColor: colors.quiet,
+  },
+  moved: {
+    marginInlineStart: sizes.swatch,
+    backgroundColor: colors.accent,
+  },
   toggle: {
     display: 'inline-flex',
     gap: space.tabs,
+    order: { default: 0, '@media (max-width: 600px)': 1 },
     marginLeft: 'auto',
   },
   pick: {

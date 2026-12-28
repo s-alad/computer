@@ -4,11 +4,11 @@ import { Drawer } from '@salad/ui/drawer'
 import { Fold } from '@salad/ui/fold'
 import { useState, type ReactNode } from 'react'
 import { useCharges, useStreams, useTargets } from './client'
-import { cells, days, month, monthly, named, number, short, slots, spans, weekday } from './dates'
+import { cells, dated, days, month, monthly, named, number, short, slots, spans, weekday } from './dates'
 import { bills, bunch, each, label, running, sides, sum, type Charge } from './flows'
 import { Bar, Focus, Group, List, Mask, Member, Money, Row, Section, Track } from './list'
 import { money } from './money'
-import { Calendar, Change, Dates, Day, Flows, Tabs, Toggle, Under } from './picture'
+import { Calendar, Change, Dates, Day, Flows, Switch, Tabs, Toggle, Under } from './picture'
 import { route, useCalendar, useGo, usePeriod } from './route'
 import { Rule, Target } from './rules'
 import { settings } from './settings'
@@ -34,7 +34,7 @@ export function Spending({ bank }: { bank: Bank }) {
   const [find, setFind] = useState('')
   const [panel, setPanel] = useState<{ open: boolean; view?: Open }>({ open: false })
   const goals = useTargets().data
-  const { span, now, from, to, before, pick: turn, earlier, later } = usePeriod(goals?.since)
+  const { span, rolling, roll, now, from, to, before, pick: turn, earlier, later } = usePeriod(goals?.since)
   const levels = search.group?.length ? [...new Set(search.group)] : [Category]
   const billed = monthly(to < now ? to : now)
   const keys = slots(from, to)
@@ -75,6 +75,9 @@ export function Spending({ bank }: { bank: Bank }) {
             </Day>
           )}
           {!day && prior > 0 && <Change change={sum(out) - prior} base={prior} good={sum(out) <= prior} />}
+          <Switch on={rolling} flip={roll}>
+            {settings.rolling}
+          </Switch>
           <Tabs tabs={spans} on={span} pick={turn} />
           <Toggle on={calendar ? 'calendar' : 'line'} pick={show} />
         </Under>
@@ -105,13 +108,13 @@ export function Spending({ bank }: { bank: Bank }) {
             came={category ? [] : each(all.in, keys)}
             ahead={each(coming, keys).map((amount, index) => (index < reach ? 0 : amount))}
             past={past.slice(0, keys.length)}
-            target={span === settings.span ? budget : undefined}
+            target={span === settings.span && !rolling ? budget : undefined}
             before={before ? named(before) : ''}
             day={day}
             pick={pick}
           />
         )}
-        <Dates from={short(from)} to={short(to)} earlier={earlier} later={later} />
+        <Dates from={dated(from, to)} to={dated(to, from)} earlier={earlier} later={later} />
       </Main>
       <Side bank={bank}>
         <Pinned>

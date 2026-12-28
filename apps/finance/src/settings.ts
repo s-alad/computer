@@ -52,6 +52,7 @@ export const settings = {
   sorts: { money: 'Money', az: 'A–Z' },
   order: 'money',
   banked: 'Group',
+  rolling: 'Last',
   unlinked: 'Manual',
   wallet: 'Wallet',
   pause: 300,
