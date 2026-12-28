@@ -4,12 +4,12 @@ import { Drawer } from '@salad/ui/drawer'
 import { Fold } from '@salad/ui/fold'
 import { useState, type ReactNode } from 'react'
 import { useCharges, useStreams, useTargets } from './client'
-import { days, frame, month, move, number, short, slots, today, weekday, year } from './dates'
+import { cells, days, month, monthly, named, number, short, slots, spans, weekday } from './dates'
 import { bills, bunch, each, label, running, sides, sum, type Charge } from './flows'
 import { Bar, Focus, Group, List, Mask, Member, Money, Row, Section, Track } from './list'
 import { money } from './money'
 import { Calendar, Change, Dates, Day, Flows, Tabs, Toggle, Under } from './picture'
-import { route, useGo } from './route'
+import { route, useCalendar, useGo, usePeriod } from './route'
 import { Rule, Target } from './rules'
 import { settings } from './settings'
 import { shared, styles as shell, tones } from './shared'
@@ -29,38 +29,37 @@ const kinds = [
 export function Spending({ bank }: { bank: Bank }) {
   const search = route.useSearch()
   const go = useGo()
+  const [calendar, show] = useCalendar()
   const [sorting, setSorting] = useState(false)
   const [find, setFind] = useState('')
   const [panel, setPanel] = useState<{ open: boolean; view?: Open }>({ open: false })
-  const now = today()
-  const period = search.period ?? settings.period
+  const goals = useTargets().data
+  const { span, now, from, to, before, pick: turn, earlier, later } = usePeriod(goals?.since)
   const levels = search.group?.length ? [...new Set(search.group)] : [Category]
-  const { from, to } = frame(period, search.at ?? now)
-  const before = frame(period, move(from, -1, 'day'))
-  const billed = frame('month', to < now ? to : now)
-  const keys = slots(period, from, to)
-  const grid = period === 'year' ? keys : days(frame('week', from).from, frame('week', to).to)
-  const named = { week: short, month, year }[period]
+  const billed = monthly(to < now ? to : now)
+  const keys = slots(from, to)
+  const grid = cells(from, to)
+  const daily = grid[0]!.length === now.length
   const charges = useCharges(from, to).data ?? []
-  const earlier = sides(useCharges(before.from, before.to).data ?? []).out
-  const monthly = sides(useCharges(billed.from, billed.to).data ?? []).out
+  const older = sides(useCharges((before ?? { from }).from, (before ?? { to }).to).data ?? []).out
+  const budgeted = sides(useCharges(billed.from, billed.to).data ?? []).out
   const streams = useStreams().data ?? []
-  const targets = useTargets().data?.targets ?? []
+  const targets = goals?.targets ?? []
   const all = sides(charges)
   const category = all.out.some((row) => row.category === search.category) ? search.category : undefined
-  const day = period !== 'year' && search.day && search.day >= from && search.day <= to ? search.day : undefined
+  const day = search.day && search.day >= from && search.day <= to ? search.day : undefined
   const scoped = (rows: Charge[]) => (category ? rows.filter((row) => row.category === category) : rows)
   const out = scoped(all.out)
   const listed = day ? out.filter((row) => row.day === day) : out
   const edge = [now, charges[0]?.day ?? ''].toSorted().at(-1)!
   const reach = keys.filter((key) => key <= edge.slice(0, key.length)).length
-  const coming = category ? [] : bills(streams, from, period === 'year' ? to : grid.at(-1)!).due.filter(({ amount }) => amount > 0)
+  const coming = category ? [] : bills(streams, from, daily ? grid.at(-1)! : to).due.filter(({ amount }) => amount > 0)
   const goal = (key: string | undefined) => targets.find((target) => target.category === (key ?? null))?.amount
-  const budget = period === 'year' ? undefined : goal(category)
-  const left = (budget ?? 0) - sum(scoped(monthly))
-  const past = running(each(scoped(earlier), slots(period, before.from, before.to)))
+  const budget = goal(category)
+  const left = (budget ?? 0) - sum(scoped(budgeted))
+  const past = before ? running(each(scoped(older), slots(before.from, before.to))) : []
   const prior = past[Math.min(reach, past.length) - 1] ?? 0
-  const pick = (key: string) => (period === 'year' ? go({ period: 'month', at: `${key}-01` }) : go({ day: key === day ? undefined : key }))
+  const pick = (key: string) => (key.length < now.length ? go({ span: settings.span, at: `${key}-01` }) : go({ day: key === day ? undefined : key }))
   const found = (rows: Charge[]) => (find ? rows.filter(({ name }) => name.toLowerCase().includes(find.toLowerCase())) : rows)
   const close = () => setPanel((panel) => ({ ...panel, open: false }))
   const { kind: showing, id: chosen } = panel.view ?? {}
@@ -76,21 +75,21 @@ export function Spending({ bank }: { bank: Bank }) {
             </Day>
           )}
           {!day && prior > 0 && <Change change={sum(out) - prior} base={prior} good={sum(out) <= prior} />}
-          <Tabs tabs={Object.entries(settings.periods)} on={period} pick={(period) => go({ period })} />
-          <Toggle on={search.calendar ? 'calendar' : 'line'} pick={(picture) => go({ calendar: picture === 'calendar' || undefined })} />
+          <Tabs tabs={spans} on={span} pick={turn} />
+          <Toggle on={calendar ? 'calendar' : 'line'} pick={show} />
         </Under>
-        {search.calendar ? (
+        {calendar ? (
           <Calendar
-            heads={period === 'year' ? [] : grid.slice(0, 7).map(weekday)}
-            columns={period === 'year' ? settings.quarter : 7}
-            now={now.slice(0, keys[0]!.length)}
+            heads={daily ? grid.slice(0, 7).map(weekday) : []}
+            columns={daily ? 7 : settings.quarter}
+            now={now.slice(0, grid[0]!.length)}
             picked={day}
             pick={pick}
             cells={grid.map((key) => {
               const amount = sum(out.filter((row) => row.day.startsWith(key)))
               return {
                 key,
-                label: period === 'year' ? month(`${key}-01`) : number(key),
+                label: daily ? number(key) : month(`${key}-01`),
                 size: Math.max(amount, 0),
                 text: amount ? money(amount) : undefined,
                 due: sum(coming.filter((bill) => bill.day.startsWith(key))),
@@ -106,13 +105,13 @@ export function Spending({ bank }: { bank: Bank }) {
             came={category ? [] : each(all.in, keys)}
             ahead={each(coming, keys).map((amount, index) => (index < reach ? 0 : amount))}
             past={past.slice(0, keys.length)}
-            target={period === 'month' ? budget : undefined}
-            before={named(before.from)}
+            target={span === settings.span ? budget : undefined}
+            before={before ? named(before) : ''}
             day={day}
             pick={pick}
           />
         )}
-        <Dates from={short(from)} to={short(to)} earlier={() => go({ at: before.from })} later={to < now ? () => go({ at: move(to, 1, 'day') }) : undefined} />
+        <Dates from={short(from)} to={short(to)} earlier={earlier} later={later} />
       </Main>
       <Side bank={bank}>
         <Pinned>
@@ -121,7 +120,7 @@ export function Spending({ bank }: { bank: Bank }) {
               budget={budget}
               left={left}
               daily={!category && billed.to >= now && left > 0 ? left / days(now, billed.to).length : undefined}
-              {...(period !== 'year' && { set: () => setPanel({ open: true, view: { kind: 'target' } }) })}
+              set={() => setPanel({ open: true, view: { kind: 'target' } })}
             />
             <Sort open={sorting} toggle={() => setSorting(!sorting)} />
           </Tools>
@@ -160,7 +159,7 @@ export function Spending({ bank }: { bank: Bank }) {
           flat={Boolean(day)}
           levels={levels}
           open={Boolean(search.details || find)}
-          used={(key) => (period === 'year' || goal(key) === undefined ? undefined : sum(monthly.filter((row) => row.category === key)) / goal(key)!)}
+          used={(key) => (goal(key) === undefined ? undefined : sum(budgeted.filter((row) => row.category === key)) / goal(key)!)}
           focus={(key) => go({ category: key === category ? undefined : key })}
           show={(kind, id) => setPanel({ open: true, view: { kind, id } })}
         />
@@ -170,7 +169,7 @@ export function Spending({ bank }: { bank: Bank }) {
         {showing && showing !== 'target' && (
           <Rule
             merchant={showing === 'merchant'}
-            heading={named(from)}
+            heading={named({ from, to })}
             rows={[...all.out, ...all.in, ...all.moved].filter((row) => (showing === 'merchant' ? row.merchant : row.id) === chosen)}
           />
         )}
@@ -179,8 +178,7 @@ export function Spending({ bank }: { bank: Bank }) {
   )
 }
 
-function Gauge({ budget, left, daily, set }: { budget: number | undefined; left: number; daily: number | undefined; set?: () => void }) {
-  if (!set) return <span {...stylex.props(styles.wide)} />
+function Gauge({ budget, left, daily, set }: { budget: number | undefined; left: number; daily: number | undefined; set: () => void }) {
   if (budget === undefined)
     return (
       <button onClick={set} {...stylex.props(shared.label, styles.wide, styles.set)}>

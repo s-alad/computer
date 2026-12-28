@@ -1,13 +1,13 @@
 import * as stylex from '@stylexjs/stylex'
 import { Link } from '@salad/state/router'
 import { use, type ReactNode } from 'react'
-import { useAccounts, useCharges, useFresh, useStreams } from './client'
-import { ago, frame, today } from './dates'
+import { useAccounts, useCharges, useFresh, useStreams, useTargets } from './client'
+import { ago } from './dates'
 import { Figure } from './figure'
 import { bills, owed, sides, sum } from './flows'
 import { Money } from './list'
 import { Veil } from './money'
-import { route } from './route'
+import { route, usePeriod } from './route'
 import { settings } from './settings'
 import { shared } from './shared'
 import { banner, chosen, colors, heights, lines, sizes, space, text } from './theme.stylex'
@@ -17,7 +17,7 @@ export type Bank = { start: (connection?: string) => void; busy: boolean; clash:
 export function Head({ amount }: { amount: number }) {
   const { lens } = route.useParams()
   const { hidden, toggle } = use(Veil)
-  const { from, to } = frame(settings.period, today())
+  const { from, to } = usePeriod(useTargets().data?.since)
   const accounts = useAccounts().data ?? []
   const charges = useCharges(from, to).data ?? []
   const { paid, due } = bills(useStreams().data ?? [], from, to)
@@ -30,7 +30,7 @@ export function Head({ amount }: { amount: number }) {
       </button>
       <nav {...stylex.props(styles.lenses)}>
         {Object.entries(settings.lenses).map(([name, key]) => (
-          <Link key={key} to="/{-$lens}" params={{ lens: key }} search={{}} resetScroll={false} {...stylex.props(shared.label, styles.lens, key === lens && styles.on)}>
+          <Link key={key} to="/{-$lens}" params={{ lens: key }} search={({ span, at }) => ({ span, at })} resetScroll={false} {...stylex.props(shared.label, styles.lens, key === lens && styles.on)}>
             {name}
             {key !== lens && (
               <span {...stylex.props(styles.sum)}>

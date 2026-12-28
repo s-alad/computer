@@ -2,7 +2,7 @@ import * as stylex from '@stylexjs/stylex'
 import { parseResponse } from 'hono/client'
 import { useState } from 'react'
 import { api, useCategories, useCharges, useSave, useTargets } from './client'
-import { frame, move, short, today } from './dates'
+import { monthly, move, short, today } from './dates'
 import { label, sentence, sides, sum, type Charge, type Stream } from './flows'
 import { Fact, Field, Form, Heading, Icon, Options, Remove, Save, Total, Value } from './form'
 import { Mask, Row } from './list'
@@ -59,7 +59,7 @@ export function Rule({ rows, heading, merchant }: { rows: Charge[]; heading: str
 }
 
 export function Target({ category, goal, close }: { category: string | undefined; goal: number | undefined; close: () => void }) {
-  const first = frame('month', today()).from
+  const first = monthly(today()).from
   const since = useTargets().data?.since
   const starts = Array.from({ length: settings.target.months }, (_, index) => move(first, -index - 1, 'month')).filter((start) => since && since <= start)
   const past = sides(useCharges(move(first, -settings.target.months, 'month'), move(first, -1, 'day')).data ?? []).out.filter(

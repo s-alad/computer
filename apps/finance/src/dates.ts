@@ -8,8 +8,12 @@ declare global {
   }
 }
 
-export type Period = (typeof settings.periods)[keyof typeof settings.periods]
+export type Span = keyof typeof settings.spans
 type Unit = 'day' | 'month'
+
+const table: Record<Span, { step?: readonly [number, Unit]; start?: string }> = settings.spans
+
+export const spans = Object.keys(table).map((name) => [name, name]) as [string, Span][]
 
 const iso = (date: Date) => date.toISOString().slice(0, 10)
 
@@ -24,21 +28,39 @@ export function move(day: string, by: number, unit: Unit) {
   return iso(new Date(end.setUTCDate(Math.min(date.getUTCDate(), end.getUTCDate()))))
 }
 
-export function frame(period: Period, at: string) {
-  const [count, unit] = settings.spans[period]
-  const from = {
-    week: move(at, -((new Date(at).getUTCDay() - week + 7) % 7), 'day'),
-    month: `${at.slice(0, 7)}-01`,
-    year: `${at.slice(0, 4)}-01-01`,
-  }[period]
-  return { from, to: move(move(from, count, unit), -1, 'day') }
+const first = (day: string) => `${day.slice(0, 7)}-01`
+
+export const monthly = (day: string) => ({ from: first(day), to: move(move(first(day), 1, 'month'), -1, 'day') })
+
+const weekly = (day: string) => {
+  const from = move(day, -((new Date(day).getUTCDay() - week + 7) % 7), 'day')
+  return { from, to: move(from, 6, 'day') }
+}
+
+export function frame(span: Span, at: string, since = at) {
+  const { step, start } = table[span]
+  if (step?.[1] === 'day') return weekly(at)
+  const from = start ? `${at.slice(0, 4)}-01-01` : step ? move(first(at), 1 - step[0], 'month') : first(since)
+  return { from, to: monthly(at).to }
+}
+
+export const shift = (span: Span, at: string, by: number) => {
+  const { step } = table[span]
+  return step && move(at, by * step[0], step[1])
 }
 
 export const days = (from: string, to: string) =>
   Array.from({ length: (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1 }, (_, index) => move(from, index, 'day'))
 
-export const slots = (period: Period, from: string, to: string) =>
-  period === 'year' ? Array.from({ length: 12 }, (_, index) => move(from, index, 'month').slice(0, 7)) : days(from, to)
+const months = (from: string, to: string) =>
+  Array.from({ length: (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)) + 1 }, (_, index) =>
+    move(first(from), index, 'month').slice(0, 7),
+  )
+
+export const slots = (from: string, to: string) => (days(from, to).length > settings.fine.bars ? months(from, to) : days(from, to))
+
+export const cells = (from: string, to: string) =>
+  days(from, to).length > settings.fine.cells ? months(from, to) : days(weekly(from).from, weekly(to).to)
 
 export const dues = (next: string | null, to: string, every: readonly [number, Unit] | undefined, turn = 0): string[] => {
   const day = next && every ? move(next, turn * every[0], every[1]) : next
@@ -67,7 +89,8 @@ export const short = (day: string) => {
   return ['day', 'month'].map((type) => parts.find((part) => part.type === type)?.value).join(' ')
 }
 
+export const named = ({ from, to }: { from: string; to: string }) => (from === monthly(from).from && to === monthly(from).to ? month(from) : short(from))
+
 export const weekday = part({ weekday: 'short' })
 export const month = part({ month: 'short' })
-export const year = part({ year: 'numeric' })
 export const number = part({ day: 'numeric' })

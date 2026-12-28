@@ -104,7 +104,7 @@ const scale = (amounts: number[]) => {
 
 type Bar = { key: string; up: number; down: number; due: number }
 
-export function Strip({ bars, picked, pick }: { bars: Bar[]; picked?: string | undefined; pick?: (key: string) => void }) {
+function Strip({ bars, picked, pick }: { bars: Bar[]; picked?: string | undefined; pick?: (key: string) => void }) {
   const rise = scale(bars.map(({ up }) => up))
   const fall = scale(bars.flatMap(({ down, due }) => [down, due]))
   const drop = (amount: number) => styles.tall(`calc(round(calc((${strip.drop} - ${strip.least}) * ${fall(amount)}), ${dots.tile}) + ${strip.least})`)
@@ -298,12 +298,12 @@ export function Calendar({
   )
 }
 
-export function Dates({ from, to, earlier, later }: { from: string; to: string; earlier?: () => void; later?: (() => void) | undefined }) {
+export function Dates({ from, to, earlier, later }: { from: string; to: string; earlier: (() => void) | undefined; later: (() => void) | undefined }) {
   return (
     <p {...stylex.props(shared.label, styles.tiny, styles.dates)}>
       <span {...stylex.props(styles.edge)}>
-        {earlier && (
-          <button aria-label="Earlier" onClick={earlier} {...stylex.props(shared.plain)}>
+        {(earlier || later) && (
+          <button aria-label="Earlier" disabled={!earlier} onClick={earlier} {...stylex.props(shared.plain, !earlier && styles.spent)}>
             <Icon small path="M15 5l-7 7 7 7" />
           </button>
         )}
@@ -311,7 +311,7 @@ export function Dates({ from, to, earlier, later }: { from: string; to: string; 
       </span>
       <span {...stylex.props(styles.edge)}>
         {to}
-        {earlier && (
+        {(earlier || later) && (
           <button aria-label="Later" disabled={!later} onClick={later} {...stylex.props(shared.plain, !later && styles.spent)}>
             <Icon small path="M9 5l7 7-7 7" />
           </button>

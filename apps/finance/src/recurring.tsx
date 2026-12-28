@@ -1,34 +1,30 @@
 import * as stylex from '@stylexjs/stylex'
 import { Drawer } from '@salad/ui/drawer'
 import { useState } from 'react'
-import { useStreams } from './client'
-import { days, frame, month, move, number, short, slots, today, weekday, year } from './dates'
+import { useStreams, useTargets } from './client'
+import { cells, month, named, number, short, slots, spans, weekday } from './dates'
 import { bills, bunch, each, label, owed, running, sum, type Stream } from './flows'
 import { Group, List, Row, Section } from './list'
 import { money } from './money'
 import { Calendar, Change, Dates, Flows, Tabs, Toggle, Under } from './picture'
-import { route, useGo } from './route'
+import { useCalendar, useGo, usePeriod } from './route'
 import { Billing } from './rules'
 import { settings } from './settings'
 import { styles as shell, tones } from './shared'
 import { space } from './theme.stylex'
 import { Head, Main, Side, type Bank } from './view'
 
-const tabs = Object.entries(settings.periods).filter(([, key]) => settings.spans[key][1] === 'month')
-
 export function Recurring({ bank }: { bank: Bank }) {
-  const search = route.useSearch()
+  const [calendar, show] = useCalendar()
   const go = useGo()
   const [panel, setPanel] = useState<{ open: boolean; stream?: Stream }>({ open: false })
-  const now = today()
-  const period = tabs.find(([, key]) => key === search.period)?.[1] ?? settings.period
-  const { from, to } = frame(period, search.at ?? now)
-  const before = frame(period, move(from, -1, 'day'))
-  const keys = slots(period, from, to)
-  const grid = period === 'year' ? keys : days(frame('week', from).from, frame('week', to).to)
+  const { span, now, from, to, before, pick: turn, earlier, later } = usePeriod(useTargets().data?.since)
+  const keys = slots(from, to)
+  const grid = cells(from, to)
+  const daily = grid[0]!.length === now.length
   const streams = useStreams().data ?? []
-  const { paid, due } = bills(streams, from, period === 'year' ? to : grid.at(-1)!)
-  const settled = bills(streams, before.from, before.to).paid.filter(({ amount }) => amount > 0)
+  const { paid, due } = bills(streams, from, daily ? grid.at(-1)! : to)
+  const settled = before ? bills(streams, before.from, before.to).paid.filter(({ amount }) => amount > 0) : []
   const coming = due.filter(({ day, amount }) => amount > 0 && day <= to)
   const sent = paid.filter(({ amount }) => amount > 0)
   const earned = bunch(
@@ -38,7 +34,7 @@ export function Recurring({ bank }: { bank: Bank }) {
   const total = sum([...sent, ...coming])
   const edge = [now, ...sent.map(({ day }) => day)].toSorted().at(-1)!
   const reach = keys.filter((key) => key <= edge.slice(0, key.length)).length
-  const pick = period === 'year' && { pick: (key: string) => go({ period: 'month', at: `${key}-01` }) }
+  const pick = !daily && { pick: (key: string) => go({ span: settings.span, at: `${key}-01` }) }
   const open = (stream: Stream) => () => setPanel({ open: true, stream })
   const about = ({ frequency, last, average }: Stream) => (
     <>
@@ -53,32 +49,32 @@ export function Recurring({ bank }: { bank: Bank }) {
         <Head amount={total} />
         <Under>
           {sum(settled) > 0 && <Change change={total - sum(settled)} base={sum(settled)} good={total <= sum(settled)} />}
-          <Tabs tabs={tabs} on={period} pick={(period) => go({ period })} />
-          <Toggle on={search.calendar === false ? 'line' : 'calendar'} pick={(picture) => go({ calendar: picture === 'line' ? false : undefined })} />
+          <Tabs tabs={spans} on={span} pick={turn} />
+          <Toggle on={calendar ? 'calendar' : 'line'} pick={show} />
         </Under>
-        {search.calendar === false ? (
+        {!calendar ? (
           <Flows
             keys={keys}
             reach={reach}
             went={each(sent, keys)}
             came={[]}
             ahead={each(coming, keys).map((amount, index) => (index < reach ? 0 : amount))}
-            past={running(each(settled, slots(period, before.from, before.to))).slice(0, keys.length)}
+            past={before ? running(each(settled, slots(before.from, before.to))).slice(0, keys.length) : []}
             target={undefined}
-            before={{ week: short, month, year }[period](before.from)}
+            before={before ? named(before) : ''}
             {...pick}
           />
         ) : (
           <Calendar
-            heads={period === 'year' ? [] : grid.slice(0, 7).map(weekday)}
-            columns={period === 'year' ? settings.quarter : 7}
-            now={now.slice(0, keys[0]!.length)}
+            heads={daily ? grid.slice(0, 7).map(weekday) : []}
+            columns={daily ? 7 : settings.quarter}
+            now={now.slice(0, grid[0]!.length)}
             {...pick}
             cells={grid.map((key) => {
               const amount = sum(sent.filter((bill) => bill.day.startsWith(key)))
               return {
                 key,
-                label: period === 'year' ? month(`${key}-01`) : number(key),
+                label: daily ? number(key) : month(`${key}-01`),
                 size: amount,
                 text: amount ? money(amount) : undefined,
                 due: owed(due.filter((bill) => bill.day.startsWith(key))),
@@ -87,7 +83,7 @@ export function Recurring({ bank }: { bank: Bank }) {
             })}
           />
         )}
-        <Dates from={short(from)} to={short(to)} earlier={() => go({ at: before.from })} later={to < now ? () => go({ at: move(to, 1, 'day') }) : undefined} />
+        <Dates from={short(from)} to={short(to)} earlier={earlier} later={later} />
       </Main>
       <Side bank={bank}>
         <List>

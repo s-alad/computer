@@ -1,13 +1,11 @@
 import { Chart, fit, level } from '@salad/ui/chart'
-import { use, useState } from 'react'
-import { useCharges } from './client'
-import { days, frame, move, number, short, today, weekday } from './dates'
-import { each, sides } from './flows'
+import { use } from 'react'
+import { cells, days, month, monthly, move, number, short, spans, weekday } from './dates'
 import { compact, money, Veil } from './money'
-import { Calendar, Change, Dates, Frame, Layer, Mark, Picture, Strip, Tabs, Tag, Toggle, Under } from './picture'
+import { Calendar, Change, Dates, Frame, Layer, Mark, Picture, Tabs, Tag, Toggle, Under } from './picture'
+import { useCalendar, useGo, usePeriod } from './route'
 import { settings } from './settings'
 import { lines, tags } from './theme.stylex'
-import { route, useGo } from './route'
 
 type Point = { day: string; amount: number }
 
@@ -15,68 +13,66 @@ const signed = (amount: number) => `${amount < 0 ? '−' : '+'}${money(Math.abs(
 
 export function History({ points }: { points: Point[] }) {
   const { hidden } = use(Veil)
-  const { calendar, at = today() } = route.useSearch()
-  const picture = calendar ? 'calendar' : 'line'
+  const [calendar, show] = useCalendar()
   const go = useGo()
-  const [range, setRange] = useState<string>(settings.range)
-  const span = settings.ranges[range]
-  const last = points.at(-1)!.day
-  const lined = span === undefined ? points.filter(({ day }) => day.slice(0, 4) === last.slice(0, 4)) : points.slice(-(span + 1))
-  const { from, to } = picture === 'line' ? { from: lined[0]!.day, to: last } : frame('month', at)
-  const charges = sides(useCharges(from, to).data ?? [])
-  const values = lined.map(({ amount }) => amount)
-  const first = values[0] ?? 0
-  const change = (values.at(-1) ?? 0) - first
-  const domain = fit(values)
-  const spot = (index: number, shift: string) => ({
-    left: `clamp(0px, calc(${((index + 0.5) / values.length) * 100}% - ${tags.centre}), calc(100% - ${tags.room}))`,
-    top: `calc(${level(domain, values[index]!) * 100}% + ${shift})`,
+  const { span, now, from, to, pick, earlier, later } = usePeriod(points[0]!.day)
+  const [start, end] = calendar ? [from, to] : [[from, points[0]!.day].toSorted()[1]!, [to, now].toSorted()[0]!]
+  const valued = (day: string) => points.findLast((point) => point.day <= day)?.amount
+  const values = days(start, end).flatMap((day) => valued(day) ?? [])
+  const [first = 0, last = 0] = [values[0], values.at(-1)]
+  const domain = fit(values.length ? values : [0])
+  const spot = (amount: number, shift: string) => ({
+    left: `clamp(0px, calc(${((values.indexOf(amount) + 0.5) / values.length) * 100}% - ${tags.centre}), calc(100% - ${tags.room}))`,
+    top: `calc(${level(domain, amount) * 100}% + ${shift})`,
   })
-  const [high, low] = [values.indexOf(Math.max(...values)), values.indexOf(Math.min(...values))]
-  const keys = days(from, to)
-  const [came, went] = [each(charges.in, keys), each(charges.out, keys)]
-  const worth = new Map(points.map(({ day, amount }) => [day, amount]))
-  const grid = days(frame('week', from).from, frame('week', to).to)
+  const [high, low] = [Math.max(...values), Math.min(...values)]
+  const grid = cells(from, to)
+  const daily = grid[0]!.length === now.length
 
   return (
     <>
       <Under>
-        <Change change={change} base={first} good={change >= 0} />
-        <Tabs tabs={Object.keys(settings.ranges).map((name) => [name, name])} on={range} pick={setRange} />
-        <Toggle on={picture} pick={(picture) => go({ calendar: picture === 'calendar' || undefined })} />
+        <Change change={last - first} base={first} good={last >= first} />
+        <Tabs tabs={spans} on={span} pick={pick} />
+        <Toggle on={calendar ? 'calendar' : 'line'} pick={show} />
       </Under>
-      {picture === 'line' ? (
+      {calendar ? (
+        <Calendar
+          heads={daily ? grid.slice(0, 7).map(weekday) : []}
+          columns={daily ? 7 : settings.quarter}
+          now={now.slice(0, grid[0]!.length)}
+          {...(!daily && { pick: (key: string) => go({ span: settings.span, at: `${key}-01` }) })}
+          cells={grid.map((key) => {
+            const [start, end] = daily ? [key, key] : [`${key}-01`, monthly(`${key}-01`).to]
+            const [before, after] = [valued(move(start, -1, 'day')), start > now ? undefined : valued(end)]
+            const moved = before === undefined || after === undefined ? 0 : after - before
+            return {
+              key,
+              label: daily ? number(key) : month(start),
+              size: Math.abs(moved),
+              warm: moved < 0,
+              text: moved ? signed(moved) : undefined,
+              outside: key < from.slice(0, key.length) || key > to.slice(0, key.length),
+            }
+          })}
+        />
+      ) : (
         <Picture>
           <Frame>
             <Layer lit>
               <Chart slots={values.length} domain={domain} series={[{ values, line: lines.bold, dots: true }]} />
             </Layer>
-            {!hidden && high !== low && (
+            {!hidden && high > low && (
               <>
-                <Tag {...spot(high, `calc(-1 * ${tags.above})`)}>{compact.format(values[high]!).replace('-', '−')}</Tag>
-                <Tag {...spot(low, tags.below)}>{compact.format(values[low]!).replace('-', '−')}</Tag>
+                <Tag {...spot(high, `calc(-1 * ${tags.above})`)}>{compact.format(high).replace('-', '−')}</Tag>
+                <Tag {...spot(low, tags.below)}>{compact.format(low).replace('-', '−')}</Tag>
               </>
             )}
-            <Mark left="100%" top={`${level(domain, values.at(-1)!) * 100}%`} />
+            {values.length > 0 && <Mark left="100%" top={`${level(domain, last) * 100}%`} />}
           </Frame>
-          {[...came, ...went].some((amount) => amount > 0) && <Strip bars={keys.map((key, index) => ({ key, up: came[index]!, down: went[index]!, due: 0 }))} />}
         </Picture>
-      ) : (
-        <Calendar
-          heads={grid.slice(0, 7).map(weekday)}
-          columns={7}
-          now={today()}
-          cells={grid.map((key) => {
-            const moved = worth.has(key) && worth.has(move(key, -1, 'day')) ? worth.get(key)! - worth.get(move(key, -1, 'day'))! : 0
-            return { key, label: number(key), size: Math.abs(moved), warm: moved < 0, text: moved ? signed(moved) : undefined, outside: key < from || key > to }
-          })}
-        />
       )}
-      <Dates
-        from={short(from)}
-        to={short(to)}
-        {...(picture === 'calendar' && { earlier: () => go({ at: move(from, -1, 'month') }), later: to < today() ? () => go({ at: move(from, 1, 'month') }) : undefined })}
-      />
+      <Dates from={short(start)} to={short(end)} earlier={earlier} later={later} />
     </>
   )
 }

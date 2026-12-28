@@ -6,6 +6,7 @@ import { z } from 'zod'
 import './index.css'
 import '@salad/fonts/fonts.css'
 import { App, Page } from './app.tsx'
+import { spans } from './dates'
 import { settings } from './settings'
 
 const report = (error: Error) => log.error({ action: 'query', message: error.message, error })
@@ -22,13 +23,12 @@ const page = createRoute({
     stringify: ({ lens }) => ({ lens: lens === settings.lenses.Worth ? undefined : lens }),
   },
   validateSearch: z.object({
-    period: kept(z.enum(settings.periods)),
+    span: kept(z.enum(spans.map(([, span]) => span))),
     at: kept(z.iso.date()),
     day: kept(z.iso.date()),
     kind: kept(z.string()),
     category: kept(z.string()),
     group: kept(z.array(z.enum(settings.groups))),
-    calendar: kept(z.boolean()),
     details: kept(z.boolean()),
   }),
   component: Page,
