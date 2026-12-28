@@ -33,6 +33,7 @@
 @font-face {
   font-family: "Berkeley Mono";
   src: url("./files/berkeley-mono.woff2") format("woff2");
+  unicode-range: U+20-22, U+24-29, U+2B-2E, U+30-5B, U+5D-7E;
   font-weight: 400;
   font-style: normal;
   font-display: swap;

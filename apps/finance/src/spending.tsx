@@ -1,7 +1,8 @@
 import * as stylex from '@stylexjs/stylex'
-import { fonts } from '@salad/fonts/fonts.stylex'
 import { Drawer } from '@salad/ui/drawer'
 import { Fold } from '@salad/ui/fold'
+import { looks, text, tones } from '@salad/ui/styles'
+import { colors, heights, lights, lines, screens, space } from '@salad/ui/tokens.stylex'
 import { useState } from 'react'
 import { useCharges, useStreams, useTargets } from './client'
 import { cells, days, month, monthly, named, number, short, slots, spans, weekday } from './dates'
@@ -12,8 +13,7 @@ import { Calendar, Change, Dates, Flows, Switch, Tabs, Toggle, Under } from './p
 import { route, useCalendar, useGo, usePeriod } from './route'
 import { Rule, Target } from './rules'
 import { settings } from './settings'
-import { shared, styles as shell, tones } from './shared'
-import { colors, glass, heights, sizes, space, text } from './theme.stylex'
+import { styles as shell } from './shared'
 import { Chip, Chips, Choice, Choices, Head, Main, Pinned, Side, Sort, Tools, type Bank } from './view'
 
 type Open = { kind: 'target' | 'merchant' | 'charge'; id?: string }
@@ -139,7 +139,7 @@ export function Spending({ bank }: { bank: Bank }) {
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square">
                 <path d="M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM16 16l4 4" />
               </svg>
-              <input value={find} onChange={(event) => setFind(event.target.value)} placeholder="Find a charge" {...stylex.props(shell.input, shared.label, styles.typed)} />
+              <input value={find} onChange={(event) => setFind(event.target.value)} placeholder="Find a charge" {...stylex.props(text.label, tones.ink, shell.input, styles.typed)} />
             </label>
           </Fold>
           {((day && !single) || category) && (
@@ -186,25 +186,25 @@ export function Spending({ bank }: { bank: Bank }) {
 function Gauge({ budget, left, daily, set }: { budget: number | undefined; left: number; daily: number | undefined; set: () => void }) {
   if (budget === undefined)
     return (
-      <button onClick={set} {...stylex.props(shared.label, styles.wide, styles.set)}>
+      <button onClick={set} {...stylex.props(text.action, tones.ink, looks.plain, styles.wide, styles.set)}>
         Set a target
       </button>
     )
 
   return (
-    <button onClick={set} {...stylex.props(styles.wide, styles.meter)}>
-      <span {...stylex.props(styles.pair, left < 0 ? tones.warm : tones.ink)}>
+    <button onClick={set} {...stylex.props(looks.plain, looks.inline, styles.wide, styles.meter)}>
+      <span {...stylex.props(text.figure, styles.pair, left < 0 ? tones.warm : tones.ink)}>
         <Money amount={Math.abs(left)} />
-        <span {...stylex.props(shared.label)}>{left < 0 ? 'over' : 'left'}</span>
+        <span {...stylex.props(text.label, tones.quiet)}>{left < 0 ? 'over' : 'left'}</span>
       </span>
       {daily !== undefined && (
-        <span {...stylex.props(styles.pair, styles.daily, tones.soft)}>
+        <span {...stylex.props(text.figure, tones.soft, styles.pair, styles.daily)}>
           <Money amount={daily} />
-          <span {...stylex.props(shared.label)}>a day</span>
+          <span {...stylex.props(text.label, tones.quiet)}>a day</span>
         </span>
       )}
-      <span {...stylex.props(styles.pair, styles.of, tones.soft)}>
-        <span {...stylex.props(shared.label)}>of</span>
+      <span {...stylex.props(text.figure, tones.soft, styles.pair, styles.of)}>
+        <span {...stylex.props(text.label, tones.quiet)}>of</span>
         <Money amount={budget} />
       </span>
       <i {...stylex.props(styles.rail)}>
@@ -326,53 +326,37 @@ const styles = stylex.create({
     minWidth: 0,
   },
   set: {
-    height: heights.button,
-    borderWidth: sizes.line,
+    height: heights.medium,
+    borderWidth: lines.thin,
     borderStyle: 'solid',
     borderColor: colors.strong,
-    backgroundColor: 'transparent',
-    color: colors.ink,
-    fontWeight: 700,
-    cursor: 'pointer',
   },
   meter: {
     position: 'relative',
-    display: 'flex',
-    alignItems: 'center',
-    gap: space.field,
+    justifyContent: 'flex-start',
+    gap: space.large,
     boxSizing: 'border-box',
-    height: heights.button,
-    paddingTop: 0,
-    paddingInline: 0,
-    paddingBottom: space.tabs,
-    borderWidth: 0,
-    backgroundColor: 'transparent',
-    fontFamily: 'inherit',
-    cursor: 'pointer',
+    height: heights.medium,
+    paddingBottom: space.tiny,
   },
   pair: {
     display: 'inline-flex',
     alignItems: 'baseline',
-    gap: space.label,
-    fontFamily: fonts.mono,
-    fontSize: text.figure,
-    letterSpacing: text.tight,
-    whiteSpace: 'nowrap',
+    gap: space.small,
   },
   daily: {
-    marginInlineEnd: { default: 'auto', '@media (max-width: 600px)': 0 },
-    marginInlineStart: { default: 0, '@media (max-width: 600px)': 'auto' },
-    fontSize: { default: text.small, '@media (max-width: 600px)': text.figure },
+    marginInlineEnd: { default: 'auto', [screens.phone]: 0 },
+    marginInlineStart: { default: 0, [screens.phone]: 'auto' },
   },
   of: {
     marginInlineStart: 'auto',
-    display: { default: 'inline-flex', '@media (max-width: 600px)': 'none' },
+    display: { default: 'inline-flex', [screens.phone]: 'none' },
   },
   rail: {
     position: 'absolute',
     insetInline: 0,
     bottom: 0,
-    height: sizes.rail,
+    height: lines.bold,
     backgroundColor: colors.faint,
   },
   used: (width: string) => ({
@@ -384,17 +368,14 @@ const styles = stylex.create({
   find: {
     display: 'flex',
     alignItems: 'center',
-    gap: space.label,
+    gap: space.small,
     boxSizing: 'border-box',
-    height: heights.button,
-    marginTop: space.button,
-    paddingInline: space.pill,
+    height: heights.medium,
+    marginTop: space.small,
+    paddingInline: space.medium,
     color: colors.quiet,
-    backgroundImage: glass.fill,
-    boxShadow: glass.glow,
+    backgroundImage: lights.glass,
+    boxShadow: lights.gleam,
   },
-  typed: {
-    color: colors.ink,
-    '::placeholder': { color: colors.quiet },
-  },
+  typed: { '::placeholder': { color: colors.quiet } },
 })

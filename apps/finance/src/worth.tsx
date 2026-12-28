@@ -1,5 +1,6 @@
 import * as stylex from '@stylexjs/stylex'
 import { Fold } from '@salad/ui/fold'
+import { looks, text } from '@salad/ui/styles'
 import { useState } from 'react'
 import { Breakdown } from './breakdown'
 import { useAccounts, useFresh, useHistory } from './client'
@@ -9,7 +10,7 @@ import { History, type Point } from './history'
 import { Panel, type Asset } from './panel'
 import { route, useGo } from './route'
 import { settings } from './settings'
-import { shared } from './shared'
+import { styles as shared } from './shared'
 import { Choice, Choices, Head, Main, Pinned, Side, Sort, Tools, type Bank } from './view'
 
 export function Worth({ bank }: { bank: Bank }) {
@@ -48,7 +49,7 @@ export function Worth({ bank }: { bank: Bank }) {
       <Side bank={bank}>
         <Pinned>
           <Tools>
-            <button onClick={() => setPanel({ open: true })} disabled={bank.busy} {...stylex.props(shared.action, styles.wide)}>
+            <button onClick={() => setPanel({ open: true })} disabled={bank.busy} {...stylex.props(text.action, looks.plain, looks.inline, shared.action, styles.wide)}>
               <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M12 4v16M4 12h16" />
               </svg>

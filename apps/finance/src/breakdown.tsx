@@ -1,9 +1,9 @@
 import * as stylex from '@stylexjs/stylex'
+import { tones } from '@salad/ui/styles'
 import { Bar, Focus, Group, List, Mask, Member, Row, Section } from './list'
 import { quantity } from './money'
 import type { Asset } from './panel'
 import { settings } from './settings'
-import { tones } from './shared'
 
 type Account = Asset & {
   institution: string | null

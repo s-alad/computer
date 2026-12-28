@@ -1,5 +1,7 @@
 import * as stylex from '@stylexjs/stylex'
 import { Drawer } from '@salad/ui/drawer'
+import { tones } from '@salad/ui/styles'
+import { space } from '@salad/ui/tokens.stylex'
 import { useState } from 'react'
 import { useStreams, useTargets } from './client'
 import { cells, month, monthly, named, number, short, slots, spans, weekday } from './dates'
@@ -10,8 +12,7 @@ import { Calendar, Change, Dates, Flows, Switch, Tabs, Toggle, Under } from './p
 import { useCalendar, useGo, usePeriod } from './route'
 import { Billing } from './rules'
 import { settings } from './settings'
-import { styles as shell, tones } from './shared'
-import { space } from './theme.stylex'
+import { styles as shell } from './shared'
 import { Head, Main, Side, type Bank } from './view'
 
 export function Recurring({ bank }: { bank: Bank }) {
@@ -142,5 +143,5 @@ export function Recurring({ bank }: { bank: Bank }) {
 }
 
 const styles = stylex.create({
-  up: { marginLeft: space.button },
+  up: { marginLeft: space.small },
 })

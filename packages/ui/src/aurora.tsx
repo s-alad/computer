@@ -1,9 +1,8 @@
+import * as stylex from '@stylexjs/stylex'
 import { useEffect, useRef } from 'react'
-import type { ComponentProps } from 'react'
+import { colors, lines, space } from './tokens.stylex'
 
-type Props = ComponentProps<'canvas'> & { palette: () => readonly string[] }
-
-export function Aurora({ palette, ...props }: Props) {
+export function Aurora({ palette }: { palette: () => readonly string[] }) {
   const ref = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -43,5 +42,29 @@ export function Aurora({ palette, ...props }: Props) {
     }
   }, [])
 
-  return <canvas ref={ref} {...props} />
+  return (
+    <>
+      <canvas ref={ref} {...stylex.props(styles.fill)} />
+      <div {...stylex.props(styles.fill, styles.fine)} />
+      <div {...stylex.props(styles.fill, styles.coarse)} />
+    </>
+  )
 }
+
+const styles = stylex.create({
+  fill: {
+    position: 'absolute',
+    inset: 0,
+    width: '100%',
+    height: '100%',
+    pointerEvents: 'none',
+  },
+  fine: {
+    opacity: 0.22,
+    mixBlendMode: 'multiply',
+    backgroundImage: `repeating-linear-gradient(90deg, ${colors.cover} 0 ${lines.thin}, transparent ${lines.thin} ${lines.bold})`,
+  },
+  coarse: {
+    backgroundImage: `repeating-linear-gradient(0deg, color-mix(in srgb, ${colors.lit} 5%, transparent) 0 ${lines.thin}, transparent ${lines.thin} ${space.tiny})`,
+  },
+})

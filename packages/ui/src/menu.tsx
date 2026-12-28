@@ -1,11 +1,11 @@
 import { authClient } from '@salad/auth/client'
-import { fonts } from '@salad/fonts/fonts.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { useState } from 'react'
 import { Drawer } from './drawer'
 import mark from './mark.svg'
 import { settings } from './settings'
-import { menu } from './tokens.stylex'
+import { looks, text } from './styles'
+import { colors, heights, icons, lights, panel, space } from './tokens.stylex'
 
 const here = settings.apps.find((app) => location.host.startsWith(`${app}.`)) ?? settings.home
 const root = location.host.replace(`${here}.`, '')
@@ -18,13 +18,13 @@ export function Menu() {
 
   return (
     <>
-      <button onClick={() => setOpen(true)} {...stylex.props(styles.name)}>
+      <button onClick={() => setOpen(true)} {...stylex.props(looks.plain, styles.name)}>
         {location.hostname}
       </button>
       <Drawer side="left" open={open} close={close} style={styles.panel}>
         <nav aria-label="Apps">
           {settings.apps.map((app) => (
-            <a key={app} href={app === settings.home ? `//${root}` : `//${app}.${root}`} onClick={close} {...stylex.props(styles.app, app === here && styles.here)}>
+            <a key={app} href={app === settings.home ? `//${root}` : `//${app}.${root}`} onClick={close} {...stylex.props(text.menu, styles.app, app === here && looks.chosen)}>
               <img src={mark} alt="" {...stylex.props(styles.mark, app !== here && styles.hidden)} />
               {app}
             </a>
@@ -37,45 +37,30 @@ export function Menu() {
 
 const styles = stylex.create({
   name: {
-    padding: 0,
-    borderWidth: 0,
-    backgroundColor: 'transparent',
     color: 'inherit',
     font: 'inherit',
     letterSpacing: 'inherit',
     textTransform: 'inherit',
-    cursor: 'pointer',
   },
   panel: {
-    maxWidth: menu.width,
-    paddingTop: menu.top,
+    maxWidth: `min(${panel.menu}, 100vw - ${space.vast})`,
+    paddingTop: `calc(${heights.medium} + ${space.huge})`,
     paddingInline: 0,
-    backgroundColor: menu.ground,
-    fontFamily: fonts.mono,
-    fontSize: menu.type,
-    fontWeight: 700,
-    lineHeight: 1,
-    letterSpacing: menu.track,
-    textTransform: 'uppercase',
+    backgroundColor: colors.ground,
   },
   app: {
     display: 'flex',
     alignItems: 'center',
-    gap: menu.gap,
-    height: menu.row,
-    paddingInline: menu.inset,
-    color: { default: menu.soft, ':hover': menu.ink },
-    backgroundImage: { default: 'none', ':hover': menu.hover },
+    gap: space.small,
+    height: heights.medium,
+    paddingInline: space.wide,
+    color: { default: colors.soft, ':hover': colors.ink },
+    backgroundImage: { default: 'none', ':hover': lights.glass },
     textDecoration: 'none',
   },
-  here: {
-    color: menu.ink,
-    backgroundImage: menu.fill,
-    boxShadow: menu.glow,
-  },
   mark: {
-    width: menu.mark,
-    height: menu.mark,
+    width: icons.small,
+    height: icons.small,
   },
   hidden: { visibility: 'hidden' },
 })

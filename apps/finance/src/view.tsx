@@ -1,5 +1,7 @@
 import * as stylex from '@stylexjs/stylex'
 import { Link } from '@salad/state/router'
+import { looks, text, tones } from '@salad/ui/styles'
+import { colors, heights, fades, lines, page, screens, space } from '@salad/ui/tokens.stylex'
 import { use, type ReactNode } from 'react'
 import { useAccounts, useCharges, useFresh, useStreams, useTargets } from './client'
 import { ago } from './dates'
@@ -10,8 +12,7 @@ import { Money } from './list'
 import { Veil } from './money'
 import { route, usePeriod } from './route'
 import { settings } from './settings'
-import { shared } from './shared'
-import { banner, chosen, colors, heights, lines, sizes, space, text } from './theme.stylex'
+import { chart } from './theme.stylex'
 
 export type Bank = { start: (connection?: string) => void; busy: boolean; clash: string | undefined }
 
@@ -27,15 +28,15 @@ export function Head({ amount }: { amount: number }) {
 
   return (
     <div {...stylex.props(styles.head)}>
-      <button aria-label={hidden ? 'Show balances' : 'Hide balances'} onClick={toggle} {...stylex.props(shared.plain)}>
+      <button aria-label={hidden ? 'Show balances' : 'Hide balances'} onClick={toggle} {...stylex.props(tones.quiet, looks.plain, looks.inline)}>
         <Figure amount={hidden ? undefined : amount} />
       </button>
       <nav {...stylex.props(styles.lenses)}>
         {Object.entries(settings.lenses).map(([name, key]) => (
-          <Link key={key} to="/{-$lens}" params={{ lens: key }} search={({ span, at }) => ({ span, at })} resetScroll={false} {...stylex.props(shared.label, styles.lens, key === lens && styles.on)}>
+          <Link key={key} to="/{-$lens}" params={{ lens: key }} search={({ span, at }) => ({ span, at })} resetScroll={false} {...stylex.props(text.action, tones.quiet, styles.lens, key === lens && looks.chosen)}>
             {name}
             {key !== lens && (
-              <span {...stylex.props(styles.sum)}>
+              <span {...stylex.props(text.figure, tones.soft)}>
                 <Money amount={totals[key]} />
               </span>
             )}
@@ -54,18 +55,18 @@ export function Side({ bank, children }: { bank: Bank; children: ReactNode }) {
 
   return (
     <div {...stylex.props(styles.side)}>
-      {bank.clash && <p {...stylex.props(styles.notice)}>{bank.clash} is already connected</p>}
+      {bank.clash && <p {...stylex.props(text.name, styles.notice)}>{bank.clash} is already connected</p>}
       {expired.map(({ connection, institution }) => (
-        <div key={connection} {...stylex.props(styles.notice)}>
+        <div key={connection} {...stylex.props(text.name, styles.notice)}>
           <span {...stylex.props(styles.wide)}>{institution} needs you to sign in again</span>
-          <button onClick={() => bank.start(connection)} disabled={bank.busy || fresh.isFetching} {...stylex.props(shared.label, styles.reconnect)}>
+          <button onClick={() => bank.start(connection)} disabled={bank.busy || fresh.isFetching} {...stylex.props(text.action, tones.warm, looks.plain, styles.reconnect)}>
             Reconnect
           </button>
         </div>
       ))}
       {children}
       {accounts.some(({ connection }) => connection) && (
-        <button onClick={() => fresh.refetch()} disabled={fresh.isFetching} {...stylex.props(shared.label, shared.plain, styles.updated)}>
+        <button onClick={() => fresh.refetch()} disabled={fresh.isFetching} {...stylex.props(text.label, tones.quiet, looks.plain, looks.inline, styles.updated)}>
           Updated {ago(Math.min(...read))}
           <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square">
             <path d="M20 5v5h-5M4 19v-5h5M19.5 10A8 8 0 0 0 5 8.5M4.5 14A8 8 0 0 0 19 15.5" />
@@ -83,7 +84,7 @@ export const Pinned = ({ children }: { children: ReactNode }) => <div {...stylex
 export const Tools = ({ children }: { children: ReactNode }) => <div {...stylex.props(styles.tools)}>{children}</div>
 
 export const Sort = ({ open, toggle }: { open: boolean; toggle: () => void }) => (
-  <button aria-label="Sort" aria-pressed={open} onClick={toggle} {...stylex.props(styles.sort, open && styles.open)}>
+  <button aria-label="Sort" aria-pressed={open} onClick={toggle} {...stylex.props(tones.ink, looks.plain, styles.sort, open && styles.open)}>
     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square">
       <path d="M4 7h16M4 12h11M4 17h6" />
     </svg>
@@ -93,7 +94,7 @@ export const Sort = ({ open, toggle }: { open: boolean; toggle: () => void }) =>
 export const Choices = ({ children }: { children: ReactNode }) => <div {...stylex.props(styles.across)}>{children}</div>
 
 export const Choice = ({ on, pick, children }: { on: boolean; pick: () => void; children: ReactNode }) => (
-  <button aria-pressed={on} onClick={pick} {...stylex.props(shared.label, styles.option, on && styles.lit)}>
+  <button aria-pressed={on} onClick={pick} {...stylex.props(text.action, tones.quiet, looks.plain, looks.inline, styles.option, on && looks.chosen, on && styles.lit)}>
     {children}
   </button>
 )
@@ -101,41 +102,33 @@ export const Choice = ({ on, pick, children }: { on: boolean; pick: () => void; 
 export const Chips = ({ children }: { children: ReactNode }) => <div {...stylex.props(styles.chips)}>{children}</div>
 
 export const Chip = ({ clear, children }: { clear: () => void; children: ReactNode }) => (
-  <button onClick={clear} {...stylex.props(shared.label, styles.chip, styles.lit)}>
+  <button onClick={clear} {...stylex.props(text.action, looks.plain, looks.inline, looks.chosen, styles.chip)}>
     {children}
     <Icon small path="M5 5l14 14M19 5L5 19" />
   </button>
 )
 
-const roomy = '@media (min-width: 901px) and (min-height: 820px)'
-
 const styles = stylex.create({
   stuck: {
-    position: { default: 'static', [roomy]: 'sticky' },
-    top: `calc(${banner.top} + ${banner.type} + ${banner.bottom} + ${banner.gap})`,
+    position: { default: 'static', [screens.roomy]: 'sticky' },
+    top: `calc(3 * ${space.wide} + ${page.avatar})`,
     backgroundColor: colors.ground,
   },
   pinned: {
     zIndex: 1,
-    boxShadow: `0 calc(-1 * ${banner.gap}) 0 ${colors.ground}`,
+    boxShadow: `0 calc(-1 * ${space.wide}) 0 ${colors.ground}`,
   },
   tools: {
     display: 'flex',
-    gap: space.button,
+    gap: space.small,
   },
   sort: {
-    display: 'grid',
-    placeItems: 'center',
     flexShrink: 0,
-    width: heights.button,
-    height: heights.button,
-    padding: 0,
-    borderWidth: sizes.line,
+    width: heights.medium,
+    height: heights.medium,
+    borderWidth: lines.thin,
     borderStyle: 'solid',
     borderColor: colors.strong,
-    backgroundColor: 'transparent',
-    color: colors.ink,
-    cursor: 'pointer',
   },
   open: {
     borderColor: colors.ink,
@@ -145,126 +138,88 @@ const styles = stylex.create({
     display: 'grid',
     gridAutoFlow: 'column',
     gridAutoColumns: 'minmax(0, 1fr)',
-    gap: space.button,
-    marginTop: space.button,
+    gap: space.small,
+    marginTop: space.small,
   },
   chips: {
     display: 'flex',
     flexWrap: 'wrap',
-    gap: space.button,
-    marginTop: space.choice,
+    gap: space.small,
+    marginTop: space.medium,
   },
   chip: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: space.choice,
-    height: heights.pill,
-    paddingInline: space.tab,
-    borderWidth: 0,
-    backgroundColor: 'transparent',
-    fontWeight: 700,
-    cursor: 'pointer',
+    gap: space.medium,
+    height: heights.small,
+    paddingInline: space.medium,
   },
   option: {
-    display: 'flex',
-    alignItems: 'center',
     justifyContent: 'space-between',
-    height: heights.button,
-    paddingInline: space.pill,
+    height: heights.medium,
+    paddingInline: space.medium,
     outlineOffset: `calc(-1 * ${lines.mid})`,
-    borderWidth: sizes.line,
+    borderWidth: lines.thin,
     borderStyle: 'solid',
     borderColor: colors.faint,
-    backgroundColor: 'transparent',
-    fontWeight: 700,
-    cursor: 'pointer',
   },
-  lit: {
-    borderColor: 'transparent',
-    color: colors.ink,
-    backgroundImage: chosen.fill,
-    boxShadow: chosen.glow,
-  },
+  lit: { borderColor: 'transparent' },
   head: {
     display: 'flex',
     flexWrap: 'wrap',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
-    columnGap: space.form,
-    rowGap: space.field,
+    columnGap: space.wide,
+    rowGap: space.large,
   },
   lenses: {
     display: 'grid',
     gridTemplateColumns: 'minmax(0, 1fr)',
     flexGrow: 1,
-    flexBasis: sizes.lens,
-    maxWidth: { default: sizes.lens, '@media (max-width: 600px)': 'none' },
+    flexBasis: chart.lens,
+    maxWidth: { default: chart.lens, [screens.phone]: 'none' },
   },
   lens: {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: space.form,
-    height: heights.pill,
-    paddingInline: space.tab,
-    fontWeight: 700,
-    lineHeight: 1,
+    gap: space.wide,
+    height: heights.small,
+    paddingInline: space.medium,
     textDecoration: 'none',
-  },
-  on: {
-    color: colors.ink,
-    backgroundImage: chosen.fill,
-    boxShadow: chosen.glow,
-  },
-  sum: {
-    color: colors.soft,
-    fontSize: text.amount,
-    fontWeight: 400,
-    letterSpacing: text.tight,
-    textTransform: 'none',
   },
   side: {
     display: 'grid',
     gridTemplateColumns: 'minmax(0, 1fr)',
-    gap: space.form,
+    gap: space.wide,
     gridColumnStart: {
       default: 2,
-      '@media (max-width: 900px)': 1,
+      [screens.narrow]: 1,
     },
   },
   wide: { flexGrow: 1 },
   notice: {
     display: 'flex',
     alignItems: 'center',
-    gap: space.heading,
+    gap: space.medium,
     boxSizing: 'border-box',
-    minHeight: sizes.bar,
+    minHeight: heights.large,
     marginBlock: 0,
-    paddingBlock: space.button,
-    paddingInlineStart: sizes.inset,
-    paddingInlineEnd: space.choice,
+    paddingBlock: space.small,
+    paddingInlineStart: space.large,
+    paddingInlineEnd: space.medium,
     backgroundImage: `linear-gradient(90deg, color-mix(in srgb, ${colors.warm} 20%, transparent), color-mix(in srgb, ${colors.warm} 4%, transparent) 70%, transparent)`,
-    boxShadow: `inset ${sizes.edge} 0 0 ${colors.warm}`,
-    fontSize: sizes.title,
-    lineHeight: 1.2,
-    letterSpacing: sizes.track,
+    boxShadow: `inset ${lines.bold} 0 0 ${colors.warm}`,
   },
   reconnect: {
     flexShrink: 0,
-    height: heights.pill,
-    paddingInline: space.choice,
-    borderWidth: sizes.line,
+    height: heights.small,
+    paddingInline: space.medium,
+    borderWidth: lines.thin,
     borderStyle: 'solid',
-    borderColor: colors.warm,
-    backgroundColor: 'transparent',
-    color: colors.warm,
-    fontWeight: 700,
-    cursor: { default: 'pointer', ':disabled': 'default' },
-    opacity: { default: 1, ':disabled': 0.5 },
+    borderColor: 'currentColor',
+    opacity: { default: 1, ':disabled': fades.dim },
   },
   updated: {
-    alignItems: 'center',
     justifySelf: 'start',
-    gap: space.button,
+    gap: space.small,
   },
 })

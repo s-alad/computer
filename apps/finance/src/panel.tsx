@@ -1,5 +1,6 @@
 import * as stylex from '@stylexjs/stylex'
 import { Drawer } from '@salad/ui/drawer'
+import { looks, text, tones } from '@salad/ui/styles'
 import { useMutation } from '@tanstack/react-query'
 import { parseResponse } from 'hono/client'
 import { useState } from 'react'
@@ -7,7 +8,7 @@ import { api, branded, useSave } from './client'
 import { Coins, Crypto, Held } from './coins'
 import { Choice, Field, Form, Heading, Icon, Options, Remove, Result, Save, Search, Total, Value } from './form'
 import { settings } from './settings'
-import { shared, styles } from './shared'
+import { styles } from './shared'
 
 const { notes } = settings
 
@@ -78,9 +79,9 @@ function Manual({ assets, back, close }: { assets: Asset[]; back: () => void; cl
 
   return (
     <Form title="Manual" back={back} save={() => add.mutate()}>
-      <Name text={name} change={setName} />
+      <Name value={name} change={setName} />
       <fieldset {...stylex.props(styles.field)}>
-        <legend {...stylex.props(shared.label, styles.legend)}>Kind</legend>
+        <legend {...stylex.props(text.label, tones.quiet, styles.legend)}>Kind</legend>
         <Options
           name="kind"
           options={[...kinds, ...added]}
@@ -97,26 +98,26 @@ function Manual({ assets, back, close }: { assets: Asset[]; back: () => void; cl
             autoComplete="off"
             value={own}
             onChange={(event) => setOwn(event.target.value)}
-            {...stylex.props(shared.label, styles.option, styles.own, own !== '' && styles.chosen)}
+            {...stylex.props(text.action, tones.quiet, styles.option, styles.own, own !== '' && looks.chosen)}
           />
         </Options>
       </fieldset>
-      <Context text={context} change={setContext} />
+      <Context value={context} change={setContext} />
       <Price name={name} context={context} amount={amount} change={setAmount} brand={setSite} />
       <Save label="Add" pending={add.isPending} note={add.isError && notes.failed} />
     </Form>
   )
 }
 
-const Name = ({ text, change }: { text: string; change: (text: string) => void }) => (
+const Name = ({ value, change }: { value: string; change: (value: string) => void }) => (
   <Field label="Name">
-    <input required pattern=".*\S.*" autoComplete="off" value={text} onChange={(event) => change(event.target.value)} {...stylex.props(styles.input, styles.words)} />
+    <input required pattern=".*\S.*" autoComplete="off" value={value} onChange={(event) => change(event.target.value)} {...stylex.props(text.name, tones.ink, styles.input)} />
   </Field>
 )
 
-const Context = ({ text, change }: { text: string; change: (text: string) => void }) => (
+const Context = ({ value, change }: { value: string; change: (value: string) => void }) => (
   <Field label="Context" tall>
-    <textarea value={text} onChange={(event) => change(event.target.value)} {...stylex.props(styles.input, styles.words, styles.context)} />
+    <textarea value={value} onChange={(event) => change(event.target.value)} {...stylex.props(text.name, tones.ink, styles.input, styles.context)} />
   </Field>
 )
 
@@ -148,12 +149,12 @@ function Price({
   return (
     <>
       <Value amount={amount} change={change}>
-        <button type="button" disabled={look.isPending || !name.trim()} onClick={() => look.mutate({ name, context })} {...stylex.props(shared.label, shared.plain, styles.look)}>
+        <button type="button" disabled={look.isPending || !name.trim()} onClick={() => look.mutate({ name, context })} {...stylex.props(text.action, looks.plain, styles.look)}>
           {look.isPending ? notes.looking : found?.value ? 'Look again' : 'Look up'}
         </button>
       </Value>
       {note && (
-        <p role="alert" {...stylex.props(shared.label, styles.note)}>
+        <p role="alert" {...stylex.props(text.label, tones.warm, styles.note)}>
           {note}
         </p>
       )}
@@ -193,15 +194,15 @@ function Edit({ asset, close }: { asset: Asset; close: () => void }) {
     <Form title={asset.name} save={() => save.mutate()}>
       {held === undefined ? (
         <>
-          <Name text={name} change={setName} />
+          <Name value={name} change={setName} />
           <Field label="Logo">
-            <button type="button" onClick={() => setPicking(true)} {...stylex.props(shared.plain, styles.pick, styles.words)}>
+            <button type="button" onClick={() => setPicking(true)} {...stylex.props(text.name, tones.ink, looks.plain, looks.inline, styles.pick)}>
               {site && <img src={branded(site)} alt="" {...stylex.props(styles.tile)} />}
-              <span {...stylex.props(styles.found, styles.clip)}>{site}</span>
+              <span {...stylex.props(looks.clip, styles.found)}>{site}</span>
               <Icon small path="M5 9l7 7 7-7" />
             </button>
           </Field>
-          <Context text={context} change={setContext} />
+          <Context value={context} change={setContext} />
           <Price name={name} context={context} amount={amount} change={setAmount} brand={(found) => setSite((old) => old ?? found)} />
         </>
       ) : (
@@ -240,7 +241,7 @@ function Wallet({ asset, coins, close }: { asset: Asset; coins: Asset[]; close: 
       <Heading title="Wallet" />
       <div {...stylex.props(styles.fields)}>
         <Field label="Public address">
-          <input readOnly value={asset.address ?? ''} {...stylex.props(styles.input, styles.figures, styles.address)} />
+          <input readOnly value={asset.address ?? ''} {...stylex.props(text.figure, tones.ink, styles.input, styles.address)} />
         </Field>
         <Coins coins={coins} />
         <Total amount={coins.reduce((total, { amount }) => total + amount, 0)} />

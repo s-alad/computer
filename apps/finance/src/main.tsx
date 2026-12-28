@@ -3,9 +3,8 @@ import { createRootRoute, createRoute, createRouter, RouterProvider } from '@sal
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot } from 'react-dom/client'
 import { z } from 'zod'
-import './index.css'
-import '@salad/fonts/fonts.css'
-import { App, Page } from './app.tsx'
+import '@salad/ui/base.css'
+import { App, Home } from './app.tsx'
 import { spans } from './dates'
 import { settings } from './settings'
 
@@ -30,7 +29,7 @@ const page = createRoute({
     category: kept(z.string()),
     view: kept(z.enum(settings.views)),
   }),
-  component: Page,
+  component: Home,
 })
 
 const router = createRouter({ routeTree: root.addChildren([page]) })

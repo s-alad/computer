@@ -1,21 +1,21 @@
 import * as stylex from '@stylexjs/stylex'
-import { fonts } from '@salad/fonts/fonts.stylex'
 import { Chart, fit, level } from '@salad/ui/chart'
+import { looks, text, tones } from '@salad/ui/styles'
+import { colors, fades, heights, letters, lights, lines, screens, space, tracks } from '@salad/ui/tokens.stylex'
 import { Window } from '@salad/ui/window'
 import { use, type PointerEvent, type ReactNode } from 'react'
 import { marks } from './dates'
 import { running } from './flows'
 import { Icon } from './form'
 import { compact, currency, money, Veil } from './money'
-import { shared } from './shared'
-import { chosen, colors, dots, fades, heights, lines, sizes, space, strip, tags, text } from './theme.stylex'
+import { chart } from './theme.stylex'
 
 export const Under = ({ children }: { children: ReactNode }) => <div {...stylex.props(styles.under)}>{children}</div>
 
 export function Change({ change, base, good }: { change: number; base: number; good: boolean }) {
   const { hidden } = use(Veil)
   return (
-    <p {...stylex.props(styles.figures, styles.change, good ? styles.good : styles.bad)}>
+    <p {...stylex.props(text.figure, good ? tones.accent : tones.warm, styles.change)}>
       <span {...stylex.props(styles.tone)}>
         <svg viewBox="0 0 10 10" width="9" height="9" {...stylex.props(change < 0 && styles.flip)}>
           <path d="M5 1l4.5 8h-9z" fill="currentColor" />
@@ -34,7 +34,7 @@ export function Tabs<Key extends string>({ tabs, on, pick }: { tabs: [name: stri
   return (
     <nav {...stylex.props(styles.tabs)}>
       {tabs.map(([name, key]) => (
-        <button key={key} onClick={() => pick(key)} {...stylex.props(shared.label, styles.tab, key === on && styles.on)}>
+        <button key={key} onClick={() => pick(key)} {...stylex.props(text.action, tones.quiet, looks.plain, styles.tab, key === on && looks.chosen)}>
           {name}
         </button>
       ))}
@@ -44,7 +44,7 @@ export function Tabs<Key extends string>({ tabs, on, pick }: { tabs: [name: stri
 
 export function Switch({ on, flip, children }: { on: boolean; flip: (on: boolean) => void; children: ReactNode }) {
   return (
-    <button role="switch" aria-checked={on} onClick={() => flip(!on)} {...stylex.props(shared.label, styles.switch, on && styles.ink)}>
+    <button role="switch" aria-checked={on} onClick={() => flip(!on)} {...stylex.props(text.action, on ? tones.ink : tones.quiet, looks.plain, looks.inline, styles.switch)}>
       <i {...stylex.props(styles.track, on && styles.live)}>
         <i {...stylex.props(styles.knob, on && styles.moved)} />
       </i>
@@ -59,7 +59,7 @@ export function Toggle({ on, pick }: { on: keyof typeof pictures; pick: (picture
   return (
     <span {...stylex.props(styles.toggle)}>
       {Object.entries(pictures).map(([name, path]) => (
-        <button key={name} aria-label={name} aria-pressed={name === on} onClick={() => pick(name as keyof typeof pictures)} {...stylex.props(styles.pick, name === on && styles.on)}>
+        <button key={name} aria-label={name} aria-pressed={name === on} onClick={() => pick(name as keyof typeof pictures)} {...stylex.props(tones.quiet, looks.plain, styles.pick, name === on && looks.chosen)}>
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square">
             <path d={path} />
           </svg>
@@ -77,7 +77,7 @@ const Posts = ({ marks, slots }: Ticks) =>
   marks.filter(({ index }) => index > 0).map(({ index }) => <i key={index} {...stylex.props(styles.post, styles.at(`${(index / slots) * 100}%`, '0'))} />)
 
 export const Axis = ({ marks, slots }: Ticks) => (
-  <p {...stylex.props(shared.label, styles.tiny, styles.axis)}>
+  <p {...stylex.props(text.note, tones.quiet, styles.axis)}>
     {marks.map(({ index, label }) => (
       <span key={index} {...stylex.props(styles.tick, index > 0 && styles.shy, styles.at(`${(index / slots) * 100}%`, '0'))}>
         {label}
@@ -122,7 +122,7 @@ export const Tag = ({
   top: string
   tone?: string
   children: ReactNode
-}) => <span {...stylex.props(styles.figures, styles.tag, styles.place(left, right, top), styles.tint(tone))}>{children}</span>
+}) => <span {...stylex.props(text.note, styles.tag, styles.place(left, right, top), styles.tint(tone))}>{children}</span>
 
 export const Mark = ({ left, top, tone = colors.ink }: { left: string; top: string; tone?: string }) => (
   <i {...stylex.props(styles.mark, styles.at(left, top), styles.paint(tone))} />
@@ -142,7 +142,7 @@ type Bar = { key: string; up: number; down: number; due: number }
 function Strip({ bars, ticks, picked, pick }: { bars: Bar[]; ticks: Ticks; picked?: string | undefined; pick?: (key: string) => void }) {
   const rise = scale(bars.map(({ up }) => up))
   const fall = scale(bars.flatMap(({ down, due }) => [down, due]))
-  const drop = (amount: number) => styles.tall(`calc(round(calc((${strip.drop} - ${strip.least}) * ${fall(amount)}), ${dots.tile}) + ${strip.least})`)
+  const drop = (amount: number) => styles.tall(`calc(round(calc((${chart.drop} - ${space.small}) * ${fall(amount)}), ${chart.tile}) + ${space.small})`)
   const faded = (key: string) => picked !== undefined && key !== picked && styles.dim
 
   return (
@@ -159,8 +159,8 @@ function Strip({ bars, ticks, picked, pick }: { bars: Bar[]; ticks: Ticks; picke
       </Layer>
       <div {...stylex.props(styles.fill, styles.slots, styles.base)}>
         {bars.map(({ key, up, due }) => (
-          <button key={key} aria-label={key} disabled={!pick} onClick={() => pick?.(key)} {...stylex.props(styles.slot, styles.press, key === picked && styles.lit, faded(key))}>
-            {up > 0 && <i {...stylex.props(styles.bar, styles.up, styles.tall(`round(calc(${strip.least} + (${strip.peak} - ${strip.least}) * ${rise(up)}), ${lines.thin})`))} />}
+          <button key={key} aria-label={key} disabled={!pick} onClick={() => pick?.(key)} {...stylex.props(looks.plain, styles.slot, styles.press, key === picked && styles.lit, faded(key))}>
+            {up > 0 && <i {...stylex.props(styles.bar, styles.up, styles.tall(`round(calc(${space.small} + (${chart.peak} - ${space.small}) * ${rise(up)}), ${lines.thin})`))} />}
             {due > 0 && <i {...stylex.props(styles.bar, styles.due, drop(due))} />}
           </button>
         ))}
@@ -198,9 +198,9 @@ export function Flows({
   const projected = ahead.some(Boolean) ? running(ahead).map((amount, index) => (index < reach - 1 ? undefined : used + amount)) : []
   const domain = fit([...outs, ...ins, ...past, ...projected.flatMap((amount) => amount ?? []), ...(target ? [target] : [])], 0)
   const y = (amount: number, shift = '0px') => `calc(${level(domain, amount) * 100}% + ${shift})`
-  const up = `calc(-1 * ${tags.half})`
+  const up = `calc(-1 * ${space.small})`
   const at = `${(reach / keys.length) * 100}%`
-  const beside = reach * 2 > keys.length ? { right: `calc(100% - ${at} + ${tags.beside})` } : { left: `calc(${at} + ${tags.beside})` }
+  const beside = reach * 2 > keys.length ? { right: `calc(100% - ${at} + ${space.small})` } : { left: `calc(${at} + ${space.small})` }
   const tone = target !== undefined && (projected.at(-1) ?? used) > target ? colors.warm : colors.accent
   const ticks = { marks: marks(keys), slots: keys.length }
 
@@ -222,7 +222,7 @@ export function Flows({
               series={[
                 { values: past, tone: colors.strong, line: lines.thin },
                 ...(came.length ? [{ values: outs.map((amount, index) => (amount > ins[index]! ? amount : undefined)), base: ins, tone: colors.warm, dots: true }] : []),
-                { values: projected, tone: colors.quiet, line: lines.mid, dash: lines.dash },
+                { values: projected, tone: colors.quiet, line: lines.mid, dash: chart.dash },
                 ...(came.length
                   ? [
                       { values: outs, tone: colors.ink, line: lines.bold },
@@ -234,18 +234,18 @@ export function Flows({
           </Layer>
           {target !== undefined && <Goal top={y(target)} tone={tone} />}
           {target !== undefined && !hidden && (
-            <Tag left={`calc(100% - ${tags.goal})`} top={y(target, up)} tone={tone}>
+            <Tag left={`calc(100% - ${chart.goal})`} top={y(target, up)} tone={tone}>
               {compact.format(target)}
             </Tag>
           )}
           {(past.at(-1) ?? 0) > 0 && (
-            <Tag left={`calc(${(past.length / keys.length) * 100}% - ${tags.past})`} top={`min(${y(past.at(-1)!, tags.near)}, calc(100% - ${tags.tall} - ${tags.near}))`} tone={colors.quiet}>
+            <Tag left={`calc(${(past.length / keys.length) * 100}% - ${chart.past})`} top={`min(${y(past.at(-1)!, space.tiny)}, calc(100% - ${space.large} - ${space.tiny}))`} tone={colors.quiet}>
               {before}
             </Tag>
           )}
           {reach > 0 && came.length > 0 && !hidden && Boolean(gained || used) && (
             <>
-              <Tag {...beside} top={y(gained, gained < used ? tags.half : `calc(-1 * (${tags.tall} + ${tags.half}))`)} tone={colors.accent}>
+              <Tag {...beside} top={y(gained, gained < used ? space.small : `calc(-1 * (${space.large} + ${space.small}))`)} tone={colors.accent}>
                 In {money(gained)}
               </Tag>
               <Tag {...beside} top={y((gained + used) / 2, up)}>
@@ -283,15 +283,15 @@ export function Calendar({
   const { hidden } = use(Veil)
   const size = scale(cells.map(({ size }) => size))
   const grid = [styles.grid, styles.columns(columns)]
-  const field = (amount: number) => styles.field(`calc(${dots.least} + ${dots.swell} * ${size(amount)})`)
+  const field = (amount: number) => styles.field(`calc(${chart.least} + ${chart.swell} * ${size(amount)})`)
   const faded = ({ key, outside }: Cell) => (outside || (picked !== undefined && key !== picked)) && styles.dim
-  const noted = ({ text, due = 0 }: Cell) => (hidden ? undefined : (text ?? (due > 0 ? money(due) : undefined)))
+  const noted = ({ text: words, due = 0 }: Cell) => (hidden ? undefined : (words ?? (due > 0 ? money(due) : undefined)))
 
   return (
     <div>
       <div {...stylex.props(grid, styles.heads)}>
         {heads.map((name) => (
-          <span key={name} {...stylex.props(shared.label, styles.tiny, styles.head)}>
+          <span key={name} {...stylex.props(text.note, tones.quiet, styles.head)}>
             {name}
           </span>
         ))}
@@ -304,8 +304,8 @@ export function Calendar({
                 {cell.size > 0 && !cell.warm && (
                   <>
                     <i {...stylex.props(styles.dots, styles.white, field(cell.size))} />
-                    <i {...stylex.props(shared.label, styles.tiny, styles.chip, styles.number, styles.named(cell.label.length), styles.hole)} />
-                    {noted(cell) && <i {...stylex.props(styles.figures, styles.chip, styles.amount, styles.wide(noted(cell)!.length), styles.hole)} />}
+                    <i {...stylex.props(text.note, styles.chip, styles.number, styles.named(cell.label.length), styles.hole)} />
+                    {noted(cell) && <i {...stylex.props(text.figure, styles.chip, styles.amount, styles.wide(noted(cell)!.length), styles.hole)} />}
                   </>
                 )}
               </i>
@@ -314,21 +314,21 @@ export function Calendar({
         </Layer>
         <div {...stylex.props(grid, styles.rows, styles.over)}>
           {cells.map((cell) => {
-            const { key, label, size, warm, text, due = 0, outside } = cell
+            const { key, label, size, warm, text: words, due = 0, outside } = cell
             const empty = !size && !outside && key <= now && key !== picked
             const solid = ((size > 0 && warm) || empty) && styles.solid
-            const edge = key === picked ? styles.chosen : key === now ? styles.today : key > now && !outside && styles.ahead
+            const edge = key === picked ? styles.picked : key === now ? tones.ink : key > now && !outside && styles.ahead
             return (
-              <button key={key} aria-label={key} disabled={!pick || outside} onClick={() => pick?.(key)} {...stylex.props(styles.cell, styles.press, edge && styles.edged, edge, faded(cell))}>
-                {size > 0 && warm && <i {...stylex.props(styles.dots, styles.warm, field(size))} />}
-                {empty && <i {...stylex.props(styles.dots, styles.ghost, styles.field(dots.least))} />}
-                <span {...stylex.props(shared.label, styles.tiny, styles.chip, styles.number, styles.named(label.length), solid, key === picked && styles.ink)}>{label}</span>
+              <button key={key} aria-label={key} disabled={!pick || outside} onClick={() => pick?.(key)} {...stylex.props(looks.plain, styles.cell, styles.press, edge && styles.edged, edge, faded(cell))}>
+                {size > 0 && warm && <i {...stylex.props(tones.warm, styles.dots, field(size))} />}
+                {empty && <i {...stylex.props(styles.dots, styles.ghost, styles.field(chart.least))} />}
+                <span {...stylex.props(text.note, key === picked ? tones.ink : tones.quiet, styles.chip, styles.number, styles.named(label.length), solid)}>{label}</span>
                 {noted(cell) && (
-                  <span {...stylex.props(styles.figures, styles.chip, styles.amount, styles.wide(noted(cell)!.length), solid, !text ? styles.quiet : warm ? styles.warm : styles.ink)}>
+                  <span {...stylex.props(text.figure, !words ? tones.quiet : warm ? tones.warm : tones.ink, styles.chip, styles.amount, styles.wide(noted(cell)!.length), solid)}>
                     {noted(cell)}
                   </span>
                 )}
-                {!text && due > 0 && <i {...stylex.props(styles.owed)} />}
+                {!words && due > 0 && <i {...stylex.props(styles.owed)} />}
               </button>
             )
           })}
@@ -345,14 +345,14 @@ export function Dates({ name, earlier, later }: { name: string; earlier: Step; l
   return (
     <div {...stylex.props(styles.dates)}>
       {steps && (
-        <button disabled={!earlier?.go} onClick={earlier?.go} {...stylex.props(shared.label, styles.step)}>
+        <button disabled={!earlier?.go} onClick={earlier?.go} {...stylex.props(text.action, looks.plain, looks.inline, styles.step)}>
           <Icon path="M15 5l-7 7 7 7" />
           {earlier?.name}
         </button>
       )}
-      <span {...stylex.props(shared.label, styles.period)}>{name}</span>
+      <span {...stylex.props(text.action, tones.ink, styles.period)}>{name}</span>
       {steps && (
-        <button disabled={!later?.go} onClick={later?.go} {...stylex.props(shared.label, styles.step, styles.end)}>
+        <button disabled={!later?.go} onClick={later?.go} {...stylex.props(text.action, looks.plain, looks.inline, styles.step, styles.end)}>
           {later?.name}
           <Icon path="M9 5l7 7-7 7" />
         </button>
@@ -361,112 +361,75 @@ export function Dates({ name, earlier, later }: { name: string; earlier: Step; l
   )
 }
 
-const phone = '@media (max-width: 600px)'
-
 const styles = stylex.create({
-  figures: {
-    fontFamily: fonts.mono,
-    letterSpacing: text.tight,
-    lineHeight: 1,
-    whiteSpace: 'nowrap',
-  },
   under: {
     display: 'flex',
     alignItems: 'center',
     flexWrap: 'wrap',
-    columnGap: space.form,
-    rowGap: space.choice,
-    marginTop: space.under,
-    marginBottom: space.over,
+    columnGap: space.wide,
+    rowGap: space.medium,
+    marginTop: space.large,
+    marginBottom: space.wide,
   },
   change: {
     display: 'flex',
     alignItems: 'center',
-    gap: space.heading,
-    marginTop: 0,
-    marginBottom: 0,
-    marginLeft: space.hair,
-    fontSize: text.figure,
+    gap: space.medium,
+    margin: 0,
   },
   tone: {
     display: 'inline-flex',
     alignItems: 'center',
-    gap: space.button,
+    gap: space.small,
   },
-  good: { color: colors.accent },
-  bad: { color: colors.warm },
   flip: { transform: 'rotate(180deg)' },
   tabs: {
     display: 'flex',
-    gap: space.tabs,
+    width: { default: 'auto', [screens.phone]: '100%' },
+    gap: space.tiny,
   },
   tab: {
-    height: heights.pill,
-    paddingInline: { default: space.tab, '@media (max-width: 600px)': space.label },
-    borderWidth: 0,
-    backgroundColor: 'transparent',
-    fontWeight: 700,
-    lineHeight: 1,
-    cursor: 'pointer',
-  },
-  on: {
-    color: colors.ink,
-    backgroundImage: chosen.fill,
-    boxShadow: chosen.glow,
+    height: heights.small,
+    paddingInline: { default: space.medium, [screens.phone]: space.small },
   },
   switch: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: space.button,
-    order: { default: 0, '@media (max-width: 600px)': 1 },
-    height: heights.pill,
-    padding: 0,
-    borderWidth: 0,
-    backgroundColor: 'transparent',
-    fontWeight: 700,
-    lineHeight: 1,
-    cursor: 'pointer',
+    gap: space.small,
+    order: { default: 0, [screens.phone]: 1 },
+    height: heights.small,
   },
   track: {
     display: 'flex',
     boxSizing: 'content-box',
-    width: `calc(${sizes.swatch} * 2)`,
+    width: `calc(${space.medium} * 2)`,
     padding: space.hair,
-    borderWidth: sizes.line,
+    borderWidth: lines.thin,
     borderStyle: 'solid',
     borderColor: colors.strong,
   },
   live: { borderColor: colors.accent },
   knob: {
-    width: sizes.swatch,
-    height: sizes.swatch,
+    width: space.medium,
+    height: space.medium,
     backgroundColor: colors.quiet,
   },
   moved: {
-    marginInlineStart: sizes.swatch,
+    marginInlineStart: space.medium,
     backgroundColor: colors.accent,
   },
   toggle: {
     display: 'inline-flex',
-    gap: space.tabs,
-    order: { default: 0, '@media (max-width: 600px)': 1 },
+    gap: space.tiny,
+    order: { default: 0, [screens.phone]: 1 },
     marginLeft: 'auto',
   },
   pick: {
-    display: 'grid',
-    placeItems: 'center',
-    width: heights.pill,
-    height: heights.pill,
-    padding: 0,
-    borderWidth: 0,
-    backgroundColor: 'transparent',
-    color: colors.quiet,
-    cursor: 'pointer',
+    width: heights.small,
+    height: heights.small,
   },
   picture: {
     display: 'flex',
     flexDirection: 'column',
-    height: sizes.picture,
+    height: chart.height,
   },
   frame: {
     position: 'relative',
@@ -493,51 +456,51 @@ const styles = stylex.create({
     right: 0,
     borderTopWidth: lines.thin,
     borderTopStyle: 'dotted',
-    borderTopColor: colors.rule,
+    borderTopColor: colors.faint,
   },
   post: {
     position: 'absolute',
     bottom: 0,
     borderLeftWidth: lines.thin,
     borderLeftStyle: 'dotted',
-    borderLeftColor: colors.rule,
+    borderLeftColor: colors.faint,
   },
   axis: {
     position: 'relative',
-    height: text.tiny,
-    marginTop: space.label,
+    height: letters.note,
+    marginTop: space.small,
     marginBottom: 0,
-    lineHeight: 1,
   },
   tick: { position: 'absolute' },
-  shy: { paddingInlineStart: space.tabs },
+  shy: { paddingInlineStart: space.tiny },
   cross: {
     position: 'absolute',
-    top: `calc((${lines.thin} - ${sizes.cross}) / 2)`,
-    width: sizes.cross,
-    height: sizes.cross,
+    top: `calc((${lines.thin} - ${chart.cross}) / 2)`,
+    width: chart.cross,
+    height: chart.cross,
     backgroundImage: 'linear-gradient(currentColor, currentColor), linear-gradient(currentColor, currentColor)',
-    backgroundSize: `${sizes.cross} ${lines.thin}, ${lines.thin} ${sizes.cross}`,
+    backgroundSize: `${chart.cross} ${lines.thin}, ${lines.thin} ${chart.cross}`,
     backgroundPosition: 'center',
     backgroundRepeat: 'no-repeat',
     color: colors.quiet,
   },
-  left: { left: `calc((${lines.thin} - ${sizes.cross}) / 2)` },
-  right: { right: `calc((${lines.thin} - ${sizes.cross}) / 2)` },
+  left: { left: `calc((${lines.thin} - ${chart.cross}) / 2)` },
+  right: { right: `calc((${lines.thin} - ${chart.cross}) / 2)` },
   tag: {
     position: 'absolute',
-    paddingBlock: tags.block,
-    paddingInline: tags.inline,
+    display: 'flex',
+    alignItems: 'center',
+    height: space.large,
+    paddingInline: space.tiny,
     backgroundColor: colors.ground,
-    fontSize: text.tiny,
-    textTransform: 'uppercase',
+    whiteSpace: 'nowrap',
   },
   mark: {
     position: 'absolute',
-    width: sizes.mark,
-    height: sizes.mark,
-    marginTop: `calc(${sizes.mark} / -2)`,
-    marginLeft: `calc(${sizes.mark} / -2)`,
+    width: space.small,
+    height: space.small,
+    marginTop: `calc(${space.small} / -2)`,
+    marginLeft: `calc(${space.small} / -2)`,
   },
   goal: {
     position: 'absolute',
@@ -549,8 +512,8 @@ const styles = stylex.create({
   strip: {
     position: 'relative',
     flexShrink: 0,
-    height: strip.height,
-    marginTop: strip.gap,
+    height: chart.strip,
+    marginTop: space.large,
     borderBottomWidth: lines.thin,
     borderBottomStyle: 'solid',
     borderBottomColor: colors.strong,
@@ -564,30 +527,23 @@ const styles = stylex.create({
   base: {
     backgroundImage: `linear-gradient(${colors.faint}, ${colors.faint})`,
     backgroundSize: `100% ${lines.thin}`,
-    backgroundPosition: `0 ${strip.rise}`,
+    backgroundPosition: `0 ${chart.rise}`,
     backgroundRepeat: 'no-repeat',
   },
   slot: {
     display: 'grid',
-    gridTemplateRows: `${strip.rise} minmax(0, 1fr)`,
+    gridTemplateRows: `${chart.rise} minmax(0, 1fr)`,
     justifyItems: 'center',
   },
-  press: {
-    padding: 0,
-    borderWidth: 0,
-    backgroundColor: 'transparent',
-    color: 'inherit',
-    fontFamily: 'inherit',
-    cursor: { default: 'pointer', ':disabled': 'default' },
-  },
+  press: { color: 'inherit' },
   lit: {
-    backgroundColor: dots.tint,
+    backgroundColor: `color-mix(in srgb, ${colors.accent} 14%, transparent)`,
     boxShadow: `inset ${lines.thin} 0 0 ${colors.accent}, inset calc(-1 * ${lines.thin}) 0 0 ${colors.accent}`,
   },
   dim: { opacity: fades.dim },
   bar: {
     boxSizing: 'border-box',
-    width: `clamp(${dots.tile}, round(down, 100% - ${strip.inset}, ${dots.tile}), ${strip.widest})`,
+    width: `clamp(${chart.tile}, round(down, 100% - ${space.small}, ${chart.tile}), ${chart.widest})`,
     maxWidth: '100%',
   },
   tall: (height: string) => ({ height }),
@@ -599,12 +555,12 @@ const styles = stylex.create({
   down: {
     gridRowStart: 2,
     marginTop: lines.thin,
-    borderBottomWidth: dots.size,
+    borderBottomWidth: lines.mid,
     borderBottomStyle: 'solid',
     borderBottomColor: colors.lit,
-    backgroundImage: `conic-gradient(at ${dots.size} ${dots.size}, transparent 75%, ${colors.lit} 0)`,
-    backgroundSize: `${dots.tile} ${dots.tile}`,
-    backgroundPosition: `${dots.size} ${dots.size}`,
+    backgroundImage: `conic-gradient(at ${lines.mid} ${lines.mid}, transparent 75%, ${colors.lit} 0)`,
+    backgroundSize: `${chart.tile} ${chart.tile}`,
+    backgroundPosition: `${lines.mid} ${lines.mid}`,
   },
   due: {
     gridRowStart: 2,
@@ -617,14 +573,12 @@ const styles = stylex.create({
     gap: space.hair,
   },
   columns: (count: number) => ({ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }),
-  heads: { marginBottom: space.choice },
+  heads: { marginBottom: space.medium },
   head: {
     paddingLeft: space.hair,
-    lineHeight: 1,
   },
-  tiny: { fontSize: text.tiny },
   sheet: { position: 'relative' },
-  rows: { gridAutoRows: sizes.cell },
+  rows: { gridAutoRows: { default: chart.cell, [screens.phone]: heights.large } },
   over: { position: 'relative' },
   cell: {
     position: 'relative',
@@ -642,33 +596,29 @@ const styles = stylex.create({
       pointerEvents: 'none',
     },
   },
-  today: { color: colors.ink },
   ahead: { color: colors.faint },
-  chosen: {
+  picked: {
     color: colors.accent,
-    backgroundImage: chosen.fill,
-    boxShadow: chosen.glow,
+    backgroundImage: lights.chosen,
+    boxShadow: lights.glow,
   },
   dots: {
     display: 'block',
-    width: `round(down, 100%, ${dots.tile})`,
-    height: `round(down, 100%, ${dots.tile})`,
-    backgroundSize: `${dots.tile} ${dots.tile}`,
+    width: `round(down, 100%, ${chart.tile})`,
+    height: `round(down, 100%, ${chart.tile})`,
+    backgroundSize: `${chart.tile} ${chart.tile}`,
   },
   field: (radius: string) => ({
-    backgroundImage: `radial-gradient(circle at calc(${dots.tile} / 2) calc(${dots.tile} / 2), currentColor calc(${radius} - ${dots.soft}), transparent calc(${radius} + ${dots.soft}))`,
+    backgroundImage: `radial-gradient(circle at calc(${chart.tile} / 2) calc(${chart.tile} / 2), currentColor calc(${radius} - ${chart.soft}), transparent calc(${radius} + ${chart.soft}))`,
   }),
   white: { color: colors.lit },
   ghost: { color: colors.faint },
-  warm: { color: colors.warm },
-  ink: { color: colors.ink },
-  quiet: { color: colors.quiet },
   chip: {
     position: 'absolute',
     left: 0,
     display: 'flex',
     boxSizing: 'border-box',
-    height: sizes.chip,
+    height: chart.chip,
     paddingLeft: space.hair,
     lineHeight: 1,
   },
@@ -678,51 +628,43 @@ const styles = stylex.create({
     top: 0,
     paddingTop: space.hair,
   },
-  named: (letters: number) => ({ width: `max(${sizes.chip}, round(up, calc(${letters} * (1ch + ${text.loose}) + ${space.hair}), ${dots.tile}))` }),
+  named: (letters: number) => ({ width: `max(${chart.chip}, round(up, calc(${letters} * (1ch + ${tracks.wide}) + ${space.hair}), ${chart.tile}))` }),
   amount: {
-    top: `calc(round(down, 100%, ${dots.tile}) - ${sizes.chip})`,
+    top: `calc(round(down, 100%, ${chart.tile}) - ${chart.chip})`,
     alignItems: 'flex-end',
     paddingBottom: lines.thin,
-    fontSize: text.group,
-    display: { default: 'flex', [phone]: 'none' },
+    display: { default: 'flex', [screens.phone]: 'none' },
   },
-  wide: (letters: number) => ({ width: `round(up, calc(${letters} * (1ch + ${text.tight}) + ${space.tabs}), ${dots.tile})` }),
+  wide: (letters: number) => ({ width: `round(up, calc(${letters} * (1ch + ${tracks.open}) + ${space.tiny}), ${chart.tile})` }),
   owed: {
     position: 'absolute',
     left: space.hair,
     bottom: space.hair,
-    width: space.tabs,
-    height: space.tabs,
+    width: space.tiny,
+    height: space.tiny,
     backgroundColor: colors.quiet,
-    display: { default: 'none', [phone]: 'block' },
+    display: { default: 'none', [screens.phone]: 'block' },
   },
   dates: {
     display: 'grid',
     gridTemplateColumns: 'minmax(max-content, 1fr) auto minmax(max-content, 1fr)',
     alignItems: 'center',
-    gap: space.button,
-    marginTop: space.under,
+    gap: space.small,
+    marginTop: space.large,
   },
   period: {
     gridColumn: 2,
-    color: colors.ink,
-    fontWeight: 700,
     textAlign: 'center',
   },
   step: {
-    display: 'inline-flex',
-    alignItems: 'center',
     justifySelf: 'start',
-    gap: space.button,
-    height: heights.pill,
-    paddingInline: space.pill,
-    borderWidth: sizes.line,
+    gap: space.small,
+    height: heights.small,
+    paddingInline: space.medium,
+    borderWidth: lines.thin,
     borderStyle: 'solid',
     borderColor: { default: colors.strong, ':disabled': colors.faint },
-    backgroundColor: 'transparent',
     color: { default: colors.ink, ':disabled': colors.strong },
-    fontWeight: 700,
-    cursor: { default: 'pointer', ':disabled': 'default' },
   },
   end: { justifySelf: 'end' },
 })

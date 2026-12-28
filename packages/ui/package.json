@@ -8,12 +8,12 @@
     "lint": "oxlint"
   },
   "exports": {
-    "./palettes": "./src/palettes.ts",
+    "./base.css": "./src/base.css",
     "./mark.svg": "./src/mark.svg",
-    "./*": [
-      "./src/*.tsx",
-      "./src/*.ts"
-    ]
+    "./palettes": "./src/palettes.ts",
+    "./styles": "./src/styles.ts",
+    "./tokens.stylex": "./src/tokens.stylex.ts",
+    "./*": "./src/*.tsx"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",

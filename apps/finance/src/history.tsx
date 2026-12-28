@@ -1,11 +1,12 @@
 import { Chart, fit, level } from '@salad/ui/chart'
+import { lines, space } from '@salad/ui/tokens.stylex'
 import { use } from 'react'
 import { cells, dated, days, marks, month, monthly, move, number, spans, titled, weekday } from './dates'
 import { compact, money, Veil } from './money'
 import { Axis, Calendar, Change, Dates, Frame, Layer, Mark, Picture, Switch, Tabs, Tag, Toggle, Under } from './picture'
 import { useCalendar, useGo, usePeriod } from './route'
 import { settings } from './settings'
-import { lines, tags } from './theme.stylex'
+import { chart } from './theme.stylex'
 
 export type Point = { day: string; amount: number }
 
@@ -25,7 +26,7 @@ export function History({ points, read, pick: choose }: { points: Point[]; read:
   const [first = 0, last = 0] = [values[0], values.at(-1)]
   const domain = fit(values.length ? values : [0])
   const spot = (index: number, shift: string) => ({
-    left: `clamp(0px, calc(${((index + 0.5) / values.length) * 100}% - ${tags.centre}), calc(100% - ${tags.room}))`,
+    left: `clamp(0px, calc(${((index + 0.5) / values.length) * 100}% - ${chart.centre}), calc(100% - ${chart.room}))`,
     top: `calc(${level(domain, values[index]!) * 100}% + ${shift})`,
   })
   const at = read && !calendar ? keys.indexOf(read.day) : -1
@@ -76,11 +77,11 @@ export function History({ points, read, pick: choose }: { points: Point[]; read:
             </Layer>
             {!hidden && high > low && at < 0 && (
               <>
-                <Tag {...spot(values.indexOf(high), `calc(-1 * ${tags.above})`)}>{compact.format(high).replace('-', '−')}</Tag>
-                <Tag {...spot(values.indexOf(low), tags.below)}>{compact.format(low).replace('-', '−')}</Tag>
+                <Tag {...spot(values.indexOf(high), `calc(-1 * ${space.wide})`)}>{compact.format(high).replace('-', '−')}</Tag>
+                <Tag {...spot(values.indexOf(low), space.small)}>{compact.format(low).replace('-', '−')}</Tag>
               </>
             )}
-            {at >= 0 && <Tag {...spot(at, `calc(-1 * ${tags.above})`)}>{dated(keys[at]!, now)}</Tag>}
+            {at >= 0 && <Tag {...spot(at, `calc(-1 * ${space.wide})`)}>{dated(keys[at]!, now)}</Tag>}
             {values.length > 0 && <Mark left={at < 0 ? '100%' : `${((at + 1) / values.length) * 100}%`} top={`${level(domain, shown) * 100}%`} />}
           </Frame>
         </Picture>

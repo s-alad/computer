@@ -1,8 +1,4 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "includeEntryExports": true,
-  "workspaces": {
-    "apps/paper": { "ignoreDependencies": ["@stylexjs/stylex"] },
-    "apps/stocks": { "ignoreDependencies": ["@stylexjs/stylex"] }
-  }
+  "includeEntryExports": true
 }

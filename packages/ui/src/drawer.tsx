@@ -2,7 +2,7 @@ import { Drawer as Base } from '@base-ui/react/drawer'
 import { useMediaQuery } from '@base-ui/react/unstable-use-media-query'
 import * as stylex from '@stylexjs/stylex'
 import type { ReactNode } from 'react'
-import { drawer, motion, screens } from './tokens.stylex'
+import { colors, lights, motion, panel, screens, space } from './tokens.stylex'
 
 export const Title = Base.Title
 export const Close = Base.Close
@@ -36,7 +36,7 @@ const styles = stylex.create({
     zIndex: 2,
   },
   backdrop: {
-    backgroundColor: drawer.cover,
+    backgroundColor: colors.cover,
     opacity: {
       default: 'calc(1 - var(--drawer-swipe-progress))',
       ':is([data-starting-style], [data-ending-style])': 0,
@@ -61,31 +61,31 @@ const styles = stylex.create({
     transitionTimingFunction: motion.ease,
   },
   panel: {
-    maxWidth: drawer.width,
+    maxWidth: panel.width,
     height: '100%',
-    padding: drawer.panel,
+    padding: space.huge,
   },
   left: {
     marginRight: 'auto',
-    boxShadow: drawer.left,
+    boxShadow: lights.left,
     transform: {
       default: 'translateX(var(--drawer-swipe-movement-x))',
       ':is([data-starting-style], [data-ending-style])': 'translateX(-100%)',
     },
   },
   right: {
-    boxShadow: drawer.right,
+    boxShadow: lights.right,
     transform: {
       default: 'translateX(var(--drawer-swipe-movement-x))',
       ':is([data-starting-style], [data-ending-style])': 'translateX(100%)',
     },
   },
   down: {
-    maxHeight: drawer.height,
-    paddingTop: drawer.sheet,
-    paddingInline: drawer.sheet,
-    paddingBottom: `calc(${drawer.foot} + env(safe-area-inset-bottom, 0px))`,
-    boxShadow: drawer.bottom,
+    maxHeight: panel.height,
+    paddingTop: space.wide,
+    paddingInline: space.wide,
+    paddingBottom: `calc(${space.huge} + env(safe-area-inset-bottom, 0px))`,
+    boxShadow: lights.down,
     transform: {
       default: 'translateY(var(--drawer-swipe-movement-y))',
       ':is([data-starting-style], [data-ending-style])': 'translateY(100%)',

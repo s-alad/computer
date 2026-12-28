@@ -78,9 +78,6 @@ importers:
       '@salad/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@salad/fonts':
-        specifier: workspace:*
-        version: link:../../packages/fonts
       '@salad/log':
         specifier: workspace:*
         version: link:../../packages/log
@@ -169,18 +166,12 @@ importers:
 
   apps/index:
     dependencies:
-      '@salad/fonts':
-        specifier: workspace:*
-        version: link:../../packages/fonts
       '@salad/log':
         specifier: workspace:*
         version: link:../../packages/log
       '@salad/ui':
         specifier: workspace:*
         version: link:../../packages/ui
-      '@stylexjs/stylex':
-        specifier: ^0.19.0
-        version: 0.19.0
       react:
         specifier: ^19.2.8
         version: 19.2.8
@@ -233,18 +224,12 @@ importers:
 
   apps/paper:
     dependencies:
-      '@salad/fonts':
-        specifier: workspace:*
-        version: link:../../packages/fonts
       '@salad/log':
         specifier: workspace:*
         version: link:../../packages/log
       '@salad/ui':
         specifier: workspace:*
         version: link:../../packages/ui
-      '@stylexjs/stylex':
-        specifier: ^0.19.0
-        version: 0.19.0
       react:
         specifier: ^19.2.8
         version: 19.2.8
@@ -297,18 +282,12 @@ importers:
 
   apps/stocks:
     dependencies:
-      '@salad/fonts':
-        specifier: workspace:*
-        version: link:../../packages/fonts
       '@salad/log':
         specifier: workspace:*
         version: link:../../packages/log
       '@salad/ui':
         specifier: workspace:*
         version: link:../../packages/ui
-      '@stylexjs/stylex':
-        specifier: ^0.19.0
-        version: 0.19.0
       react:
         specifier: ^19.2.8
         version: 19.2.8
@@ -361,18 +340,12 @@ importers:
 
   apps/todo:
     dependencies:
-      '@salad/fonts':
-        specifier: workspace:*
-        version: link:../../packages/fonts
       '@salad/log':
         specifier: workspace:*
         version: link:../../packages/log
       '@salad/ui':
         specifier: workspace:*
         version: link:../../packages/ui
-      '@stylexjs/stylex':
-        specifier: ^0.19.0
-        version: 0.19.0
       react:
         specifier: ^19.2.8
         version: 19.2.8

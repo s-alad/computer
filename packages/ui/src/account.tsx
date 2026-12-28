@@ -1,9 +1,9 @@
 import { authClient, github } from '@salad/auth/client'
-import { fonts } from '@salad/fonts/fonts.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { useState } from 'react'
 import { Close, Drawer, Title } from './drawer'
-import { account } from './tokens.stylex'
+import { looks, text, tones } from './styles'
+import { colors, heights, icons, lights, lines, page, space } from './tokens.stylex'
 import icon from './user-icon.png'
 
 const notes: Record<string, string> = {
@@ -24,7 +24,7 @@ export function Account() {
 
   return (
     <>
-      <button aria-label={session ? 'Your account' : 'Sign in'} onClick={() => setOpen(true)} {...stylex.props(styles.avatar, session && styles.member)}>
+      <button aria-label={session ? 'Your account' : 'Sign in'} onClick={() => setOpen(true)} {...stylex.props(looks.plain, styles.avatar, session ? tones.accent : styles.guest)}>
         <img src={icon} alt="" {...stylex.props(styles.icon)} />
       </button>
       <Drawer open={open} close={close} style={styles.panel}>
@@ -46,11 +46,11 @@ function Enter({ close }: { close: () => void }) {
     <>
       <Heading title="Sign in" />
       <div {...stylex.props(styles.actions)}>
-        <Note text={note} />
-        <button onClick={enter} {...stylex.props(styles.label, styles.button, styles.primary)}>
+        <Note>{note}</Note>
+        <button onClick={enter} {...stylex.props(text.action, looks.plain, styles.button, styles.primary)}>
           Use a passkey
         </button>
-        <button onClick={github} {...stylex.props(styles.label, styles.button, styles.second)}>
+        <button onClick={github} {...stylex.props(text.action, looks.plain, styles.button, styles.second)}>
           Continue with GitHub
         </button>
       </div>
@@ -71,17 +71,17 @@ function Passkeys({ email, close }: { email: string; close: () => void }) {
   return (
     <>
       <Heading title="Account" />
-      <p {...stylex.props(styles.label, styles.line)}>
+      <p {...stylex.props(text.label, tones.quiet, looks.line, styles.line)}>
         Email
-        <span {...stylex.props(styles.email)}>{email}</span>
+        <span {...stylex.props(text.figure, tones.soft, looks.clip)}>{email}</span>
       </p>
-      <p {...stylex.props(styles.label, styles.line)}>Passkeys</p>
-      {passkeys?.length === 0 && <p {...stylex.props(styles.none)}>None yet</p>}
+      <p {...stylex.props(text.label, tones.quiet, looks.line, styles.line)}>Passkeys</p>
+      {passkeys?.length === 0 && <p {...stylex.props(text.name, tones.quiet, styles.none)}>None yet</p>}
       {passkeys
         ?.toSorted((a, b) => Number(a.createdAt) - Number(b.createdAt))
         .map(({ id, name, createdAt }) => (
           <div key={id} {...stylex.props(styles.passkey)}>
-            <label {...stylex.props(styles.label, styles.words)}>
+            <label {...stylex.props(text.label, tones.quiet, styles.words)}>
               <input
                 aria-label="Name"
                 defaultValue={name ?? ''}
@@ -92,21 +92,21 @@ function Passkeys({ email, close }: { email: string; close: () => void }) {
                   if (next && next !== name) authClient.passkey.updatePasskey({ id, name: next })
                   else target.value = name ?? ''
                 }}
-                {...stylex.props(styles.name)}
+                {...stylex.props(text.name, tones.ink, styles.name)}
               />
               Added {day.format(createdAt)}
             </label>
-            <button aria-label="Remove" onClick={() => authClient.passkey.deletePasskey({ id })} {...stylex.props(styles.plain, styles.remove)}>
+            <button aria-label="Remove" onClick={() => authClient.passkey.deletePasskey({ id })} {...stylex.props(tones.quiet, looks.plain, looks.inline, styles.remove)}>
               <Cross />
             </button>
           </div>
         ))}
       <div {...stylex.props(styles.actions, styles.below)}>
-        <Note text={notes[code]} />
-        <button onClick={stale ? github : add} {...stylex.props(styles.label, styles.button, styles.primary)}>
+        <Note>{notes[code]}</Note>
+        <button onClick={stale ? github : add} {...stylex.props(text.action, looks.plain, styles.button, styles.primary)}>
           {stale ? 'Continue with GitHub' : 'Add a passkey'}
         </button>
-        <button onClick={leave} {...stylex.props(styles.label, styles.button, styles.leave)}>
+        <button onClick={leave} {...stylex.props(text.action, tones.warm, looks.plain, styles.button, styles.leave)}>
           Sign out
         </button>
       </div>
@@ -116,17 +116,17 @@ function Passkeys({ email, close }: { email: string; close: () => void }) {
 
 const Heading = ({ title }: { title: string }) => (
   <div {...stylex.props(styles.heading)}>
-    <Title {...stylex.props(styles.title)}>{title}</Title>
-    <Close aria-label="Close" {...stylex.props(styles.plain)}>
+    <Title {...stylex.props(text.title, styles.title)}>{title}</Title>
+    <Close aria-label="Close" {...stylex.props(tones.quiet, looks.plain, looks.inline)}>
       <Cross />
     </Close>
   </div>
 )
 
-const Note = ({ text }: { text: string | null | undefined }) =>
-  text && (
-    <p role="alert" {...stylex.props(styles.label, styles.note)}>
-      {text}
+const Note = ({ children }: { children: string | null | undefined }) =>
+  children && (
+    <p role="alert" {...stylex.props(text.label, tones.warm, styles.note)}>
+      {children}
     </p>
   )
 
@@ -138,25 +138,15 @@ const Cross = () => (
 
 const styles = stylex.create({
   avatar: {
-    position: 'fixed',
-    top: account.edge,
-    right: account.edge,
     boxSizing: 'border-box',
-    width: account.avatar,
-    height: account.avatar,
-    padding: 0,
-    borderWidth: account.line,
+    width: page.avatar,
+    height: page.avatar,
+    borderWidth: lines.thin,
     borderStyle: 'solid',
-    borderColor: account.guest,
-    borderRadius: account.corner,
-    backgroundColor: 'transparent',
-    boxShadow: account.guestglow,
-    cursor: 'pointer',
+    borderColor: 'currentColor',
+    boxShadow: lights.halo,
   },
-  member: {
-    borderColor: account.member,
-    boxShadow: account.memberglow,
-  },
+  guest: { color: colors.lit },
   icon: {
     display: 'block',
     width: '100%',
@@ -164,109 +154,67 @@ const styles = stylex.create({
     objectFit: 'cover',
   },
   panel: {
-    backgroundColor: account.ground,
-    color: account.ink,
-    fontFamily: fonts.display,
+    backgroundColor: colors.ground,
+    color: colors.ink,
   },
   heading: {
     display: 'flex',
     alignItems: 'center',
-    height: account.heading,
-    marginBottom: account.under,
+    height: heights.medium,
+    marginBottom: space.wide,
   },
   title: {
     flexGrow: 1,
     margin: 0,
-    fontWeight: 400,
-    fontSize: account.title,
-    lineHeight: 1.1,
-    letterSpacing: account.tight,
   },
-  label: {
-    color: account.quiet,
-    fontFamily: fonts.mono,
-    fontSize: account.label,
-    lineHeight: 1,
-    letterSpacing: account.track,
-    textTransform: 'uppercase',
-  },
-  note: {
-    margin: 0,
-    color: account.warm,
-    lineHeight: 1.5,
-  },
+  note: { margin: 0 },
   actions: {
     display: 'grid',
-    gap: account.gap,
+    gap: space.medium,
   },
-  below: { marginTop: account.over },
-  button: {
-    height: account.button,
-    padding: 0,
-    borderWidth: 0,
-    fontWeight: 700,
-    cursor: 'pointer',
-  },
+  below: { marginTop: space.wide },
+  button: { height: heights.medium },
   primary: {
-    backgroundColor: account.accent,
-    color: account.ground,
+    backgroundColor: colors.accent,
+    color: colors.ground,
   },
   second: {
-    borderWidth: account.line,
+    borderWidth: lines.thin,
     borderStyle: 'solid',
-    borderColor: account.strong,
-    backgroundColor: 'transparent',
-    color: account.ink,
+    borderColor: colors.strong,
+    color: colors.ink,
   },
   leave: {
     justifySelf: 'center',
-    paddingInline: account.inset,
-    backgroundColor: 'transparent',
-    color: account.warm,
+    paddingInline: space.large,
   },
   line: {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: account.over,
-    height: account.button,
+    gap: space.wide,
+    height: heights.medium,
     margin: 0,
-    borderTopWidth: account.line,
-    borderTopStyle: 'solid',
-    borderTopColor: account.strong,
-  },
-  email: {
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
-    color: account.soft,
-    fontSize: account.email,
-    lineHeight: 1.4,
-    letterSpacing: 'normal',
-    textTransform: 'none',
   },
   none: {
     display: 'flex',
     alignItems: 'center',
-    height: account.button,
+    height: heights.medium,
     margin: 0,
-    color: account.quiet,
-    fontSize: account.name,
-    lineHeight: 1,
   },
   passkey: {
     display: 'flex',
     alignItems: 'center',
-    height: account.row,
-    marginInline: `calc(-1 * ${account.inset})`,
-    paddingInlineStart: account.inset,
-    backgroundImage: { default: 'none', ':focus-within': account.fill },
-    boxShadow: { default: 'none', ':focus-within': account.glow },
+    height: heights.large,
+    marginInline: `calc(-1 * ${space.large})`,
+    paddingInlineStart: space.large,
+    backgroundImage: { default: 'none', ':focus-within': lights.chosen },
+    boxShadow: { default: 'none', ':focus-within': lights.glow },
   },
   words: {
     display: 'grid',
     flexGrow: 1,
-    gap: account.near,
+    gap: space.tiny,
     minWidth: 0,
   },
   name: {
@@ -275,28 +223,15 @@ const styles = stylex.create({
     borderWidth: 0,
     outlineStyle: 'none',
     backgroundColor: 'transparent',
-    color: { default: account.ink, '::placeholder': account.ink },
-    fontFamily: fonts.display,
-    fontSize: account.name,
-    lineHeight: 1.3,
-    letterSpacing: account.loose,
+    '::placeholder': { color: 'inherit' },
     textOverflow: 'ellipsis',
-  },
-  plain: {
-    display: 'inline-flex',
-    padding: 0,
-    borderWidth: 0,
-    backgroundColor: 'transparent',
-    color: account.quiet,
-    cursor: 'pointer',
   },
   remove: {
     alignSelf: 'stretch',
-    alignItems: 'center',
-    paddingInline: account.inset,
+    paddingInline: space.large,
   },
   cross: {
-    width: account.cross,
-    height: account.cross,
+    width: icons.medium,
+    height: icons.medium,
   },
 })

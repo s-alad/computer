@@ -1,11 +1,11 @@
 import * as stylex from '@stylexjs/stylex'
-import { fonts } from '@salad/fonts/fonts.stylex'
+import { looks, text, tones } from '@salad/ui/styles'
+import { colors, fades, heights, lights, lines, screens, space } from '@salad/ui/tokens.stylex'
 import { use, type ReactNode } from 'react'
 import { branded } from './client'
 import { Icon } from './form'
 import { money, Veil } from './money'
-import { tones } from './shared'
-import { chosen, colors, fades, heights, sizes, space, text } from './theme.stylex'
+import { chart } from './theme.stylex'
 
 export const Money = ({ amount }: { amount: number }) => (use(Veil).hidden ? <span {...stylex.props(styles.veil)} /> : money(amount))
 
@@ -14,7 +14,7 @@ type Pick = (() => void) | undefined
 
 const Line = ({ pick, style, children }: { pick: Pick; style: stylex.StyleXStyles; children: ReactNode }) =>
   pick ? (
-    <button onClick={pick} {...stylex.props(styles.plain, styles.row, style)}>
+    <button onClick={pick} {...stylex.props(looks.plain, styles.press, styles.row, style)}>
       {children}
     </button>
   ) : (
@@ -44,7 +44,7 @@ export function Bar({ parts, pick }: { parts: { key: string; label: string; size
           key={key}
           aria-label={label}
           onClick={() => pick(key)}
-          {...stylex.props(styles.plain, tones[tone], fills[fill % fills.length], styles.share(size), faded && styles.faded)}
+          {...stylex.props(looks.plain, tones[tone], fills[fill % fills.length], styles.share(size), faded && styles.faded)}
         />
         ))}
     </div>
@@ -52,9 +52,9 @@ export function Bar({ parts, pick }: { parts: { key: string; label: string; size
 }
 
 export const Section = ({ name, amount, tone = 'ink', dim, open, pick }: { name: string; amount: number; tone?: Tone; dim?: boolean; open?: boolean; pick?: Pick }) => (
-  <Line pick={pick} style={[styles.section, dim && styles.dim]}>
-    <span {...stylex.props(styles.label, styles.small, styles.grow, tones.quiet)}>{name}</span>
-    <span {...stylex.props(styles.amount, styles.large, tones[tone])}>
+  <Line pick={pick} style={[looks.line, styles.group, dim && styles.dim]}>
+    <span {...stylex.props(text.label, tones.quiet, styles.grow)}>{name}</span>
+    <span {...stylex.props(text.figure, tones[tone])}>
       <Money amount={amount} />
     </span>
     <Caret open={open} />
@@ -85,12 +85,12 @@ export function Group({
   pick?: Pick
 }) {
   return (
-    <Line pick={pick} style={[styles.group, inset && styles.inset]}>
+    <Line pick={pick} style={[looks.rule, styles.group, inset && styles.inset]}>
       {fill !== undefined && <span {...stylex.props(styles.swatch, tones[tone], fills[fill % fills.length])} />}
-      <span {...stylex.props(styles.label, styles.bold, styles.grow, styles.clip)}>{name}</span>
+      <span {...stylex.props(text.action, looks.clip, styles.grow)}>{name}</span>
       {note}
-      {typeof share === 'number' && <span {...stylex.props(styles.amount, styles.small, tones.quiet)}>{(share * 100).toFixed(1)}%</span>}
-      <span {...stylex.props(styles.amount)}>
+      {typeof share === 'number' && <span {...stylex.props(text.label, tones.quiet)}>{(share * 100).toFixed(1)}%</span>}
+      <span {...stylex.props(text.figure)}>
         <Money amount={amount} />
       </span>
       <Caret open={open} />
@@ -126,20 +126,20 @@ export function Row({
   return (
     <Line pick={pick} style={[styles.account, inset && styles.inset]}>
       {!bare && (
-        <span {...stylex.props(styles.badge)}>
+        <span {...stylex.props(text.note, tones.soft, styles.badge)}>
           {picture ? <img {...stylex.props(styles.logo(picture))} src={picture} alt="" /> : name.slice(0, 2)}
         </span>
       )}
       <span {...stylex.props(styles.lines, styles.grow)}>
-        <span {...stylex.props(styles.name, styles.clip)}>{name}</span>
+        <span {...stylex.props(text.name, looks.clip)}>{name}</span>
         {(sub || digits) && (
-          <span {...stylex.props(styles.sub, styles.label, styles.small, tones.quiet)}>
-            <span {...stylex.props(styles.clip)}>{sub}</span>
+          <span {...stylex.props(text.label, tones.quiet, styles.sub)}>
+            <span {...stylex.props(looks.clip)}>{sub}</span>
             {digits && <span {...stylex.props(styles.digits)}>{digits}</span>}
           </span>
         )}
       </span>
-      <span {...stylex.props(styles.amount, tones[tone])}>
+      <span {...stylex.props(text.figure, tones[tone])}>
         <Money amount={amount} />
       </span>
     </Line>
@@ -162,11 +162,11 @@ export const Member = ({
   pick?: Pick
 }) => (
   <Line pick={pick} style={[styles.member, inset && styles.inset, indent && (inset ? styles.deep : styles.indent), tones.quiet]}>
-    <span {...stylex.props(styles.sub, styles.label, styles.small, styles.grow)}>
-      <span {...stylex.props(styles.clip)}>{name}</span>
+    <span {...stylex.props(text.label, styles.sub, styles.grow)}>
+      <span {...stylex.props(looks.clip)}>{name}</span>
       {digits && <span {...stylex.props(styles.digits)}>{digits}</span>}
     </span>
-    <span {...stylex.props(styles.amount)}>
+    <span {...stylex.props(text.figure)}>
       <Money amount={amount} />
     </span>
   </Line>
@@ -206,98 +206,70 @@ const styles = stylex.create({
   list: {
     display: 'grid',
     gridTemplateColumns: 'minmax(0, 1fr)',
-    gap: space.choice,
+    gap: space.medium,
     alignContent: 'start',
   },
   bar: {
     display: 'flex',
     gap: space.hair,
-    height: heights.split,
-    marginBottom: space.choice,
+    height: chart.split,
+    marginBottom: space.medium,
   },
   share: (amount: number) => ({
     flexGrow: amount,
     flexBasis: 0,
-    minWidth: sizes.swatch,
+    minWidth: space.medium,
   }),
   caret: {
     display: 'inline-flex',
     flexShrink: 0,
     color: colors.quiet,
   },
-  inside: { paddingInlineStart: `calc(${sizes.swatch} + ${space.choice})` },
+  inside: { paddingInlineStart: `calc(${space.medium} + ${space.medium})` },
   row: {
     display: 'flex',
     alignItems: 'center',
-    gap: space.choice,
+    gap: space.medium,
   },
-  plain: {
+  press: {
     width: '100%',
-    padding: 0,
-    borderWidth: 0,
-    backgroundColor: 'transparent',
     color: 'inherit',
-    fontFamily: 'inherit',
     textAlign: 'start',
-    cursor: 'pointer',
   },
-  faded: { opacity: fades.faint },
+  faded: { opacity: fades.dim },
   dim: { opacity: fades.dim },
   chosen: {
-    backgroundImage: chosen.fill,
-    boxShadow: chosen.glow,
+    backgroundImage: lights.chosen,
+    boxShadow: lights.glow,
   },
-  inset: { paddingInline: space.choice },
-  section: {
-    boxSizing: 'border-box',
-    height: heights.button,
-    borderTopWidth: sizes.line,
-    borderTopStyle: 'solid',
-    borderTopColor: colors.strong,
-  },
+  inset: { paddingInline: space.medium },
   group: {
     boxSizing: 'border-box',
-    height: heights.row,
-    borderTopWidth: sizes.line,
-    borderTopStyle: 'solid',
-    borderTopColor: colors.faint,
+    height: heights.medium,
   },
   account: {
     boxSizing: 'border-box',
-    height: heights.coin,
+    height: heights.large,
   },
   member: {
     boxSizing: 'border-box',
-    height: heights.row,
+    height: heights.medium,
   },
-  indent: { paddingInlineStart: `calc(${sizes.tile} + ${space.choice})` },
-  deep: { paddingInlineStart: `calc(${sizes.tile} + 2 * ${space.choice})` },
+  indent: { paddingInlineStart: `calc(${heights.small} + ${space.medium})` },
+  deep: { paddingInlineStart: `calc(${heights.small} + 2 * ${space.medium})` },
   lines: {
     display: 'grid',
     gridTemplateColumns: 'minmax(0, 1fr)',
-    gap: space.lines,
+    gap: space.small,
   },
   grow: {
     flexGrow: 1,
     minWidth: 0,
   },
-  label: {
-    fontFamily: fonts.mono,
-    fontSize: text.group,
-    textTransform: 'uppercase',
-    letterSpacing: text.loose,
-  },
-  amount: {
-    fontFamily: fonts.mono,
-    fontSize: text.amount,
-    letterSpacing: text.tight,
-    whiteSpace: 'nowrap',
-  },
-  bold: { fontWeight: 700 },
   sub: {
     display: 'flex',
     alignItems: 'center',
-    gap: space.button,
+    gap: space.small,
   },
   digits: {
     flexShrink: 0,
@@ -305,30 +277,28 @@ const styles = stylex.create({
   },
   veil: {
     display: 'inline-block',
-    width: sizes.veil,
-    height: sizes.edge,
+    width: chart.veil,
+    height: lines.bold,
     verticalAlign: 'middle',
     backgroundImage: 'repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 8px)',
   },
   dots: {
     display: 'inline-block',
-    width: sizes.tick,
+    width: `calc(3 * ${space.hair})`,
     height: space.hair,
-    marginRight: space.tabs,
+    marginRight: space.tiny,
     verticalAlign: 'middle',
     backgroundImage: 'linear-gradient(90deg, currentColor 2px, transparent 2px 4px, currentColor 4px)',
   },
-  large: { fontSize: text.figure },
-  small: { fontSize: text.label },
   swatch: {
-    width: sizes.swatch,
-    height: sizes.swatch,
+    width: space.medium,
+    height: space.medium,
     flexShrink: 0,
   },
   track: {
     flexShrink: 0,
-    width: sizes.gauge,
-    height: sizes.rail,
+    width: { default: heights.large, [screens.phone]: heights.small },
+    height: lines.bold,
     backgroundColor: colors.faint,
   },
   used: (width: string) => ({
@@ -341,39 +311,26 @@ const styles = stylex.create({
     display: 'grid',
     placeItems: 'center',
     position: 'relative',
-    width: sizes.tile,
-    height: sizes.tile,
+    width: heights.small,
+    height: heights.small,
     flexShrink: 0,
-    color: colors.soft,
-    fontFamily: fonts.mono,
-    fontSize: text.badge,
-    textTransform: 'uppercase',
     '::before': {
       content: '""',
       position: 'absolute',
       inset: 0,
-      borderWidth: sizes.line,
+      borderWidth: lines.thin,
       borderStyle: 'solid',
       borderColor: colors.strong,
-      maskImage: `conic-gradient(at ${sizes.tick} ${sizes.tick}, transparent 75%, black 0)`,
-      maskSize: `calc(100% - ${sizes.tick}) calc(100% - ${sizes.tick})`,
+      maskImage: `conic-gradient(at ${space.small} ${space.small}, transparent 75%, black 0)`,
+      maskSize: `calc(100% - ${space.small}) calc(100% - ${space.small})`,
     },
   },
   // Coin logos are round, so the corners are filled with a zoomed-in bit of the logo's own edge.
   logo: (picture: string) => ({
-    width: `calc(100% - 2 * ${sizes.line})`,
-    height: `calc(100% - 2 * ${sizes.line})`,
+    width: `calc(100% - 2 * ${lines.thin})`,
+    height: `calc(100% - 2 * ${lines.thin})`,
     backgroundImage: `url("${picture}")`,
     backgroundSize: '4000%',
     backgroundPosition: '50% 6%',
   }),
-  name: {
-    fontSize: text.coin,
-    letterSpacing: sizes.track,
-  },
-  clip: {
-    whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-  },
 })

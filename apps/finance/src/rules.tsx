@@ -1,4 +1,5 @@
 import * as stylex from '@stylexjs/stylex'
+import { text, tones } from '@salad/ui/styles'
 import { parseResponse } from 'hono/client'
 import { useState } from 'react'
 import { api, useCategories, useCharges, useSave, useTargets } from './client'
@@ -8,7 +9,7 @@ import { Fact, Field, Form, Heading, Icon, Options, Remove, Save, Total, Value }
 import { Mask, Row } from './list'
 import { money } from './money'
 import { settings } from './settings'
-import { shared, styles } from './shared'
+import { styles } from './shared'
 
 const Name = ({ value, hint, save }: { value: string | null; hint: string; save: (label: string) => void }) => (
   <Field label="Name">
@@ -19,7 +20,7 @@ const Name = ({ value, hint, save }: { value: string | null; hint: string; save:
       autoComplete="off"
       onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
       onBlur={(event) => event.target.value.trim() !== (value ?? '') && save(event.target.value)}
-      {...stylex.props(styles.input, styles.words)}
+      {...stylex.props(text.name, tones.ink, styles.input)}
     />
   </Field>
 )
@@ -44,7 +45,7 @@ export function Rule({ rows, heading, merchant, show }: { rows: Charge[]; headin
       <div {...stylex.props(styles.fields)}>
         {!merchant && <Name value={first.label} hint={first.memo ?? first.name} save={(label) => save.mutate({ label })} />}
         <Field label="Category">
-          <select value={first.category} onChange={(event) => save.mutate({ category: event.target.value })} {...stylex.props(styles.input, styles.words, local.select)}>
+          <select value={first.category} onChange={(event) => save.mutate({ category: event.target.value })} {...stylex.props(text.name, tones.ink, styles.input, local.select)}>
             {[...new Set([first.category, ...categories])].map((name) => (
               <option key={name} value={name}>
                 {sentence(name)}
@@ -54,7 +55,7 @@ export function Rule({ rows, heading, merchant, show }: { rows: Charge[]; headin
           <Icon small path="M5 9l7 7 7-7" />
         </Field>
         <fieldset {...stylex.props(styles.field)}>
-          <legend {...stylex.props(shared.label, styles.legend)}>Counts as</legend>
+          <legend {...stylex.props(text.label, tones.quiet, styles.legend)}>Counts as</legend>
           <Options
             name="counted"
             options={[

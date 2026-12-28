@@ -1,5 +1,6 @@
 import * as stylex from '@stylexjs/stylex'
 import { NumberInput } from '@salad/ui/number'
+import { looks, text, tones } from '@salad/ui/styles'
 import { useQuery } from '@tanstack/react-query'
 import { DetailedError, parseResponse, type InferResponseType } from 'hono/client'
 import { useState, type ReactNode } from 'react'
@@ -7,7 +8,7 @@ import { api, useSave } from './client'
 import { Field, Form, Icon, Options, Result, Save, Search, Total } from './form'
 import { fraction, money, quantity } from './money'
 import { settings } from './settings'
-import { shared, styles } from './shared'
+import { styles } from './shared'
 
 const { notes, okx } = settings
 
@@ -61,7 +62,7 @@ function Wallet({ back, close, children }: Step) {
             add.reset()
             setAddress(event.target.value.trim())
           }}
-          {...stylex.props(styles.input, styles.figures, styles.address)}
+          {...stylex.props(text.figure, tones.ink, styles.input, styles.address)}
         />
       </Field>
       {found.data && found.data.length > 0 && (
@@ -102,7 +103,7 @@ function Coin({ back, close, children }: Step) {
     <Form title="Crypto" back={back} save={() => add.mutate()}>
       {children}
       <Field label="Coin">
-        <button type="button" onClick={() => setPicking(true)} {...stylex.props(shared.plain, styles.pick, styles.words)}>
+        <button type="button" onClick={() => setPicking(true)} {...stylex.props(text.name, tones.ink, looks.plain, looks.inline, styles.pick)}>
           {coin?.name}
           <Icon small path="M5 9l7 7 7-7" />
         </button>
@@ -124,8 +125,8 @@ export const Held = ({
   change: (amount: number | null) => void
 }) => (
   <Field label="Amount">
-    <NumberInput required min={0} step="any" format={fraction} value={amount} onValueChange={change} style={[styles.input, styles.figures]} />
-    <span {...stylex.props(shared.label)}>{ticker}</span>
+    <NumberInput required min={0} step="any" format={fraction} value={amount} onValueChange={change} style={[text.figure, tones.ink, styles.input]} />
+    <span {...stylex.props(text.label, tones.quiet)}>{ticker}</span>
   </Field>
 )
 
@@ -136,12 +137,12 @@ export const Coins = ({ coins }: { coins: { id: string; name: string; ticker: st
       .map(({ id, name, ticker, held, amount }) => (
         <div key={id} {...stylex.props(styles.coin)}>
           <span {...stylex.props(styles.lines)}>
-            <span {...stylex.props(styles.clip, styles.owned)}>{name}</span>
-            <span {...stylex.props(styles.clip, shared.label)}>
+            <span {...stylex.props(text.name, looks.clip)}>{name}</span>
+            <span {...stylex.props(text.label, tones.quiet, looks.clip)}>
               {quantity.format(Number(held))} {ticker}
             </span>
           </span>
-          <span {...stylex.props(styles.figures, styles.soft)}>{money(amount)}</span>
+          <span {...stylex.props(text.figure, tones.soft)}>{money(amount)}</span>
         </div>
       ))}
   </div>

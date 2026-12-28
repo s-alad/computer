@@ -16,7 +16,6 @@
     "@hono/zod-validator": "^0.9.2",
     "@salad/auth": "workspace:*",
     "@salad/db": "workspace:*",
-    "@salad/fonts": "workspace:*",
     "@salad/log": "workspace:*",
     "@salad/state": "workspace:*",
     "@salad/ui": "workspace:*",
