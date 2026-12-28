@@ -4,6 +4,7 @@ import { settings } from './settings'
 
 export type Charge = NonNullable<ReturnType<typeof useCharges>['data']>[number]
 export type Stream = NonNullable<ReturnType<typeof useStreams>['data']>[number]
+export type Paid = Pick<Charge, 'day' | 'memo' | 'name' | 'bank' | 'account' | 'mask' | 'amount'> & { pending?: boolean }
 
 type Sized = { amount: number }
 

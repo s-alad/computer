@@ -117,10 +117,10 @@ const called = sql<string | null>`coalesce(${transaction.label}, (select named.l
 
 const paid = sql<string>`coalesce((select ${transaction.merchant} from ${transaction} where ${transaction.id} = any(${stream.charges}) limit 1), ${stream.id})`
 
-const site = (label: SQLWrapper, merchant: SQLWrapper) =>
+const site = (label: SQLWrapper, merchant = label) =>
   sql<string | null>`(select ${logo.site} from ${logo} where ${logo.id} in (${label}, ${merchant}) order by ${logo.id} = ${label} desc nulls last limit 1)`
 
-const drawn = (label: SQLWrapper, merchant: SQLWrapper) =>
+const drawn = (label: SQLWrapper, merchant = label) =>
   sql<string | null>`(select ${image.id} from ${image} where ${image.source} = ${site(label, merchant)})`
 
 const rule = z.object({ id: z.string(), category: z.string().optional(), counted: z.boolean().optional() })
@@ -145,7 +145,7 @@ export const budget = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
           pending: transaction.pending,
           mask: account.mask,
           account: account.name,
-          bank: connection.institution,
+          bank: drawn(connection.institution),
           detail: sql<string | null>`substr(${transaction.fine}, length(${transaction.broad}) + 2)`,
           category: sql<string>`coalesce(${transaction.category}, ${merchant.category}, ${transaction.broad}, ${settings.uncategorized})`,
           counted: sql<boolean>`coalesce(${transaction.counted}, ${merchant.counted}, (${moved}) is not true)`,
@@ -211,7 +211,7 @@ export const budget = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
             hidden: stream.hidden,
             mask: account.mask,
             account: account.name,
-            bank: connection.institution,
+            bank: drawn(connection.institution),
             group: sql<string>`coalesce(${stream.label}, ${paid})`,
             site: site(stream.label, paid),
             image: drawn(stream.label, paid),

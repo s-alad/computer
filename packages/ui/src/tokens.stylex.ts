@@ -22,6 +22,7 @@ export const lights = stylex.defineVars({
   glass: `linear-gradient(90deg, ${colors.faint}, color-mix(in srgb, ${colors.lit} 4%, transparent) 45%, transparent 85%)`,
   gleam: `inset 1px 0 0 ${colors.lit}, inset 14px 0 28px -14px ${colors.strong}`,
   halo: '0 0 12px color-mix(in srgb, currentColor 60%, transparent), 0 0 3px color-mix(in srgb, currentColor 70%, transparent)',
+  tint: 'color-mix(in srgb, currentColor 16%, transparent)',
   left: `inset -1px 0 0 ${colors.lit}, inset -18px 0 36px -18px ${colors.strong}, 40px 0 80px ${colors.cover}`,
   right: `inset 1px 0 0 ${colors.lit}, inset 18px 0 36px -18px ${colors.strong}, -40px 0 80px ${colors.cover}`,
   down: `inset 0 1px 0 ${colors.lit}, inset 0 18px 36px -18px ${colors.strong}, 0 -40px 80px ${colors.cover}`,

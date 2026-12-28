@@ -31,15 +31,16 @@ export function Drawer({ side = 'right', open, close, style, children }: Props) 
 
 export const Heading = ({ title, back }: { title: string; back?: (() => void) | undefined }) => (
   <div {...stylex.props(styles.heading)}>
-    {back && (
+    <Base.Title {...stylex.props(text.title, looks.clip, styles.title)}>{title}</Base.Title>
+    {back ? (
       <Button look="bare" aria-label="Back" onClick={back}>
         <Icon name="back" />
       </Button>
+    ) : (
+      <Base.Close render={<Button look="bare" aria-label="Close" />}>
+        <Icon name="close" />
+      </Base.Close>
     )}
-    <Base.Title {...stylex.props(text.title, looks.clip, styles.title)}>{title}</Base.Title>
-    <Base.Close render={<Button look="bare" aria-label="Close" />}>
-      <Icon name="close" />
-    </Base.Close>
   </div>
 )
 

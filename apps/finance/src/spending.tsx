@@ -4,13 +4,14 @@ import { Choice } from '@salad/ui/choice'
 import { Drawer } from '@salad/ui/drawer'
 import { Box, Input } from '@salad/ui/field'
 import { Icon } from '@salad/ui/icon'
+import { Pill } from '@salad/ui/pill'
 import { looks, text, tones } from '@salad/ui/styles'
 import { colors, heights, lines, screens, space } from '@salad/ui/tokens.stylex'
 import { useState } from 'react'
 import { useCharges, useStreams, useTargets } from './client'
-import { days, monthly, named, short, slots, weekday } from './dates'
+import { days, monthly, short, slots, titled, weekday } from './dates'
 import { bills, bunch, each, label, running, sides, sum, type Charge } from './flows'
-import { Bar, Group, Inside, List, Mask, Money, Row, Section, Track } from './list'
+import { Bar, Group, List, Mask, Money, Pending, Row, Section, Track } from './list'
 import { money } from './money'
 import { Flows } from './picture'
 import { route, useGo, usePeriod } from './route'
@@ -19,7 +20,7 @@ import { settings } from './settings'
 import { Change, Time } from './time'
 import { type Bank, Chip, Chips, Head, Main, Pinned, Side, Sort, Sorting, Tools } from './view'
 
-type Open = { kind: 'target' | 'merchant' | 'charge'; id?: string }
+type Open = { kind: 'target' | 'merchant' | 'charge'; id?: string; back?: Open | undefined }
 
 const { Category } = settings.views
 
@@ -70,7 +71,8 @@ export function Spending({ bank }: { bank: Bank }) {
   }
   const found = (rows: Charge[]) => (find ? rows.filter(({ name }) => name.toLowerCase().includes(find.toLowerCase())) : rows)
   const close = () => setPanel((panel) => ({ ...panel, open: false }))
-  const { kind: showing, id: chosen } = panel.view ?? {}
+  const { kind: showing, id: chosen, back } = panel.view ?? {}
+  const rows = [...all.out, ...all.in, ...all.moved]
 
   return (
     <>
@@ -149,9 +151,10 @@ export function Spending({ bank }: { bank: Bank }) {
           <Rule
             key={chosen}
             merchant={showing === 'merchant'}
-            heading={named({ from, to })}
-            rows={[...all.out, ...all.in, ...all.moved].filter((row) => (showing === 'merchant' ? row.group : row.id) === chosen)}
-            show={(id) => setPanel({ open: true, view: { kind: 'charge', id } })}
+            heading={titled({ from, to })}
+            rows={rows.filter((row) => (showing === 'merchant' ? row.group : row.id) === chosen)}
+            back={back && rows.some(({ group }) => group === back.id) ? () => setPanel({ open: true, view: back }) : undefined}
+            show={(id) => setPanel({ open: true, view: { kind: 'charge', id, back: panel.view } })}
           />
         )}
       </Drawer>
@@ -193,6 +196,8 @@ function Gauge({ budget, left, daily, set }: { budget: number | undefined; left:
 type Kind = (typeof kinds)[number]
 type View = (typeof settings.views)[keyof typeof settings.views]
 
+const card = ({ pending, bank, mask }: Charge) => (pending ? <Pending /> : mask && <Mask bank={bank} mask={mask} />)
+
 function Ledger({
   rows,
   sums,
@@ -224,8 +229,8 @@ function Ledger({
         key={key}
         image={[first, ...more].find((row) => row?.image)?.image}
         name={first!.name}
-        sub={first!.memo && first!.memo !== first!.name ? first!.memo : first!.detail && label(first!.detail)}
-        digits={more.length ? `${more.length + 1} ${kind.word}` : first!.pending && 'Pending'}
+        sub={more.length ? <Pill>{more.length + 1} {kind.word}</Pill> : <span {...stylex.props(tones.soft)}>{short(first!.day)}</span>}
+        digits={!more.length && card(first!)}
         amount={amount}
         tone={!more.length && first!.pending ? 'quiet' : kind.row}
         pick={() => show('merchant', key)}
@@ -250,23 +255,23 @@ function Ledger({
             open={open}
             pick={() => flip(`${kind.key} ${key}`, open)}
           >
-            <Inside>{shops(kind, rows)}</Inside>
+            {shops(kind, rows)}
           </Group>
         )
       }),
-    merchant: (kind: Kind, found: Charge[]) => <Group>{shops(kind, found)}</Group>,
+    merchant: (kind: Kind, found: Charge[]) => <Group inset>{shops(kind, found)}</Group>,
     day: (kind: Kind, found: Charge[]) =>
       bunch(found, (row) => row.day)
         .toSorted((a, b) => b.key.localeCompare(a.key))
         .map(({ key, rows, amount }) => (
-          <Group key={key} name={`${weekday(key)} ${short(key)}`} amount={amount}>
+          <Group key={key} inset name={`${weekday(key)} ${short(key)}`} amount={amount}>
             {rows.map((row) => (
               <Row
                 key={row.id}
                 image={row.image}
                 name={row.name}
                 sub={row.detail && label(row.detail)}
-                digits={row.pending ? 'Pending' : row.mask && <Mask mask={row.mask} />}
+                digits={card(row)}
                 amount={row.amount}
                 tone={row.pending ? 'quiet' : kind.charge}
                 pick={() => show('charge', row.id)}

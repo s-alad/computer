@@ -1,7 +1,7 @@
 import * as stylex from '@stylexjs/stylex'
 import { Drawer } from '@salad/ui/drawer'
+import { Pill } from '@salad/ui/pill'
 import { tones } from '@salad/ui/styles'
-import { space } from '@salad/ui/tokens.stylex'
 import { useState } from 'react'
 import { useStreams, useTargets } from './client'
 import { short, slots } from './dates'
@@ -39,8 +39,8 @@ export function Recurring({ bank }: { bank: Bank }) {
   const open = (stream: Stream) => () => setPanel({ open: true, stream })
   const about = ({ frequency, last, average }: Stream) => (
     <>
-      {label(frequency)}
-      {last > average && <span {...stylex.props(tones.warm, styles.up)}>up {money(last - average)}</span>}
+      <Pill>{label(frequency)}</Pill>
+      {last > average && <Pill tone="warm">up {money(last - average)}</Pill>}
     </>
   )
 
@@ -89,7 +89,7 @@ export function Recurring({ bank }: { bank: Bank }) {
                 {bunch(sent, ({ stream }) => stream.id)
                   .toSorted((a, b) => a.rows[0]!.day.localeCompare(b.rows[0]!.day))
                   .map(({ key, rows, amount }) => (
-                    <Row key={key} image={rows[0]!.stream.image} name={rows[0]!.stream.name} sub={short(rows[0]!.day)} digits={about(rows[0]!.stream)} amount={amount} tone="quiet" pick={open(rows[0]!.stream)} />
+                    <Row key={key} image={rows[0]!.stream.image} name={rows[0]!.stream.name} sub={<span {...stylex.props(tones.soft)}>{short(rows[0]!.day)}</span>} digits={about(rows[0]!.stream)} amount={amount} tone="quiet" pick={open(rows[0]!.stream)} />
                   ))}
               </Group>
             )}
@@ -98,7 +98,7 @@ export function Recurring({ bank }: { bank: Bank }) {
             <Section name="In" amount={sum(earned)}>
               <Group fill={0} tone="accent">
                 {earned.map(({ key, rows, amount }) => (
-                  <Row key={key} image={rows[0]!.stream.image} name={rows[0]!.stream.name} sub={label(rows[0]!.stream.frequency)} digits={`${rows.length} paid`} amount={amount} tone="quiet" pick={open(rows[0]!.stream)} />
+                  <Row key={key} image={rows[0]!.stream.image} name={rows[0]!.stream.name} sub={<Pill>{label(rows[0]!.stream.frequency)}</Pill>} digits={<Pill>{rows.length} paid</Pill>} amount={amount} tone="quiet" pick={open(rows[0]!.stream)} />
                 ))}
               </Group>
             </Section>
@@ -109,7 +109,7 @@ export function Recurring({ bank }: { bank: Bank }) {
                 {streams
                   .filter(({ hidden }) => hidden)
                   .map((stream) => (
-                    <Row key={stream.id} image={stream.image} name={stream.name} sub={label(stream.frequency)} amount={Math.abs(stream.last)} tone="quiet" pick={open(stream)} />
+                    <Row key={stream.id} image={stream.image} name={stream.name} sub={<Pill>{label(stream.frequency)}</Pill>} amount={Math.abs(stream.last)} tone="quiet" pick={open(stream)} />
                   ))}
               </Group>
             </Section>
@@ -126,7 +126,3 @@ export function Recurring({ bank }: { bank: Bank }) {
     </>
   )
 }
-
-const styles = stylex.create({
-  up: { marginLeft: space.small },
-})

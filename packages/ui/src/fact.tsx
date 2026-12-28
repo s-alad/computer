@@ -6,7 +6,7 @@ import { heights, space } from './tokens.stylex'
 export const Fact = ({ label, faint, children }: { label: string; faint?: boolean; children?: ReactNode }) => (
   <p {...stylex.props(faint ? looks.rule : looks.line, styles.fact)}>
     <span {...stylex.props(text.label, tones.quiet)}>{label}</span>
-    <span {...stylex.props(faint ? [text.label, tones.soft] : text.figure, looks.clip)}>{children}</span>
+    <span {...stylex.props(faint ? [text.label, tones.soft, styles.whole] : [text.figure, looks.clip])}>{children}</span>
   </p>
 )
 
@@ -16,7 +16,17 @@ const styles = stylex.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: space.wide,
-    height: heights.medium,
+    minHeight: heights.medium,
     margin: 0,
+  },
+  whole: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    columnGap: space.small,
+    rowGap: space.tiny,
+    textAlign: 'end',
+    overflowWrap: 'anywhere',
   },
 })

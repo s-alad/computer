@@ -3,13 +3,14 @@ import { Choice } from '@salad/ui/choice'
 import { Heading } from '@salad/ui/drawer'
 import { Fact } from '@salad/ui/fact'
 import { Field, Fields, Select, TextEdit } from '@salad/ui/field'
+import { Pill } from '@salad/ui/pill'
 import { parseResponse } from 'hono/client'
 import { useState } from 'react'
 import { api, useCategories, useCharges, useEdit, useTargets } from './client'
-import { monthly, move, short, today } from './dates'
+import { monthly, move, short, titled, today } from './dates'
 import { label, sentence, sides, sum, type Charge, type Stream } from './flows'
 import { Form, Remove, Stack, Total, Value } from './form'
-import { Mask, Row } from './list'
+import { Entry, Group, Mask, Section } from './list'
 import { useLogo } from './logo'
 import { money } from './money'
 import { settings } from './settings'
@@ -20,7 +21,7 @@ const Name = ({ value, hint, save }: { value: string | null; hint: string; save:
   </Field>
 )
 
-export function Rule({ rows, heading, merchant, show }: { rows: Charge[]; heading: string; merchant: boolean; show: (id: string) => void }) {
+export function Rule({ rows, heading, merchant, back, show }: { rows: Charge[]; heading: string; merchant: boolean; back: (() => void) | undefined; show: (id: string) => void }) {
   const [first] = rows
   const categories = useCategories().data ?? []
   const ruled = merchant && rows.every((row) => row.group === row.merchant)
@@ -37,7 +38,7 @@ export function Rule({ rows, heading, merchant, show }: { rows: Charge[]; headin
 
   return (
     <>
-      <Heading title={first.name} />
+      <Heading title={first.name} back={back} />
       <Stack>
         {!merchant && <Name value={first.label} hint={first.memo ?? first.name} save={(label) => edit(put(() => ({ label })), put(({ label }) => ({ label: label ?? '' })))} />}
         {logo.field}
@@ -61,20 +62,13 @@ export function Rule({ rows, heading, merchant, show }: { rows: Charge[]; headin
             change={(key) => edit(put(() => ({ counted: key === 'true' })), put(({ counted }) => ({ counted })))}
           />
         </Fields>
-        <div>
-          <Total label={heading} amount={sum(rows)} />
-          {rows.map(({ id, day, memo, name, bank, account, mask, amount }) => (
-            <Row
-              key={id}
-              bare
-              name={memo ?? name}
-              sub={[short(day), bank, account].filter(Boolean).join(' ')}
-              digits={mask && <Mask mask={mask} />}
-              amount={amount}
-              {...(merchant && { pick: () => show(id) })}
-            />
-          ))}
-        </div>
+        <Section name={merchant ? heading : titled({ from: first.day, to: first.day })} amount={sum(rows)}>
+          <Group>
+            {rows.map((row) => (
+              <Entry key={row.id} row={row} card={!merchant} pick={merchant ? () => show(row.id) : undefined} />
+            ))}
+          </Group>
+        </Section>
       </Stack>
     </>
   )
@@ -131,18 +125,21 @@ export function Billing({ stream, close }: { stream: Stream; close: () => void }
         {logo.field}
         <div>
           <Fact faint label="From">
-            {[stream.bank, stream.account].filter(Boolean).join(' ')} {stream.mask && <Mask mask={stream.mask} />}
+            {stream.account} {stream.mask && <Mask bank={stream.bank} mask={stream.mask} />}
           </Fact>
-          <Fact faint label="Every">{label(stream.frequency)}</Fact>
+          <Fact faint label="Every">
+            <Pill>{label(stream.frequency)}</Pill>
+          </Fact>
           {stream.next && <Fact faint label="Next">{short(stream.next)}</Fact>}
           <Fact faint label="Usually">{money(Math.abs(stream.average))}</Fact>
         </div>
-        <div>
-          <Total label="Paid" amount={Math.abs(sum(stream.paid))} />
-          {stream.paid.map(({ id, day, amount, memo }) => (
-            <Row key={id} bare name={memo ?? stream.name} sub={short(day)} amount={Math.abs(amount)} />
-          ))}
-        </div>
+        <Section name="Paid" amount={Math.abs(sum(stream.paid))}>
+          <Group>
+            {stream.paid.map((row) => (
+              <Entry key={row.id} row={{ ...stream, ...row, amount: Math.abs(row.amount) }} />
+            ))}
+          </Group>
+        </Section>
         <Remove pick={() => finish(put({ hidden: !stream.hidden }), put({ hidden: stream.hidden }))} label={stream.hidden ? 'Recurring' : 'Not recurring'} />
       </Stack>
     </>

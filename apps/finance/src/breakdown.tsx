@@ -1,5 +1,4 @@
-import * as stylex from '@stylexjs/stylex'
-import { tones } from '@salad/ui/styles'
+import { Pill } from '@salad/ui/pill'
 import { useState } from 'react'
 import { Bar, Group, List, Mask, Member, Row, Section } from './list'
 import { quantity } from './money'
@@ -26,11 +25,14 @@ const owned = (coins: Account[]) => `${quantity.format(coins.reduce((total, { he
 const line = (account: Account) => (account.held ? (account.network ?? owned([account])) : account.name)
 
 const about = (account: Account) => {
-  if (account.held) return [owned([account]), account.network].filter(Boolean).join(' · ')
+  if (account.held) return owned([account])
   return linked(account) ? account.institution && account.name : account.context.split('\n')[0]
 }
 
-const digits = ({ mask, late }: Account) => (late ? <span {...stylex.props(tones.warm)}>{late}</span> : mask && <Mask mask={mask} />)
+const digits = ({ mask, late, network }: Account) => {
+  if (late) return <Pill tone="warm">{late}</Pill>
+  return mask ? <Mask mask={mask} /> : network && <Pill>{network}</Pill>
+}
 
 const rank = <Item extends { amount: number }>(items: Item[], keys: string[], name: (item: Item) => string, sign = 1) =>
   items.toSorted((a, b) =>
@@ -136,7 +138,7 @@ export function Breakdown({
                   return (
                     <div key={rows[0]?.id}>
                       {rows.length > 1 && (
-                        <Row image={rows[0]?.image} name={name} sub={rows[0]?.held ? owned(rows) : `${rows.length} accounts`} amount={amount} {...folded} />
+                        <Row image={rows[0]?.image} name={name} sub={rows[0]?.held ? owned(rows) : <Pill>{rows.length} accounts</Pill>} amount={amount} {...folded} />
                       )}
                       {(rows.length === 1 || folded.open) &&
                         rows.map((account) =>
@@ -152,7 +154,7 @@ export function Breakdown({
                               pick={() => edit(account)}
                             />
                           ) : (
-                            <Member key={account.id} name={line(account)} digits={digits(account)} amount={account.amount} indent pick={() => edit(account)} />
+                            <Member key={account.id} name={line(account)} digits={!account.network && digits(account)} amount={account.amount} indent pick={() => edit(account)} />
                           ),
                         )}
                     </div>
