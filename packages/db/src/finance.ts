@@ -81,6 +81,21 @@ export const transaction = finance.table(
   () => [own()],
 )
 
+export const pair = finance.table(
+  'pair',
+  {
+    owner: owner(),
+    source: text('source')
+      .notNull()
+      .references(() => transaction.id, { onDelete: 'cascade' }),
+    target: text('target')
+      .notNull()
+      .references(() => transaction.id, { onDelete: 'cascade' }),
+    linked: boolean('linked').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.source, table.target] }), own()],
+)
+
 export const merchant = finance.table(
   'merchant',
   {

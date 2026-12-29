@@ -5,9 +5,12 @@ import { looks, text, tones } from '@salad/ui/styles'
 import { colors, heights, lines, space } from '@salad/ui/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { useState, type ReactNode } from 'react'
-import { piles, sum, type Charge, type Sort } from './flows'
-import { Entry, Money, Section } from './list'
+import { answer, useEdit } from './client'
+import { bunch, joined, piles, sum, type Charge, type Sort } from './flows'
+import { Entry, Money, Pair, Section } from './list'
 import { Rule } from './rules'
+
+const many = ({ length }: Charge[], word: string) => `${length} ${word}${length > 1 ? 's' : ''}`
 
 const place = ({ group, category, kind, counted }: Charge) => [group, category, kind, counted].join()
 
@@ -21,13 +24,14 @@ export function Manage({
   rows: Charge[]
   heading: string
   categories: Sort[]
-  back: (ids: string[]) => void
+  back: ((ids: string[]) => void) | undefined
   close: () => void
 }) {
   const [places] = useState(() => new Map(rows.map((row) => [row.id, place(row)])))
   const [ids, setIds] = useState<string[]>([])
   const [editing, setEditing] = useState(false)
-  const left = rows.filter((row) => places.get(row.id) === place(row))
+  const edit = useEdit('charges')
+  const left = rows.filter((row) => places.get(row.id) === place(row) && !row.other?.linked)
   const picked = (editing ? rows : left).filter(({ id }) => ids.includes(id))
   const done = () => {
     if (left.every(({ id }) => ids.includes(id))) return close()
@@ -44,12 +48,21 @@ export function Manage({
       </Rule>
     )
 
-  const groups = piles(left)
-  const loose = left.filter((row) => !groups.flat().includes(row))
+  const matched = joined(left, false)
+  const others = left.filter(({ id }) => !matched.some((row) => row.id === id || row.other.id === id))
+  const groups = bunch(others, ({ group }) => group).flatMap(({ rows }) => piles(rows))
+  const loose = others.filter((row) => !groups.flat().includes(row))
+  const linking = joined(picked, false)
+  const editable = linking.length ? [] : picked
+  const link = (linked: boolean) => {
+    void edit(answer(linking, linked), answer(linking, null))
+    if (linked && !others.length && linking.length === matched.length) return close()
+    setIds([])
+  }
   const check = (rows: Charge[], children: ReactNode) => {
     const mine = rows.map(({ id }) => id)
     const on = mine.filter((id) => ids.includes(id)).length
-    const others = ids.filter((id) => !mine.includes(id))
+    const others = picked.filter((row) => !rows.includes(row) && !row.other === !rows[0]!.other).map(({ id }) => id)
     return (
       <Check key={mine[0]} on={on === mine.length} part={on > 0} change={() => setIds(on === mine.length ? others : [...others, ...mine])}>
         {children}
@@ -59,40 +72,68 @@ export function Manage({
 
   return (
     <>
-      <Heading title="Manage" back={() => back(left.map(({ id }) => id))} />
-      <Section name={picked.length ? `${picked.length} picked` : heading} amount={sum(picked.length ? picked : left)}>
-        {groups.map((group) => (
-          <div key={group[0]!.id} {...stylex.props(styles.group)}>
-            {check(
-              group,
-              <span {...stylex.props(looks.inline, styles.head)}>
-                <span {...stylex.props(text.action, tones.ink)}>{group.length} similar</span>
-                <span {...stylex.props(text.figure)}>
-                  <Money amount={sum(group)} />
-                </span>
-              </span>,
-            )}
-            <div {...stylex.props(styles.tree)}>
-              {group.map((row) => (
-                <div key={row.id} {...stylex.props(styles.branch)}>
-                  {check([row], <Entry row={row} />)}
-                </div>
-              ))}
+      <Heading title="Manage" back={back && (() => back(left.map(({ id }) => id)))} />
+      {matched.length > 0 && (
+        <div {...stylex.props(styles.matched)}>
+          <Section name={linking.length ? `${linking.length} picked` : many(matched, 'possible link')} amount={sum(linking.length ? linking : matched)}>
+            {matched.map((row) => (
+              <div key={row.id} {...stylex.props(styles.group, styles.loose)}>
+                {check([row], <Pair worded rows={[row]} />)}
+              </div>
+            ))}
+          </Section>
+        </div>
+      )}
+      {others.length > 0 && (
+        <Section name={editable.length ? `${editable.length} picked` : matched.length ? many(others, 'other') : heading} amount={sum(editable.length ? editable : others)}>
+          {groups.map((group) => (
+            <div key={group[0]!.id} {...stylex.props(styles.group)}>
+              {check(
+                group,
+                <span {...stylex.props(looks.inline, styles.head)}>
+                  <span {...stylex.props(text.action, tones.ink)}>{group.length} similar</span>
+                  <span {...stylex.props(text.figure)}>
+                    <Money amount={sum(group)} />
+                  </span>
+                </span>,
+              )}
+              <div {...stylex.props(styles.tree)}>
+                {group.map((row) => (
+                  <div key={row.id} {...stylex.props(styles.branch)}>
+                    {check([row], <Entry row={row} />)}
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
-        ))}
-        {loose.length > 0 && <div {...stylex.props(styles.group, styles.loose)}>{loose.map((row) => check([row], <Entry row={row} />))}</div>}
-      </Section>
+          ))}
+          {loose.length > 0 && <div {...stylex.props(styles.group, styles.loose)}>{loose.map((row) => check([row], <Entry row={row} />))}</div>}
+        </Section>
+      )}
       <Foot>
-        <Button disabled={!picked.length} onClick={() => setEditing(true)}>
-          Edit {picked.length || ''}
-        </Button>
+        {linking.length ? (
+          <div {...stylex.props(styles.answers)}>
+            <Button onClick={() => link(true)}>Link {linking.length}</Button>
+            <Button look="line" onClick={() => link(false)}>
+              Not a match
+            </Button>
+          </div>
+        ) : (
+          <Button disabled={!picked.length} onClick={() => setEditing(true)}>
+            Edit {picked.length || ''}
+          </Button>
+        )}
       </Foot>
     </>
   )
 }
 
 const styles = stylex.create({
+  matched: { marginBottom: space.wide },
+  answers: {
+    display: 'grid',
+    gridTemplateColumns: '1fr 1fr',
+    gap: space.small,
+  },
   group: {
     gridColumn: '1 / -1',
     paddingBottom: space.small,

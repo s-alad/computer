@@ -6,7 +6,7 @@ import { colors, fades, heights, icons, letters, lights, lines, screens, space }
 import { createContext, use, type ReactNode } from 'react'
 import { saved } from './client'
 import { short } from './dates'
-import type { Paid } from './flows'
+import { sum, type Joined, type Paid } from './flows'
 import { money, Veil } from './money'
 import { chart } from './theme.stylex'
 
@@ -63,6 +63,7 @@ export const Section = ({
   amount,
   tone = 'ink',
   dim,
+  note,
   open,
   pick,
   children,
@@ -71,6 +72,7 @@ export const Section = ({
   amount: number
   tone?: Tone
   dim?: boolean
+  note?: ReactNode
   open?: boolean
   pick?: Pick
   children: ReactNode
@@ -78,6 +80,7 @@ export const Section = ({
   <div {...stylex.props(tones[tone], use(Listed) ? styles.columns : styles.table, styles.sheet, dim && styles.dim)}>
     <Line pick={pick} style={[styles.group, useSides(), styles.band]}>
       <span {...stylex.props(text.label, tones.quiet)}>{name}</span>
+      <span {...stylex.props(styles.pills)}>{note}</span>
       <span {...stylex.props(text.figure, styles.amount)}>
         <Money amount={amount} />
       </span>
@@ -225,6 +228,34 @@ export const Entry = ({ row: { day, memo, name, bank, account, mask, amount, pen
   />
 )
 
+export function Pair({ rows, worded, pick }: { rows: Joined[]; worded?: boolean; pick?: Pick }) {
+  const [first] = rows
+  const amount = sum(rows)
+
+  return (
+    <div {...stylex.props(styles.columns, styles.joined)}>
+      {[{ ...first!, amount: -amount }, { ...first!.other, amount }].map(({ id, bank, account, mask, day, memo, amount }, side) => (
+        <div key={id} {...stylex.props(styles.columns, side === 0 && styles.trail)}>
+          <Row
+            flush
+            image={bank}
+            name={account}
+            sub={
+              <>
+                <span {...stylex.props(tones.soft)}>{short(day)}</span> {worded && memo}
+              </>
+            }
+            digits={rows.length > 1 ? <Pill>{rows.length} charges</Pill> : mask && <Mask mask={mask} />}
+            amount={amount}
+            tone={worded ? 'soft' : 'quiet'}
+            pick={pick}
+          />
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export const Mask = ({ bank, network, mask }: { bank?: string | null; network?: string | null; mask: string }) => (
   <Pill image={bank && saved(bank)}>
     {network && <span {...stylex.props(styles.network)}>{network}</span>}
@@ -364,6 +395,21 @@ const styles = stylex.create({
     paddingBlock: space.small,
   },
   deep: { paddingInlineStart: space.wide },
+  joined: { paddingBottom: { default: space.small, ':last-child': 0 } },
+  trail: {
+    position: 'relative',
+    '::before': {
+      content: '""',
+      position: 'absolute',
+      insetInlineStart: `calc((${heights.small} - ${space.tiny}) / 2)`,
+      top: `calc(50% + ${heights.small} / 2 + ${space.tiny})`,
+      width: space.tiny,
+      height: `calc(100% - ${heights.small} - 2 * ${space.tiny})`,
+      backgroundImage: `linear-gradient(${colors.quiet}, ${colors.accent})`,
+      maskImage: `linear-gradient(black ${space.tiny}, transparent 0)`,
+      maskSize: `100% ${space.small}`,
+    },
+  },
   bare: { overflowWrap: 'anywhere' },
   lines: {
     display: 'grid',

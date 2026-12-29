@@ -10,18 +10,18 @@ import { colors, heights, lines, screens, space } from '@salad/ui/tokens.stylex'
 import { useState } from 'react'
 import { useCategories, useCharges, useStreams, useTargets } from './client'
 import { days, monthly, short, slots, titled, weekday } from './dates'
-import { bills, bunch, each, label, running, sides, sum, type Charge } from './flows'
-import { Bar, Group, List, Mask, Money, Nest, Pending, Row, Section, Subgroup, Track } from './list'
+import { bills, bunch, each, joined, label, running, sides, sum, type Charge } from './flows'
+import { Bar, Group, List, Mask, Money, Nest, Pair, Pending, Row, Section, Subgroup, Track } from './list'
 import { Manage } from './manage'
 import { money } from './money'
 import { Flows } from './picture'
 import { route, useGo, usePeriod } from './route'
-import { Rule, Target } from './rules'
+import { Linked, Rule, Target } from './rules'
 import { settings } from './settings'
 import { Change, Time } from './time'
 import { type Bank, Chip, Chips, Head, Main, Pinned, Side, Sort, Sorting, Tools } from './view'
 
-type Open = { kind: 'target' | 'merchant' | 'charge' | 'manage'; ids: string[]; from?: { group: string; ids: string[] } | undefined }
+type Open = { open: boolean; kind: 'target' | 'merchant' | 'charge' | 'manage' | 'pair'; ids: string[]; from?: { group: string; ids: string[] } | undefined }
 
 const { Category } = settings.views
 
@@ -39,7 +39,7 @@ export function Spending({ bank }: { bank: Bank }) {
   const [sorting, setSorting] = useState(false)
   const [find, setFind] = useState('')
   const [opens, setOpens] = useState<Record<string, boolean>>({})
-  const [panel, setPanel] = useState<{ open: boolean; view?: Open }>({ open: false })
+  const [panel, setPanel] = useState<Open>({ open: false, kind: 'target', ids: [] })
   const goals = useTargets().data
   const time = usePeriod(goals?.since)
   const { span, now, from, to, day: single, before, grid, daily, leap } = time
@@ -71,10 +71,11 @@ export function Spending({ bank }: { bank: Bank }) {
     if (key.length < now.length) return leap(key)
     return single ? go({ at: key }) : go({ day: key === day ? undefined : key })
   }
-  const found = (rows: Charge[]) => (find ? rows.filter(({ name }) => name.toLowerCase().includes(find.toLowerCase())) : rows)
+  const named = ({ name, account, other }: Charge) => (other?.linked ? `${account} ${other.account}` : name).toLowerCase()
+  const found = (rows: Charge[]) => (find ? rows.filter((row) => named(row).includes(find.toLowerCase())) : rows)
   const close = () => setPanel((panel) => ({ ...panel, open: false }))
-  const show = (kind: Open['kind'], ids: string[] = [], from?: Open['from']) => setPanel({ open: true, view: { kind, ids, from } })
-  const { kind: showing, ids: chosen = [], from: origin } = panel.view ?? {}
+  const show = (kind: Open['kind'], ids: string[] = [], from?: Open['from']) => setPanel({ open: true, kind, ids, from })
+  const { kind: showing, ids: chosen, from: origin } = panel
   const sided = [...all.out, ...all.in, ...all.moved]
   const shown = chosen.flatMap((id) => sided.find((row) => row.id === id) ?? [])
 
@@ -160,20 +161,21 @@ export function Spending({ bank }: { bank: Bank }) {
           <Rule key={chosen[0]} heading={titled({ from, to })} categories={categories} rows={shown} show={(id) => show('charge', [id], { group: shown[0]!.group, ids: chosen })}>
             {shown.length > 1 && (
               <Foot>
-                <Button look="line" onClick={() => show('manage', chosen)}>
+                <Button look="line" onClick={() => show('manage', chosen, { group: shown[0]!.group, ids: chosen })}>
                   Manage
                 </Button>
               </Foot>
             )}
           </Rule>
         )}
+        {showing === 'pair' && <Linked key={chosen[0]} rows={joined(shown, true)} heading={titled({ from, to })} close={close} />}
         {showing === 'manage' && (
           <Manage
             key={chosen[0]}
             heading={titled({ from, to })}
             categories={categories}
             rows={shown}
-            back={(ids) => show('merchant', ids)}
+            back={origin && ((ids) => show('merchant', ids))}
             close={close}
           />
         )}
@@ -241,7 +243,7 @@ function Ledger({
   flip: (key: string, open: boolean) => void
   used: (key: string) => number | undefined
   focus: (key: string) => void
-  show: (kind: 'merchant' | 'charge', ids: string[]) => void
+  show: (kind: Open['kind'], ids: string[]) => void
 }) {
   const fold = (key: string, usual: boolean) => {
     const open = opened(key, usual)
@@ -310,6 +312,10 @@ function Ledger({
         )),
   }
 
+  const waiting = joined([...rows.out, ...rows.moved], false)
+  const rest = rows.moved.filter(({ other }) => !other?.linked)
+  const pairs = joined(rows.moved, true)
+
   return (
     <List>
       {parts.filter(({ amount }) => amount > 0).length > 1 && (
@@ -322,9 +328,26 @@ function Ledger({
           amount={sums[kind.key]}
           tone={kind.closed ? 'quiet' : 'ink'}
           dim={Boolean(category) && kind.key !== 'out'}
+          note={kind.closed && waiting.length > 0 && <Pill tone="accent">{waiting.length} to link</Pill>}
           {...fold(kind.key, !kind.closed)}
         >
-          {lists[view](kind, rows[kind.key])}
+          {kind.closed && (waiting.length > 0 || rest.length > 1) && (
+            <div {...stylex.props(styles.manage)}>
+              <Button look="line" onClick={() => show('manage', [...new Set([...waiting, ...rest])].map(({ id }) => id))}>
+                Manage
+              </Button>
+            </div>
+          )}
+          {kind.closed && pairs.length > 0 && (
+            <Group name="Between accounts" amount={sum(pairs)} {...fold('pairs', true)}>
+              <Nest>
+                {bunch(pairs, ({ account, mask, other }) => [account, mask, other.account, other.mask].join()).map(({ key, rows }) => (
+                  <Pair key={key} rows={rows} pick={() => show('pair', rows.map(({ id }) => id))} />
+                ))}
+              </Nest>
+            </Group>
+          )}
+          {lists[view](kind, kind.closed ? rest : rows[kind.key])}
         </Section>
       ))}
     </List>
@@ -332,6 +355,11 @@ function Ledger({
 }
 
 const styles = stylex.create({
+  manage: {
+    gridColumn: '1 / -1',
+    display: 'grid',
+    padding: space.large,
+  },
   wide: {
     flexGrow: 1,
     minWidth: 0,

@@ -6,11 +6,11 @@ import { Field, Fields, Select, TextEdit } from '@salad/ui/field'
 import { Pill } from '@salad/ui/pill'
 import { parseResponse } from 'hono/client'
 import { useState, type ReactNode } from 'react'
-import { api, useCharges, useEdit, useTargets } from './client'
+import { answer, api, useCharges, useEdit, useTargets } from './client'
 import { monthly, move, short, today } from './dates'
-import { bunch, label, moved, sentence, sides, sum, type Charge, type Sort, type Stream } from './flows'
+import { bunch, label, moved, sentence, sides, sum, type Charge, type Joined, type Sort, type Stream } from './flows'
 import { Form, Picked, Remove, Result, Search, Stack, Total, Value } from './form'
-import { Entry, Group, Mask, Section } from './list'
+import { Entry, Group, Mask, Pair, Section } from './list'
 import { useLogo } from './logo'
 import { money } from './money'
 import { settings } from './settings'
@@ -182,6 +182,33 @@ export function Target({ category, goal, close }: { category: string | undefined
       {usual}
       <Button type="submit">Save</Button>
     </Form>
+  )
+}
+
+export function Linked({ rows, heading, close }: { rows: Joined[]; heading: string; close: () => void }) {
+  const [picked, setPicked] = useState<string>()
+  const edit = useEdit('charges')
+  const shown = rows.filter(({ id }) => !picked || id === picked)
+  const alone = shown.length === 1
+  const unlink = () => {
+    close()
+    return edit(answer(shown, null), answer(shown, true))
+  }
+
+  return (
+    <>
+      <Heading title={`To ${rows[0]?.other.account ?? ''}`} back={picked ? () => setPicked(undefined) : undefined} />
+      <Stack>
+        <Section name={heading} amount={sum(shown)}>
+          {shown.map((row) => (
+            <Group key={row.id}>
+              <Pair worded rows={[row]} pick={alone ? undefined : () => setPicked(row.id)} />
+            </Group>
+          ))}
+        </Section>
+        {alone && <Remove label="Unlink" pick={unlink} />}
+      </Stack>
+    </>
   )
 }
 

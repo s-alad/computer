@@ -1,7 +1,7 @@
 import { zValidator } from '@hono/zod-validator'
 import { open } from '@salad/auth/seal'
-import { account, connection, image, logo, merchant, stream, target, transaction } from '@salad/db/finance'
-import { and, between, desc, eq, inArray, isNotNull, max, min, notInArray, or, sql, within, type SQLWrapper, type Tx } from '@salad/db/index'
+import { account, connection, image, logo, merchant, pair, stream, target, transaction } from '@salad/db/finance'
+import { aliasedTable, and, between, desc, eq, gt, inArray, isNotNull, max, min, ne, not, notInArray, or, sql, within, type SQLWrapper, type Tx } from '@salad/db/index'
 import { log } from '@salad/log/server'
 import { Hono } from 'hono'
 import type { JwtVariables } from 'hono/jwt'
@@ -157,6 +157,53 @@ const site = (label: SQLWrapper, merchant = label) =>
 const drawn = (label: SQLWrapper, merchant = label) =>
   sql<string | null>`(select ${image.id} from ${image} where ${image.source} = ${site(label, merchant)})`
 
+const moved = ({ broad, fine }: Pick<typeof transaction, 'broad' | 'fine'>) =>
+  or(inArray(broad, [...settings.uncounted.categories]), inArray(fine, [...settings.uncounted.categories]))
+
+const into = aliasedTable(transaction, 'into')
+const there = aliasedTable(account, 'there')
+const bank = aliasedTable(connection, 'bank')
+
+const mentions = (memo: SQLWrapper, institution: SQLWrapper) => sql`' ' || ${memo} || ' ' ilike '% ' || ${institution} || ' %'`
+
+const matches = async (tx: Tx) => {
+  const found = await tx
+    .select({
+      source: transaction.id,
+      other: {
+        id: into.id,
+        day: into.day,
+        memo: into.memo,
+        account: there.name,
+        mask: there.mask,
+        bank: drawn(bank.institution),
+        linked: sql<boolean>`${pair.linked} is true`,
+      },
+      backed: or(
+        and(eq(there.type, settings.pair.card), inArray(into.fine, [...settings.uncounted.categories])),
+        mentions(transaction.memo, bank.institution),
+        mentions(into.memo, connection.institution),
+      )!.mapWith(Boolean),
+      fits: sql`greatest(count(*) over (partition by ${transaction.id}), count(*) over (partition by ${into.id}))`.mapWith(Number),
+    })
+    .from(transaction)
+    .innerJoin(account, eq(account.id, transaction.account))
+    .innerJoin(connection, eq(connection.id, account.connection))
+    .innerJoin(
+      into,
+      and(
+        ne(into.account, transaction.account),
+        sql`${into.amount} = -${transaction.amount}`,
+        sql`abs(${into.day} - ${transaction.day}) <= ${settings.pair.days}`,
+      ),
+    )
+    .innerJoin(there, eq(there.id, into.account))
+    .innerJoin(bank, eq(bank.id, there.connection))
+    .leftJoin(pair, and(eq(pair.source, transaction.id), eq(pair.target, into.id)))
+    .where(and(gt(transaction.amount, '0'), moved(transaction), moved(into), not(transaction.pending), not(into.pending), sql`${pair.linked} is not false`))
+  return found.filter(({ other, backed, fits }) => other.linked || (backed && fits === 1))
+}
+
 const named = z.string().trim().max(settings.name.long).optional()
 const rule = z.object({
   category: z.string().nullish(),
@@ -172,10 +219,9 @@ const rule = z.object({
 export const budget = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
   .get('/charges', zValidator('query', z.object({ from: z.iso.date(), to: z.iso.date() })), async (c) => {
     const { from, to } = c.req.valid('query')
-    const { categories, accounts } = settings.uncounted
-    const moved = or(inArray(transaction.broad, [...categories]), inArray(transaction.fine, [...categories]), inArray(account.type, [...accounts]))
-    const rows = await within(c.get('jwtPayload').sub, (tx) =>
-      tx
+    const [found, rows] = await within(c.get('jwtPayload').sub, async (tx) => [
+      await matches(tx),
+      await tx
         .select({
           id: transaction.id,
           day: transaction.day,
@@ -191,7 +237,7 @@ export const budget = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
           bank: drawn(connection.institution),
           category,
           kind,
-          counted: sql<boolean>`coalesce(${transaction.counted}, ${merchant.counted}, (${moved}) is not true)`,
+          counted: sql<boolean>`coalesce(${transaction.counted}, ${merchant.counted}, (${or(moved(transaction), inArray(account.type, [...settings.uncounted.accounts]))}) is not true)`,
           own: { category: transaction.category, kind: transaction.kind, counted: transaction.counted },
           rule: { category: merchant.category, kind: merchant.kind, counted: merchant.counted },
           given: merchant.label,
@@ -203,9 +249,23 @@ export const budget = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
         .leftJoin(merchant, eq(merchant.id, transaction.merchant))
         .where(between(transaction.day, from, to))
         .orderBy(desc(transaction.day), desc(transaction.amount)),
-    )
+    ])
+    const others = new Map(found.map(({ source, other }) => [source, other]))
+    const linked = new Set(found.flatMap(({ other }) => (other.linked ? other.id : [])))
     return c.json(
-      rows.map(({ given, ...row }) => ({ ...row, name: row.label ?? given ?? row.name, group: row.label ?? row.merchant, label: row.label ?? given })),
+      rows
+        .filter(({ id }) => !linked.has(id))
+        .map(({ given, ...row }) => {
+          const other = others.get(row.id) ?? null
+          return {
+            ...row,
+            name: row.label ?? given ?? row.name,
+            group: row.label ?? row.merchant,
+            label: row.label ?? given,
+            counted: row.counted && !other?.linked,
+            other,
+          }
+        }),
     )
   })
   .put('/charges', zValidator('json', rule.extend({ of: z.union([z.array(z.string()), z.string()]) })), async (c) => {
@@ -240,6 +300,19 @@ export const budget = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
       return ids
     })
     return c.json(changed)
+  })
+  .put('/pairs', zValidator('json', z.object({ pairs: z.array(z.object({ source: z.string(), target: z.string() })).min(1), linked: z.boolean().nullable() })), async (c) => {
+    const owner = c.get('jwtPayload').sub
+    const { pairs, linked } = c.req.valid('json')
+    await within(owner, (tx) =>
+      linked === null
+        ? tx.delete(pair).where(or(...pairs.map(({ source, target }) => and(eq(pair.source, source), eq(pair.target, target)))))
+        : tx
+            .insert(pair)
+            .values(pairs.map((halves) => ({ ...halves, owner, linked })))
+            .onConflictDoUpdate({ target: [pair.source, pair.target], set: { linked } }),
+    )
+    return c.body(null, 204)
   })
   .put('/merchants', zValidator('json', rule.extend({ id: z.string() })), async (c) => {
     const owner = c.get('jwtPayload').sub

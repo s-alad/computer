@@ -3,6 +3,7 @@ import { dues } from './dates'
 import { settings } from './settings'
 
 export type Charge = NonNullable<ReturnType<typeof useCharges>['data']>[number]
+export type Joined = Charge & { other: NonNullable<Charge['other']> }
 export type Sort = Pick<Charge, 'category' | 'kind'>
 export type Stream = NonNullable<ReturnType<typeof useStreams>['data']>[number]
 export type Paid = Pick<Charge, 'day' | 'memo' | 'name' | 'bank' | 'account' | 'mask' | 'amount'> & { pending?: boolean }
@@ -26,6 +27,8 @@ export const bunch = <Row extends Sized>(rows: Row[], key: (row: Row) => string)
   [...rows.reduce((groups, row) => groups.set(key(row), [...(groups.get(key(row)) ?? []), row]), new Map<string, Row[]>())]
     .map(([key, rows]) => ({ key, rows, amount: sum(rows) }))
     .toSorted((a, b) => b.amount - a.amount)
+
+export const joined = (rows: Charge[], linked: boolean) => rows.filter((row): row is Joined => row.other?.linked === linked)
 
 export const label = (name: string) => name.replaceAll('_', ' ')
 

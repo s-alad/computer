@@ -3,6 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@salad/
 import { saved as done, toast } from '@salad/ui/toast'
 import { DetailedError, hc, parseResponse } from 'hono/client'
 import type { Api } from './api'
+import type { Joined } from './flows'
 import { settings } from './settings'
 
 export const { api } = hc<Api>('/', { headers: async () => ({ authorization: `Bearer ${await pass()}` }) })
@@ -50,6 +51,9 @@ export const useTargets = () =>
   })
 
 export const useCategories = () => useStored('charges', () => parseResponse(api.categories.$get()), 'categories')
+
+export const answer = (rows: Joined[], linked: boolean | null) => () =>
+  parseResponse(api.pairs.$put({ json: { pairs: rows.map(({ id, other }) => ({ source: id, target: other.id })), linked } }))
 
 export function useSave<Input = void>(mutationFn: (input: Input) => Promise<unknown>, close: () => void, name = 'accounts') {
   const queries = useQueryClient()
