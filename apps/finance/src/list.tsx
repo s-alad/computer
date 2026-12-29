@@ -8,6 +8,7 @@ import { saved } from './client'
 import { short } from './dates'
 import { sum, type Joined, type Paid } from './flows'
 import { money, Veil } from './money'
+import { settings } from './settings'
 import { chart } from './theme.stylex'
 
 export const Money = ({ amount }: { amount: number }) => (use(Veil).hidden ? <span {...stylex.props(styles.veil)} /> : money(amount))
@@ -126,11 +127,7 @@ export function Group({
           </span>
           <span {...stylex.props(styles.pills)}>
             {note}
-            {typeof share === 'number' && (
-              <span {...stylex.props(Boolean(note) && styles.spare)}>
-                <Pill small>{(share * 100).toFixed(1)}%</Pill>
-              </span>
-            )}
+            {typeof share === 'number' && <Pie share={share} />}
           </span>
           <span {...stylex.props(text.figure, styles.amount)}>
             <Money amount={amount} />
@@ -144,6 +141,8 @@ export function Group({
 }
 
 export const Nest = ({ children }: { children: ReactNode }) => <div {...stylex.props(styles.columns, styles.nest, styles.outer)}>{children}</div>
+
+export const Opened = ({ children }: { children: ReactNode }) => <div {...stylex.props(styles.columns, styles.nest, styles.opened)}>{children}</div>
 
 export const Subgroup = ({ name, amount, tone, open, pick, children }: { name: string; amount: number; tone: Tone; open: boolean; pick: Pick; children: ReactNode }) => (
   <>
@@ -184,27 +183,44 @@ export function Row({
   pick?: Pick
 }) {
   const picture = image && saved(image)
+  const title = <span {...stylex.props(inner ? [text.label, tones.soft] : text.name, bare || !sub ? styles.bare : looks.clip)}>{name}</span>
+  const figure = (
+    <span {...stylex.props(text.figure, tones[tone])}>
+      <Money amount={amount} />
+    </span>
+  )
 
   return (
     <Line pick={pick} style={[styles.account, !bare && !flush && styles.deep]}>
       <span {...stylex.props(styles.lead, styles.whole)}>
         {!bare && (
-          <span {...stylex.props(text.note, tones.soft, styles.tile, !inner && styles.badge)}>
-            {picture ? <img {...stylex.props(styles.logo(picture))} src={picture} alt="" /> : !inner && name.slice(0, 2)}
+          <span {...stylex.props(text.note, tones.soft, styles.badge)}>
+            {picture ? <img {...stylex.props(styles.logo(picture))} src={picture} alt="" /> : name.slice(0, 2)}
           </span>
         )}
-        <span {...stylex.props(styles.lines)}>
-          <span {...stylex.props(styles.pair)}>
-            <span {...stylex.props(text.name, inner && tones.soft, bare ? styles.bare : looks.clip)}>{name}</span>
-            <span {...stylex.props(text.figure, tones[tone])}>
-              <Money amount={amount} />
+        {sub && digits && !inner ? (
+          <span {...stylex.props(styles.lines)}>
+            <span {...stylex.props(styles.pair)}>
+              {title}
+              {figure}
+            </span>
+            <span {...stylex.props(text.label, tones.quiet, styles.pair, styles.small)}>
+              <span {...stylex.props(looks.clip)}>{sub}</span>
+              <span {...stylex.props(styles.pills)}>{digits}</span>
             </span>
           </span>
-          <span {...stylex.props(text.label, tones.quiet, styles.pair, styles.small)}>
-            <span {...stylex.props(looks.clip)}>{sub}</span>
-            <span {...stylex.props(styles.pills)}>{digits}</span>
-          </span>
-        </span>
+        ) : (
+          <>
+            <span {...stylex.props(styles.lines)}>
+              {title}
+              {sub && <span {...stylex.props(text.label, tones.quiet, looks.clip)}>{sub}</span>}
+            </span>
+            <span {...stylex.props(styles.side)}>
+              <span {...stylex.props(text.name)}>{figure}</span>
+              {digits}
+            </span>
+          </>
+        )}
       </span>
       <Caret open={open} />
     </Line>
@@ -271,6 +287,24 @@ export const Track = ({ share }: { share: number }) => (
     <i {...stylex.props(styles.used(`${Math.min(share, 1) * 100}%`), share > 1 ? tones.warm : tones.soft)} />
   </i>
 )
+
+const spots = settings.pie
+  .flatMap((wide, row) => Array.from({ length: wide }, (_, index) => ({ x: index - (wide - 1) / 2, up: (settings.pie.length - 1) / 2 - row })))
+  .map((spot) => ({ ...spot, turn: (Math.atan2(spot.x, spot.up) + 2 * Math.PI) % (2 * Math.PI) }))
+  .toSorted((a, b) => a.turn - b.turn)
+
+const squares = (some: typeof spots) => some.map(({ x, up }) => `M${x * 3 - 1} ${-up * 3 - 1}h2v2h-2z`).join('')
+
+function Pie({ share }: { share: number }) {
+  const lit = Math.max(Math.round(share * spots.length), Math.sign(share))
+
+  return (
+    <svg role="img" aria-label={`${(share * 100).toFixed(1)}%`} viewBox="-10 -10 20 20" {...stylex.props(tones.soft, styles.pie)}>
+      <path d={squares(spots.slice(0, lit))} fill="currentColor" />
+      <path d={squares(spots.slice(lit))} {...stylex.props(styles.unlit)} />
+    </svg>
+  )
+}
 
 const fills = Object.values(
   stylex.create({
@@ -359,6 +393,7 @@ const styles = stylex.create({
     marginInlineStart: { default: 0, [screens.phone]: `calc(-1 * ${space.medium})` },
     paddingBottom: space.small,
   },
+  opened: { marginInlineStart: `calc(${space.wide} + ${heights.small})` },
   press: {
     width: '100%',
     color: 'inherit',
@@ -417,6 +452,12 @@ const styles = stylex.create({
     flexGrow: 1,
     gap: space.tiny,
   },
+  side: {
+    display: 'grid',
+    justifyItems: 'end',
+    flexShrink: 0,
+    gap: space.tiny,
+  },
   pair: {
     display: 'flex',
     alignItems: 'baseline',
@@ -443,7 +484,13 @@ const styles = stylex.create({
     verticalAlign: 'middle',
     backgroundImage: 'linear-gradient(90deg, currentColor 2px, transparent 2px 4px, currentColor 4px)',
   },
-  spare: { display: { default: 'inline', [screens.phone]: 'none' } },
+  pie: {
+    flexShrink: 0,
+    width: chart.pie,
+    height: chart.pie,
+    shapeRendering: 'crispEdges',
+  },
+  unlit: { fill: lights.tint },
   swatch: {
     width: space.medium,
     height: space.medium,
@@ -461,15 +508,13 @@ const styles = stylex.create({
     height: '100%',
     backgroundColor: 'currentColor',
   }),
-  tile: {
+  badge: {
     display: 'grid',
     placeItems: 'center',
     position: 'relative',
     width: heights.small,
     height: heights.small,
     flexShrink: 0,
-  },
-  badge: {
     '::before': {
       content: '""',
       position: 'absolute',

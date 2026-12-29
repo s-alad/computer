@@ -1,7 +1,9 @@
 import { Button } from '@salad/ui/button'
 import { Choice } from '@salad/ui/choice'
-import { Drawer, Heading } from '@salad/ui/drawer'
+import { Drawer, Foot, Heading } from '@salad/ui/drawer'
+import { Fact } from '@salad/ui/fact'
 import { Area, Field, Fields, Input, Note, TextEdit } from '@salad/ui/field'
+import { Pill } from '@salad/ui/pill'
 import { looks, text, tones } from '@salad/ui/styles'
 import { colors, space } from '@salad/ui/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
@@ -11,7 +13,9 @@ import { useState } from 'react'
 import { api, useEdit, useSave } from './client'
 import { Address, Cents, Coins, Crypto, Held } from './coins'
 import { Form, Remove, Stack, Total, Value, Way, type Counted } from './form'
+import { Mask } from './list'
 import { useLogo } from './logo'
+import { money, quantity } from './money'
 import { settings } from './settings'
 
 const { notes } = settings
@@ -54,7 +58,7 @@ export function Panel({
   return (
     <Drawer open={open} close={close}>
       {!asset && <Add assets={assets} bank={bank} close={close} />}
-      {asset?.address && <Wallet asset={asset} coins={assets.filter(({ connection }) => connection === asset.connection)} close={close} />}
+      {asset?.address && <Coin asset={asset} coins={assets.filter(({ connection }) => connection === asset.connection)} close={close} />}
       {asset && !asset.address && (asset.connection ? <Bank asset={asset} close={close} /> : <Edit asset={asset} close={close} />)}
     </Drawer>
   )
@@ -244,19 +248,51 @@ function Bank({ asset, close }: { asset: Asset; close: () => void }) {
   )
 }
 
-function Wallet({ asset, coins, close }: { asset: Asset; coins: Asset[]; close: () => void }) {
-  const logo = useLogo({ ...asset, id: asset.bundle, label: `${asset.name} logo` })
-  const remove = useSave(() => parseResponse(api.wallets[':id'].$delete({ param: { id: asset.connection! } })), close)
+function Coin({ asset, coins, close }: { asset: Asset; coins: Asset[]; close: () => void }) {
+  const [whole, setWhole] = useState(false)
+  const logo = useLogo({ ...asset, id: asset.bundle })
   if (logo.search) return logo.search
+  if (whole) return <Wallet asset={asset} coins={coins} back={() => setWhole(false)} close={close} />
 
   return (
     <>
-      <Heading title="Wallet" />
+      <Heading title={asset.name} />
+      <Stack>
+        {logo.field}
+        <div>
+          <Fact faint label="Network">
+            <Pill>{asset.network}</Pill>
+          </Fact>
+          <Fact faint label="Wallet">
+            <Mask mask={asset.address!.slice(-4)} />
+          </Fact>
+          <Fact faint label="Amount">
+            {quantity.format(Number(asset.held))} {asset.ticker}
+          </Fact>
+          <Fact faint label="Value">
+            {money(asset.amount)}
+          </Fact>
+        </div>
+      </Stack>
+      <Foot>
+        <Button look="line" onClick={() => setWhole(true)}>
+          Open wallet
+        </Button>
+      </Foot>
+    </>
+  )
+}
+
+function Wallet({ asset, coins, back, close }: { asset: Asset; coins: Asset[]; back: () => void; close: () => void }) {
+  const remove = useSave(() => parseResponse(api.wallets[':id'].$delete({ param: { id: asset.connection! } })), close)
+
+  return (
+    <>
+      <Heading title="Wallet" back={back} />
       <Stack>
         <Address readOnly value={asset.address ?? ''} />
-        {logo.field}
         <Coins coins={coins} />
-        <Remove pick={() => remove.mutate()} busy={remove.isPending} />
+        <Remove label="Remove wallet" pick={() => remove.mutate()} busy={remove.isPending} />
       </Stack>
     </>
   )

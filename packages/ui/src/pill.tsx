@@ -3,8 +3,8 @@ import type { ReactNode } from 'react'
 import { looks, text, tones } from './styles'
 import { heights, letters, lights, space } from './tokens.stylex'
 
-export const Pill = ({ tone = 'quiet', small, image, children }: { tone?: keyof typeof tones; small?: boolean; image?: string | null | undefined; children: ReactNode }) => (
-  <span {...stylex.props(text.note, tones[tone], styles.pill, small && styles.small)}>
+export const Pill = ({ tone = 'quiet', image, children }: { tone?: keyof typeof tones; image?: string | null | undefined; children: ReactNode }) => (
+  <span {...stylex.props(text.note, tones[tone], styles.pill)}>
     {image && <img src={image} alt="" {...stylex.props(styles.image)} />}
     <span {...stylex.props(looks.inline, styles.words)}>{children}</span>
   </span>
@@ -23,7 +23,6 @@ const styles = stylex.create({
     whiteSpace: 'nowrap',
     backgroundColor: lights.tint,
   },
-  small: { minWidth: heights.large },
   words: {
     flexGrow: 1,
     justifyContent: 'center',

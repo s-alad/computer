@@ -1,6 +1,6 @@
 import { Pill } from '@salad/ui/pill'
 import { Fragment, useState } from 'react'
-import { Bar, Group, List, Mask, Row, Section } from './list'
+import { Bar, Group, List, Mask, Opened, Row, Section } from './list'
 import { quantity } from './money'
 import type { Asset } from './panel'
 import { settings } from './settings'
@@ -134,25 +134,28 @@ export function Breakdown({
                   return (
                     <Fragment key={rows[0]?.id}>
                       {rows.length > 1 && (
-                        <Row image={rows[0]?.image} name={name} sub={rows[0]?.held ? owned(rows) : rows.map(({ name }) => name).join(', ')} digits={<Pill>{rows.length} {rows[0]?.held ? 'places' : 'accounts'}</Pill>} amount={amount} {...folded} />
+                        <Row image={rows[0]?.image} name={name} sub={rows[0]?.held && owned(rows)} digits={<Pill>{rows.length} {rows[0]?.held ? 'places' : 'accounts'}</Pill>} amount={amount} {...folded} />
                       )}
-                      {(rows.length === 1 || folded.open) &&
-                        rows.map((account) =>
-                          rows.length === 1 ? (
-                            <Row
-                              key={account.id}
-                              image={account.image}
-                              name={title(account)}
-                              sub={about(account)}
-                              digits={digits(account)}
-                              amount={account.amount}
-                              tone={account.late === undefined ? 'soft' : 'quiet'}
-                              pick={() => edit(account)}
-                            />
-                          ) : (
-                            <Row key={account.id} inner name={line(account)} sub={account.held && owned([account])} digits={digits({ ...account, network: null })} amount={account.amount} tone="quiet" pick={() => edit(account)} />
-                          ),
-                        )}
+                      {rows.length === 1 &&
+                        rows.map((account) => (
+                          <Row
+                            key={account.id}
+                            image={account.image}
+                            name={title(account)}
+                            sub={about(account)}
+                            digits={digits(account)}
+                            amount={account.amount}
+                            tone={account.late === undefined ? 'soft' : 'quiet'}
+                            pick={() => edit(account)}
+                          />
+                        ))}
+                      {rows.length > 1 && folded.open && (
+                        <Opened>
+                          {rows.map((account) => (
+                            <Row key={account.id} bare inner name={line(account)} sub={account.held && owned([account])} digits={digits({ ...account, network: null })} amount={account.amount} tone="quiet" pick={() => edit(account)} />
+                          ))}
+                        </Opened>
+                      )}
                     </Fragment>
                   )
                 })}
