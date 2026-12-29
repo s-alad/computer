@@ -2,16 +2,17 @@ import { zValidator } from '@hono/zod-validator'
 import { guard } from '@salad/auth/guard'
 import { open, seal } from '@salad/auth/seal'
 import { account, balance, connection, image, logo, owners } from '@salad/db/finance'
-import { and, db, desc, eq, inArray, isNotNull, isNull, or, sql, within, type SQL, type Tx } from '@salad/db/index'
+import { aliasedTable, and, db, desc, eq, inArray, isNotNull, isNull, or, sql, within, type SQL, type Tx } from '@salad/db/index'
 import { fail, log, logger, requests } from '@salad/log/server'
 import { Hono } from 'hono'
 import type { JwtVariables } from 'hono/jwt'
 import { Plaid, PlaidClient } from 'plaid'
 import { z } from 'zod'
 import { budget, track } from './budget'
+import { match, pictures } from './cards'
 import { crypto, keep, reprice } from './crypto'
 import { record, signed } from './ledger'
-import { fill, images, logos } from './logos'
+import { fill, images, logos, register } from './logos'
 import { lookup } from './lookup'
 import { prices, wallet } from './okx'
 import { settings } from './settings'
@@ -43,6 +44,8 @@ const kind = z
 const named = (timeZone: string) => Intl.DateTimeFormat('en', { timeZone }).resolvedOptions().timeZone
 
 const bundle = sql<string>`coalesce(${connection.institution}, ${account.logo}, ${account.coin}, ${account.id}::text)`
+
+const face = aliasedTable(image, 'face')
 
 const manual = (id: string) => and(eq(account.id, id), isNull(account.connection))
 
@@ -76,9 +79,10 @@ async function store(tx: Tx, owner: string, id: string, { accounts, item, synced
   const amounts = new Map(found.map(({ row, amount }) => [row.plaid, amount]))
   const saved = await tx
     .insert(account)
-    .values(found.map(({ row }) => row))
-    .onConflictDoUpdate({ target: account.plaid, set: { name: sql`excluded.name`, mask: sql`excluded.mask` } })
-    .returning({ id: account.id, plaid: account.plaid })
+    .values(found.map(({ row }) => ({ ...row, card: match(item.institution_name, row.name) })))
+    .onConflictDoUpdate({ target: account.plaid, set: { name: sql`excluded.name`, mask: sql`excluded.mask`, card: sql`coalesce(${account.card}, excluded.card)` } })
+    .returning({ id: account.id, plaid: account.plaid, card: account.card })
+  await register(tx, saved.map(({ card }) => card))
   await record(tx, saved.map((row) => ({ account: row.id, owner, amount: amounts.get(row.plaid!)! })))
 }
 
@@ -148,6 +152,8 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
             cents: account.cents,
             network: account.network,
             image: image.id,
+            card: account.card,
+            face: face.id,
             context: account.context,
             address: connection.address,
             amount: balance.amount,
@@ -158,6 +164,7 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
           .leftJoin(connection, eq(connection.id, account.connection))
           .leftJoin(logo, eq(logo.id, bundle))
           .leftJoin(image, eq(image.source, sql`case when ${logo.id} is null then ${account.logo} else ${logo.site} end`))
+          .leftJoin(face, eq(face.source, account.card))
           .where(or(isNull(account.connection), sql`${account.held} is distinct from 0`))
           .orderBy(balance.account, desc(balance.taken)),
       ),
@@ -279,6 +286,14 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
       if (Object.keys(mine).length) await tx.update(account).set(mine).where(manual(id))
       if (site) await fill(tx, [{ owner, id, site }])
       if (amount !== undefined) await record(tx, [{ account: id, owner, amount: signed(row.type, amount * price) }])
+    })
+    return c.body(null, 204)
+  })
+  .put('/cards/:id', zValidator('param', asset), zValidator('json', z.object({ card: z.enum(pictures).nullable() })), async (c) => {
+    const { card } = c.req.valid('json')
+    await within(c.get('jwtPayload').sub, async (tx) => {
+      await tx.update(account).set({ card }).where(eq(account.id, c.req.valid('param').id))
+      await register(tx, [card])
     })
     return c.body(null, 204)
   })

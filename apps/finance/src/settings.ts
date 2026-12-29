@@ -35,6 +35,7 @@ export const settings = {
     page: 500,
   },
   name: { long: 60 },
+  common: ['the', 'from', 'for', 'exclusively', 'card', 'credit', 'visa', 'mastercard', 'signature', 'rewards', 'cash', 'back'] as string[],
   near: 1.2,
   pie: [3, 5, 7, 7, 7, 5, 3],
   pair: { days: 4, card: 'credit' satisfies Plaid.AccountType },

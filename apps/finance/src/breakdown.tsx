@@ -28,7 +28,7 @@ const about = (account: Account) => {
   return linked(account) ? account.institution && account.name : account.context.split('\n')[0]
 }
 
-const digits = ({ mask, late, network }: Account) => (late ? <Pill tone="warm">{late}</Pill> : mask && <Mask network={network} mask={mask} />)
+const digits = ({ face, mask, late, network }: Account) => (late ? <Pill tone="warm">{late}</Pill> : mask && <Mask bank={face} network={network} mask={mask} />)
 
 const rank = <Item extends { amount: number }>(items: Item[], keys: string[], name: (item: Item) => string, sign = 1) =>
   items.toSorted((a, b) =>

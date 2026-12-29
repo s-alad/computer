@@ -162,6 +162,13 @@
       "when": 1798536192727,
       "tag": "0022_cents",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798537114784,
+      "tag": "0023_card",
+      "breakpoints": true
     }
   ]
 }

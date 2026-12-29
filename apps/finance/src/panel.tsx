@@ -10,6 +10,7 @@ import * as stylex from '@stylexjs/stylex'
 import { useMutation } from '@salad/state/query'
 import { parseResponse } from 'hono/client'
 import { useState } from 'react'
+import { useCard } from './card'
 import { api, useEdit, useSave } from './client'
 import { Address, Cents, Coins, Crypto, Held } from './coins'
 import { Form, Remove, Stack, Total, Value, Way, type Counted } from './form'
@@ -34,6 +35,8 @@ export type Asset = {
   bundle: string
   site: string | null
   image: string | null
+  card: string | null
+  face: string | null
   coin: string | null
   ticker: string | null
   held: string | null
@@ -233,14 +236,16 @@ function Edit({ asset, close }: { asset: Asset; close: () => void }) {
 
 function Bank({ asset, close }: { asset: Asset; close: () => void }) {
   const logo = useLogo({ ...asset, id: asset.bundle })
+  const card = useCard(asset)
   const remove = useSave(() => parseResponse(api.assets[':id'].$delete({ param: { id: asset.id } })), close)
-  if (logo.search) return logo.search
+  if (logo.search || card.search) return logo.search || card.search
 
   return (
     <>
       <Heading title={asset.name} />
       <Stack>
         {logo.field}
+        {asset.type === settings.pair.card && card.field}
         <Total amount={asset.amount} />
         <Remove pick={() => remove.mutate()} busy={remove.isPending} />
       </Stack>

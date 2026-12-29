@@ -40,6 +40,7 @@ export const account = finance.table(
     cents: numeric('cents'),
     network: text('network'),
     logo: text('logo'),
+    card: text('card'),
     context: text('context').notNull().default(''),
   },
   (table) => [unique().on(table.connection, table.coin), own()],

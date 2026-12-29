@@ -57,11 +57,11 @@ export function Search<Found>({
   )
 }
 
-const Logo = ({ picture }: { picture: string | null | undefined }) => picture && <img src={picture} alt="" {...stylex.props(styles.logo)} />
+const Logo = ({ picture }: { picture: string | null | undefined }) => picture && <img loading="lazy" src={picture} alt="" {...stylex.props(styles.logo)} />
 
-export const Result = ({ site, name, label, pick }: { site?: string; name: string; label?: string; pick: () => void }) => (
+export const Result = ({ site, picture = site && branded(site), name, label, pick }: { site?: string; picture?: string | undefined; name: string; label?: string; pick: () => void }) => (
   <button onClick={pick} {...stylex.props(text.name, tones.ink, looks.plain, looks.inline, styles.result)}>
-    <Logo picture={site && branded(site)} />
+    <Logo picture={picture} />
     <span {...stylex.props(looks.clip, styles.grow)}>{name}</span>
     <span {...stylex.props(text.label, tones.quiet, looks.clip)}>{label}</span>
   </button>
@@ -140,6 +140,7 @@ const styles = stylex.create({
     flexShrink: 0,
     width: heights.small,
     height: heights.small,
+    objectFit: 'contain',
   },
   grow: {
     flexGrow: 1,
