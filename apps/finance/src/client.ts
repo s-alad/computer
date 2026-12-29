@@ -49,7 +49,7 @@ export const useTargets = () =>
     return { since, targets: targets.map((row) => ({ ...row, amount: Number(row.amount) })) }
   })
 
-export const useCategories = () => useStored('categories', () => parseResponse(api.categories.$get()))
+export const useCategories = () => useStored('charges', () => parseResponse(api.categories.$get()), 'categories')
 
 export function useSave<Input = void>(mutationFn: (input: Input) => Promise<unknown>, close: () => void, name = 'accounts') {
   const queries = useQueryClient()

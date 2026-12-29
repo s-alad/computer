@@ -3,6 +3,7 @@ import { dues } from './dates'
 import { settings } from './settings'
 
 export type Charge = NonNullable<ReturnType<typeof useCharges>['data']>[number]
+export type Sort = Pick<Charge, 'category' | 'kind'>
 export type Stream = NonNullable<ReturnType<typeof useStreams>['data']>[number]
 export type Paid = Pick<Charge, 'day' | 'memo' | 'name' | 'bank' | 'account' | 'mask' | 'amount'> & { pending?: boolean }
 

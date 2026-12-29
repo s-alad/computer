@@ -8,8 +8,8 @@ import { parseResponse } from 'hono/client'
 import { useState, type ReactNode } from 'react'
 import { api, useCharges, useEdit, useTargets } from './client'
 import { monthly, move, short, today } from './dates'
-import { bunch, label, moved, sentence, sides, sum, type Charge, type Stream } from './flows'
-import { Form, Remove, Stack, Total, Value } from './form'
+import { bunch, label, moved, sentence, sides, sum, type Charge, type Sort, type Stream } from './flows'
+import { Form, Picked, Remove, Result, Search, Stack, Total, Value } from './form'
 import { Entry, Group, Mask, Section } from './list'
 import { useLogo } from './logo'
 import { money } from './money'
@@ -21,7 +21,7 @@ const Name = ({ value, hint, save }: { value: string | null; hint: string; save:
   </Field>
 )
 
-type Edit = { category?: string | null; counted?: boolean | null; label?: string }
+type Edit = { category?: string | null; kind?: string | null; counted?: boolean | null; label?: string }
 
 export function Rule({
   rows,
@@ -34,12 +34,13 @@ export function Rule({
 }: {
   rows: Charge[]
   heading: string
-  categories: string[]
+  categories: Sort[]
   title?: string
   back?: (() => void) | undefined
   show?: (id: string) => void
   children?: ReactNode
 }) {
+  const [picking, setPicking] = useState(false)
   const first = rows[0]!
   const ids = rows.map(({ id }) => id)
   const whole = show !== undefined
@@ -58,7 +59,7 @@ export function Rule({
   })
   if (logo.search) return logo.search
 
-  const save = (rule: Edit, old: (row: Charge) => Edit) => {
+  const save = (rule: Edit, old = ({ own, rule }: Charge): Edit => (ruled && rule) || own) => {
     if (ruled) {
       const put = (rule: Edit) => () => parseResponse(api.merchants.$put({ json: { id: first.merchant, ...rule } }))
       return edit(put(rule), put(old(first)))
@@ -74,6 +75,19 @@ export function Rule({
     return edit(() => put(ids, rule), undo)
   }
 
+  if (picking)
+    return (
+      <Kinds
+        category={first.category}
+        kinds={categories.filter(({ category }) => category === first.category).map(({ kind }) => kind)}
+        back={() => setPicking(false)}
+        pick={(kind) => {
+          setPicking(false)
+          save({ category: first.category, kind })
+        }}
+      />
+    )
+
   return (
     <>
       <Heading title={title ?? first.name} back={back} />
@@ -83,15 +97,16 @@ export function Rule({
         <Field label="Category">
           <Select
             value={first.category}
-            onChange={({ target: { value: category } }) => save({ category, counted: !moved(category) }, ({ own, category, counted }) => (ruled ? { category, counted } : own))}
+            onChange={({ target: { value: category } }) => save({ category, kind: null, counted: !moved(category) })}
           >
-            {[...new Set([first.category, ...categories, settings.income])].map((name) => (
+            {[...new Set([first.category, ...categories.map(({ category }) => category), settings.income])].map((name) => (
               <option key={name} value={name}>
                 {sentence(name)}
               </option>
             ))}
           </Select>
         </Field>
+        <Picked label="Kind" name={sentence(first.kind)} open={() => setPicking(true)} />
         <Fields label="Counts as">
           <Choice
             label="Counts as"
@@ -100,7 +115,7 @@ export function Rule({
               { key: 'false', label: 'Not counted' },
             ]}
             value={String(first.counted)}
-            change={(key) => save({ counted: key === 'true' }, ({ own, counted }) => ({ counted: ruled ? counted : own.counted }))}
+            change={(key) => save({ counted: key === 'true' })}
           />
         </Fields>
         <Section name={heading} amount={sum(rows)}>
@@ -115,6 +130,24 @@ export function Rule({
     </>
   )
 }
+
+const Kinds = ({ category, kinds, back, pick }: Pick<Sort, 'category'> & { kinds: string[]; back: () => void; pick: (kind: string) => void }) => (
+  <Search
+    title="Kind"
+    scope={category}
+    hint="Find or type a kind"
+    find={async (typed) => {
+      const near = kinds.filter((kind) => label(kind).includes(typed.toUpperCase()))
+      return near.some((kind) => label(kind) === typed.toUpperCase()) ? near : [...near, typed]
+    }}
+    back={back}
+    empty={kinds.map((kind) => (
+      <Result key={kind} name={sentence(kind)} pick={() => pick(kind)} />
+    ))}
+  >
+    {(kind) => <Result key={kind} name={sentence(kind)} label={kinds.includes(kind) ? '' : 'New'} pick={() => pick(kind)} />}
+  </Search>
+)
 
 export function Target({ category, goal, close }: { category: string | undefined; goal: number | undefined; close: () => void }) {
   const first = monthly(today()).from

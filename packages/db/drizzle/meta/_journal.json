@@ -141,6 +141,13 @@
       "when": 1798449684509,
       "tag": "0019_rename",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798514933619,
+      "tag": "0020_kind",
+      "breakpoints": true
     }
   ]
 }

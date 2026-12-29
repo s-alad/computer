@@ -5,11 +5,11 @@ import { looks, text, tones } from '@salad/ui/styles'
 import { colors, heights, lines, space } from '@salad/ui/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { useState, type ReactNode } from 'react'
-import { piles, sum, type Charge } from './flows'
+import { piles, sum, type Charge, type Sort } from './flows'
 import { Entry, Money, Section } from './list'
 import { Rule } from './rules'
 
-const place = ({ group, category, counted }: Charge) => [group, category, counted].join()
+const place = ({ group, category, kind, counted }: Charge) => [group, category, kind, counted].join()
 
 export function Manage({
   rows,
@@ -20,7 +20,7 @@ export function Manage({
 }: {
   rows: Charge[]
   heading: string
-  categories: string[]
+  categories: Sort[]
   back: (ids: string[]) => void
   close: () => void
 }) {

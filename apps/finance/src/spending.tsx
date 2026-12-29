@@ -11,7 +11,7 @@ import { useState } from 'react'
 import { useCategories, useCharges, useStreams, useTargets } from './client'
 import { days, monthly, short, slots, titled, weekday } from './dates'
 import { bills, bunch, each, label, running, sides, sum, type Charge } from './flows'
-import { Bar, Group, List, Mask, Money, Pending, Row, Section, Track } from './list'
+import { Bar, Group, List, Mask, Money, Nest, Pending, Row, Section, Subgroup, Track } from './list'
 import { Manage } from './manage'
 import { money } from './money'
 import { Flows } from './picture'
@@ -243,10 +243,15 @@ function Ledger({
   focus: (key: string) => void
   show: (kind: 'merchant' | 'charge', ids: string[]) => void
 }) {
+  const fold = (key: string, usual: boolean) => {
+    const open = opened(key, usual)
+    return { open, pick: () => flip(key, open) }
+  }
   const shops = (kind: Kind, found: Charge[]) =>
     bunch(found, (row) => row.group).map(({ key, rows: [first, ...more], amount }) => (
       <Row
         key={key}
+        flush={view === Category}
         image={[first, ...more].find((row) => row?.image)?.image}
         name={first!.name}
         sub={more.length ? <Pill>{more.length + 1} {kind.word}</Pill> : <span {...stylex.props(tones.soft)}>{short(first!.day)}</span>}
@@ -258,10 +263,9 @@ function Ledger({
     ))
   const lists = {
     category: (kind: Kind, found: Charge[]) =>
-      bunch(found, (row) => row.category).map(({ key, rows, amount }, index) => {
+      bunch(found, (row) => row.category).map(({ key, rows, amount }, index, { length }) => {
         const top = kind.key === 'out'
         const lit = top && key === category
-        const open = opened(`${kind.key} ${key}`, kind.closed || lit)
         return (
           <Group
             key={key}
@@ -272,10 +276,15 @@ function Ledger({
             share={top && amount > 0 && amount / whole}
             note={top && used(key) !== undefined && <Track share={used(key)!} />}
             on={top && category ? lit : undefined}
-            open={open}
-            pick={() => flip(`${kind.key} ${key}`, open)}
+            {...fold(`${kind.key} ${key}`, kind.closed || lit || length === 1)}
           >
-            {shops(kind, rows)}
+            <Nest>
+              {bunch(rows, (row) => row.kind).map(({ key: name, rows, amount }, _, { length }) => (
+                <Subgroup key={name} name={label(name)} amount={amount} tone={kind.row} {...fold(`${kind.key} ${key} ${name}`, length === 1)}>
+                  {shops(kind, rows)}
+                </Subgroup>
+              ))}
+            </Nest>
           </Group>
         )
       }),
@@ -290,7 +299,7 @@ function Ledger({
                 key={row.id}
                 image={row.image}
                 name={row.name}
-                sub={row.detail && label(row.detail)}
+                sub={label(row.kind === settings.uncategorized ? row.category : row.kind)}
                 digits={card(row)}
                 amount={row.amount}
                 tone={row.pending ? 'quiet' : kind.charge}
@@ -306,22 +315,18 @@ function Ledger({
       {parts.filter(({ amount }) => amount > 0).length > 1 && (
         <Bar parts={parts.map(({ key, amount }, fill) => ({ key, label: label(key), size: amount, fill, faded: Boolean(category) && key !== category }))} pick={focus} />
       )}
-      {kinds.map((kind) => {
-        const open = opened(kind.key, !kind.closed)
-        return (
-          <Section
-            key={kind.key}
-            name={kind.name}
-            amount={sums[kind.key]}
-            tone={kind.closed ? 'quiet' : 'ink'}
-            dim={Boolean(category) && kind.key !== 'out'}
-            open={open}
-            pick={() => flip(kind.key, open)}
-          >
-            {lists[view](kind, rows[kind.key])}
-          </Section>
-        )
-      })}
+      {kinds.map((kind) => (
+        <Section
+          key={kind.key}
+          name={kind.name}
+          amount={sums[kind.key]}
+          tone={kind.closed ? 'quiet' : 'ink'}
+          dim={Boolean(category) && kind.key !== 'out'}
+          {...fold(kind.key, !kind.closed)}
+        >
+          {lists[view](kind, rows[kind.key])}
+        </Section>
+      ))}
     </List>
   )
 }

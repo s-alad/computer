@@ -138,6 +138,21 @@ export function Group({
   )
 }
 
+export const Nest = ({ children }: { children: ReactNode }) => <div {...stylex.props(styles.inset, styles.nest, styles.outer)}>{children}</div>
+
+export const Subgroup = ({ name, amount, tone, open, pick, children }: { name: string; amount: number; tone: Tone; open: boolean; pick: Pick; children: ReactNode }) => (
+  <>
+    <Line pick={pick} style={[styles.group, tones[tone]]}>
+      <span {...stylex.props(text.label, looks.clip, styles.grow)}>{name}</span>
+      <span {...stylex.props(text.figure)}>
+        <Money amount={amount} />
+      </span>
+      <Caret open={open} style={styles.hang} />
+    </Line>
+    {open && <div {...stylex.props(styles.inset, styles.nest, styles.inner)}>{children}</div>}
+  </>
+)
+
 export function Row({
   image,
   name,
@@ -146,6 +161,7 @@ export function Row({
   amount,
   tone = 'soft',
   bare,
+  flush,
   open,
   pick,
 }: {
@@ -156,13 +172,14 @@ export function Row({
   amount: number
   tone?: Tone
   bare?: boolean
+  flush?: boolean
   open?: boolean | undefined
   pick?: Pick
 }) {
   const picture = image && saved(image)
 
   return (
-    <Line pick={pick} style={[styles.account, bare ? styles.bare : styles.deep]}>
+    <Line pick={pick} style={[styles.account, bare ? styles.bare : !flush && styles.deep]}>
       {!bare && (
         <span {...stylex.props(text.note, tones.soft, styles.badge)}>
           {picture ? <img {...stylex.props(styles.logo(picture))} src={picture} alt="" /> : name.slice(0, 2)}
@@ -285,6 +302,20 @@ const styles = stylex.create({
   alone: { paddingTop: space.small },
   under: { paddingInlineEnd: `calc(${space.medium} + ${icons.small})` },
   hang: { marginInlineEnd: `calc(-1 * (${space.medium} + ${icons.small}))` },
+  nest: {
+    paddingBlock: space.tiny,
+    paddingInlineStart: space.medium,
+    marginInlineEnd: { default: `calc(-1 * (${space.large} + ${space.medium} + ${icons.small}))`, [screens.phone]: `calc(-1 * (2 * ${space.medium} + ${icons.small}))` },
+    backgroundColor: colors.sheet,
+  },
+  outer: {
+    marginInlineStart: space.medium,
+    marginBottom: `calc(-1 * ${space.small})`,
+  },
+  inner: {
+    marginInlineStart: { default: 0, [screens.phone]: `calc(-1 * ${space.medium})` },
+    paddingBottom: space.small,
+  },
   row: {
     display: 'flex',
     alignItems: 'center',

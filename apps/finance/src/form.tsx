@@ -14,6 +14,7 @@ import { settings } from './settings'
 
 export function Search<Found>({
   title,
+  scope,
   hint,
   find,
   back,
@@ -21,6 +22,7 @@ export function Search<Found>({
   children,
 }: {
   title: string
+  scope?: string
   hint: string
   find: (text: string) => Promise<Found[]>
   back: () => void
@@ -30,7 +32,7 @@ export function Search<Found>({
   const [typed, setTyped] = useState('')
   const query = typed.trim()
   const found = useQuery({
-    queryKey: [title, query],
+    queryKey: [title, scope, query],
     queryFn: async ({ signal }) => {
       await new Promise((resolve) => setTimeout(resolve, settings.pause))
       signal.throwIfAborted()
