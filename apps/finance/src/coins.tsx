@@ -122,6 +122,12 @@ export const Held = ({ ticker, ...props }: Counted & { ticker: string | null | u
   </Field>
 )
 
+export const Cents = (props: Counted) => (
+  <Field label="Cents per point">
+    <Count format={fraction} {...props} />
+  </Field>
+)
+
 export const Coins = ({ coins }: { coins: Pick<Asset, 'id' | 'name' | 'ticker' | 'held' | 'network' | 'amount'>[] }) => (
   <Section name="Coins" amount={sum(coins)}>
     <Group>

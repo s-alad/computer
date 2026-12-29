@@ -37,6 +37,7 @@ export const account = finance.table(
     coin: text('coin'),
     ticker: text('ticker'),
     held: numeric('held'),
+    cents: numeric('cents'),
     network: text('network'),
     logo: text('logo'),
     context: text('context').notNull().default(''),

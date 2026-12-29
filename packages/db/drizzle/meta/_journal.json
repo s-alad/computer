@@ -155,6 +155,13 @@
       "when": 1798521343094,
       "tag": "0021_pair",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798536192727,
+      "tag": "0022_cents",
+      "breakpoints": true
     }
   ]
 }

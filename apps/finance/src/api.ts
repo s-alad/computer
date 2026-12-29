@@ -28,7 +28,9 @@ const asset = z.object({ id: z.uuid() })
 
 const words = z.object({ name: z.string().trim().min(1), context: z.string().trim() })
 
-const thing = words.extend({ site: z.hostname().nullable() })
+const count = z.coerce.number().nonnegative()
+
+const thing = words.extend({ site: z.hostname().nullable(), amount: count, cents: count.optional() })
 
 const kind = z
   .string()
@@ -143,6 +145,7 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
             ticker: account.ticker,
             coin: account.coin,
             held: account.held,
+            cents: account.cents,
             network: account.network,
             image: image.id,
             context: account.context,
@@ -245,27 +248,34 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
   })
   .post(
     '/assets',
-    zValidator('json', thing.extend({ type: kind, amount: z.coerce.number().positive() })),
+    zValidator('json', thing.extend({ type: kind })),
     async (c) => {
       const owner = c.get('jwtPayload').sub
-      const { amount, site, ...row } = c.req.valid('json')
+      const { amount, cents, site, ...row } = c.req.valid('json')
       await within(owner, async (tx) => {
-        const [added] = await tx.insert(account).values({ owner, ...row }).returning({ id: account.id })
+        const [added] = await tx
+          .insert(account)
+          .values({ owner, ...row, ...(cents !== undefined && { ticker: row.type, held: String(amount), cents: String(cents) }) })
+          .returning({ id: account.id })
         if (site) await fill(tx, [{ owner, id: added!.id, site }])
-        await record(tx, [{ account: added!.id, owner, amount: signed(row.type, amount) }])
+        await record(tx, [{ account: added!.id, owner, amount: signed(row.type, (amount * (cents ?? 100)) / 100) }])
       })
       return c.body(null, 204)
     },
   )
-  .put('/assets/:id', zValidator('param', asset), zValidator('json', thing.extend({ amount: z.coerce.number().nonnegative() }).partial()), async (c) => {
+  .put('/assets/:id', zValidator('param', asset), zValidator('json', thing.partial()), async (c) => {
     const owner = c.get('jwtPayload').sub
     const { id } = c.req.valid('param')
-    const { amount, site, ...text } = c.req.valid('json')
-    const [row] = await within(owner, (tx) => tx.select({ type: account.type, coin: account.coin }).from(account).where(manual(id)))
-    const price = row?.coin && amount !== undefined ? (await prices([row.coin])).get(row.coin) : 1
-    if (!row || !price) return c.notFound()
+    const { amount, cents, site, ...text } = c.req.valid('json')
+    const [row] = await within(owner, (tx) => tx.select({ type: account.type, coin: account.coin, cents: account.cents }).from(account).where(manual(id)))
+    const price = row?.coin && amount !== undefined ? (await prices([row.coin])).get(row.coin) : Number(cents ?? row?.cents ?? 100) / 100
+    if (!row || price === undefined) return c.notFound()
     await within(owner, async (tx) => {
-      const mine = { ...text, ...(row.coin && amount !== undefined && { held: String(amount) }) }
+      const mine = {
+        ...text,
+        ...((row.coin || row.cents) && amount !== undefined && { held: String(amount) }),
+        ...(cents !== undefined && { cents: String(cents) }),
+      }
       if (Object.keys(mine).length) await tx.update(account).set(mine).where(manual(id))
       if (site) await fill(tx, [{ owner, id, site }])
       if (amount !== undefined) await record(tx, [{ account: id, owner, amount: signed(row.type, amount * price) }])

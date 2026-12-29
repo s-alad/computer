@@ -1,0 +1,1 @@
+ALTER TABLE "finance"."account" ADD COLUMN "cents" numeric;

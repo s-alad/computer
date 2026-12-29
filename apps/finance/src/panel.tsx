@@ -9,7 +9,7 @@ import { useMutation } from '@salad/state/query'
 import { parseResponse } from 'hono/client'
 import { useState } from 'react'
 import { api, useEdit, useSave } from './client'
-import { Address, Coins, Crypto, Held } from './coins'
+import { Address, Cents, Coins, Crypto, Held } from './coins'
 import { Form, Remove, Stack, Total, Value, Way, type Counted } from './form'
 import { useLogo } from './logo'
 import { settings } from './settings'
@@ -30,8 +30,10 @@ export type Asset = {
   bundle: string
   site: string | null
   image: string | null
+  coin: string | null
   ticker: string | null
   held: string | null
+  cents: string | null
   network: string | null
   amount: number
 }
@@ -81,7 +83,9 @@ function Manual({ assets, back, close }: { assets: Asset[]; back: () => void; cl
   const [context, setContext] = useState('')
   const [site, setSite] = useState<string | null>(null)
   const [amount, setAmount] = useState<number | null>(null)
-  const add = useSave(() => parseResponse(api.assets.$post({ json: { name, type: own.trim() || type, context, site, amount } })), close)
+  const [cents, setCents] = useState<number | null>(settings.points.cents)
+  const points = (own.trim().toLowerCase() || type) === settings.points.kind
+  const add = useSave(() => parseResponse(api.assets.$post({ json: { name, type: own.trim() || type, context, site, amount, cents: points ? cents : undefined } })), close)
   const added = [...new Set(assets.map(({ type }) => type))].filter((type) => !settings.kinds[type]).toSorted().map((type) => ({ key: type, label: type }))
 
   return (
@@ -112,19 +116,29 @@ function Manual({ assets, back, close }: { assets: Asset[]; back: () => void; cl
           />
         </div>
       </Fields>
-      <Field label="Context">
-        <Area value={context} onChange={(event) => setContext(event.target.value)} />
-      </Field>
-      <Price
-        name={name}
-        context={context}
-        amount={amount}
-        change={setAmount}
-        found={(amount, site) => {
-          setAmount(amount)
-          setSite(site)
-        }}
-      />
+      {points ? (
+        <>
+          <Held ticker={settings.points.kind} amount={amount} change={setAmount} />
+          <Cents amount={cents} change={setCents} />
+          <Total amount={((amount ?? 0) * (cents ?? 0)) / 100} />
+        </>
+      ) : (
+        <>
+          <Field label="Context">
+            <Area value={context} onChange={(event) => setContext(event.target.value)} />
+          </Field>
+          <Price
+            name={name}
+            context={context}
+            amount={amount}
+            change={setAmount}
+            found={(amount, site) => {
+              setAmount(amount)
+              setSite(site)
+            }}
+          />
+        </>
+      )}
       <Button type="submit" disabled={add.isPending}>
         Add
       </Button>
@@ -187,12 +201,14 @@ function Edit({ asset, close }: { asset: Asset; close: () => void }) {
     <>
       <Heading title={asset.name} />
       <Stack>
+        {!asset.coin && (
+          <Field label="Name">
+            <TextEdit value={asset.name} save={(name) => write({ name }, { name: asset.name })} />
+          </Field>
+        )}
+        {logo.field}
         {asset.held === null ? (
           <>
-            <Field label="Name">
-              <TextEdit value={asset.name} save={(name) => write({ name }, { name: asset.name })} />
-            </Field>
-            {logo.field}
             <Field label="Context">
               <TextEdit tall optional value={asset.context} save={(context) => write({ context }, { context: asset.context })} />
             </Field>
@@ -200,8 +216,8 @@ function Edit({ asset, close }: { asset: Asset; close: () => void }) {
           </>
         ) : (
           <>
-            {logo.field}
             <Held ticker={asset.ticker} amount={amount} save={value} />
+            {asset.cents !== null && <Cents amount={Number(asset.cents)} save={(cents) => edit(put({ amount, cents }), put({ amount, cents: asset.cents }))} />}
             <Total amount={asset.amount} />
           </>
         )}

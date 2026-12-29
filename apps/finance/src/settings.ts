@@ -21,9 +21,11 @@ export const settings = {
     brokerage: { label: 'Investments', owed: false },
     other: { label: 'Other', owed: false },
     payroll: { label: 'Other', owed: false },
+    points: { label: 'Points', owed: false },
     credit: { label: 'Cards', owed: true },
     loan: { label: 'Loans', owed: true },
-  } satisfies Record<Plaid.AccountType, Kind> as Record<string, Kind>,
+  } satisfies Record<Plaid.AccountType | 'points', Kind> as Record<string, Kind>,
+  points: { kind: 'points', cents: 1 },
   plaid: {
     language: 'en',
     countries: ['US'],
