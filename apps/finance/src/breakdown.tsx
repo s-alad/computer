@@ -1,6 +1,6 @@
 import { Pill } from '@salad/ui/pill'
-import { useState } from 'react'
-import { Bar, Group, List, Mask, Member, Row, Section } from './list'
+import { Fragment, useState } from 'react'
+import { Bar, Group, List, Mask, Row, Section } from './list'
 import { quantity } from './money'
 import type { Asset } from './panel'
 import { settings } from './settings'
@@ -8,7 +8,6 @@ import { settings } from './settings'
 type Account = Asset & {
   institution: string | null
   mask: string | null
-  network: string | null
   late: string | undefined
 }
 
@@ -22,17 +21,14 @@ const linked = ({ connection, address }: Account) => connection && !address
 
 const owned = (coins: Account[]) => `${quantity.format(coins.reduce((total, { held }) => total + Number(held), 0))} ${coins[0]?.ticker}`
 
-const line = (account: Account) => (account.held ? (account.network ?? owned([account])) : account.name)
+const line = ({ network, name }: Account) => network ?? name
 
 const about = (account: Account) => {
   if (account.held) return owned([account])
   return linked(account) ? account.institution && account.name : account.context.split('\n')[0]
 }
 
-const digits = ({ mask, late, network }: Account) => {
-  if (late) return <Pill tone="warm">{late}</Pill>
-  return mask ? <Mask mask={mask} /> : network && <Pill>{network}</Pill>
-}
+const digits = ({ mask, late, network }: Account) => (late ? <Pill tone="warm">{late}</Pill> : mask && <Mask network={network} mask={mask} />)
 
 const rank = <Item extends { amount: number }>(items: Item[], keys: string[], name: (item: Item) => string, sign = 1) =>
   items.toSorted((a, b) =>
@@ -136,9 +132,9 @@ export function Breakdown({
                 {banks.map(({ name, rows, amount }) => {
                   const folded = fold(`${type} ${name}`, false)
                   return (
-                    <div key={rows[0]?.id}>
+                    <Fragment key={rows[0]?.id}>
                       {rows.length > 1 && (
-                        <Row image={rows[0]?.image} name={name} sub={rows[0]?.held ? owned(rows) : <Pill>{rows.length} accounts</Pill>} amount={amount} {...folded} />
+                        <Row image={rows[0]?.image} name={name} sub={rows[0]?.held ? owned(rows) : rows.map(({ name }) => name).join(', ')} digits={<Pill>{rows.length} {rows[0]?.held ? 'places' : 'accounts'}</Pill>} amount={amount} {...folded} />
                       )}
                       {(rows.length === 1 || folded.open) &&
                         rows.map((account) =>
@@ -154,10 +150,10 @@ export function Breakdown({
                               pick={() => edit(account)}
                             />
                           ) : (
-                            <Member key={account.id} name={line(account)} digits={!account.network && digits(account)} amount={account.amount} indent pick={() => edit(account)} />
+                            <Row key={account.id} inner name={line(account)} sub={account.held && owned([account])} digits={digits({ ...account, network: null })} amount={account.amount} tone="quiet" pick={() => edit(account)} />
                           ),
                         )}
-                    </div>
+                    </Fragment>
                   )
                 })}
               </Group>

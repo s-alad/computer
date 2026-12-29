@@ -32,6 +32,7 @@ export type Asset = {
   image: string | null
   ticker: string | null
   held: string | null
+  network: string | null
   amount: number
 }
 
@@ -239,7 +240,6 @@ function Wallet({ asset, coins, close }: { asset: Asset; coins: Asset[]; close: 
         <Address readOnly value={asset.address ?? ''} />
         {logo.field}
         <Coins coins={coins} />
-        <Total amount={coins.reduce((total, { amount }) => total + amount, 0)} />
         <Remove pick={() => remove.mutate()} busy={remove.isPending} />
       </Stack>
     </>

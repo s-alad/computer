@@ -254,8 +254,8 @@ function Ledger({
         flush={view === Category}
         image={[first, ...more].find((row) => row?.image)?.image}
         name={first!.name}
-        sub={more.length ? <Pill>{more.length + 1} {kind.word}</Pill> : <span {...stylex.props(tones.soft)}>{short(first!.day)}</span>}
-        digits={!more.length && card(first!)}
+        sub={<span {...stylex.props(tones.soft)}>{short(first!.day)}</span>}
+        digits={more.length ? <Pill>{more.length + 1} {kind.word}</Pill> : card(first!)}
         amount={amount}
         tone={!more.length && first!.pending ? 'quiet' : kind.row}
         pick={() => show('merchant', [first!, ...more].map(({ id }) => id))}
@@ -288,12 +288,12 @@ function Ledger({
           </Group>
         )
       }),
-    merchant: (kind: Kind, found: Charge[]) => <Group inset>{shops(kind, found)}</Group>,
+    merchant: (kind: Kind, found: Charge[]) => <Group>{shops(kind, found)}</Group>,
     day: (kind: Kind, found: Charge[]) =>
       bunch(found, (row) => row.day)
         .toSorted((a, b) => b.key.localeCompare(a.key))
         .map(({ key, rows, amount }) => (
-          <Group key={key} inset name={`${weekday(key)} ${short(key)}`} amount={amount}>
+          <Group key={key} name={`${weekday(key)} ${short(key)}`} amount={amount}>
             {rows.map((row) => (
               <Row
                 key={row.id}

@@ -1,15 +1,19 @@
 import { Button } from '@salad/ui/button'
 import { Choice } from '@salad/ui/choice'
 import { Field, Input, Note } from '@salad/ui/field'
-import { looks, text, tones } from '@salad/ui/styles'
-import { heights, letters, screens, space } from '@salad/ui/tokens.stylex'
+import { Pill } from '@salad/ui/pill'
+import { text, tones } from '@salad/ui/styles'
+import { letters, screens } from '@salad/ui/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { useQuery } from '@salad/state/query'
 import { parseResponse, type InferResponseType } from 'hono/client'
 import { useState, type ComponentProps, type ReactNode } from 'react'
 import { api, useSave } from './client'
+import { sum } from './flows'
 import { Count, Form, Picked, Result, Search, Total, type Counted } from './form'
-import { fraction, money, quantity } from './money'
+import { Group, Row, Section } from './list'
+import { fraction, quantity } from './money'
+import type { Asset } from './panel'
 import { settings } from './settings'
 
 const { notes, okx } = settings
@@ -59,10 +63,7 @@ function Wallet({ back, close, children }: Step) {
         onChange={(event) => setAddress(event.target.value.trim())}
       />
       {found.data && found.data.length > 0 && (
-        <>
-          <Coins coins={found.data.map((coin) => ({ ...coin, id: coin.coin }))} />
-          <Total amount={found.data.reduce((total, { amount }) => total + amount, 0)} />
-        </>
+        <Coins coins={found.data.map((coin) => ({ ...coin, id: coin.coin }))} />
       )}
       <Note>{note()}</Note>
       <Button type="submit" disabled={add.isPending || !found.data?.length}>
@@ -121,37 +122,18 @@ export const Held = ({ ticker, ...props }: Counted & { ticker: string | null | u
   </Field>
 )
 
-export const Coins = ({ coins }: { coins: { id: string; name: string; ticker: string | null; held: string | null; amount: number }[] }) => (
-  <div>
-    {coins
-      .toSorted((a, b) => b.amount - a.amount)
-      .map(({ id, name, ticker, held, amount }) => (
-        <div key={id} {...stylex.props(styles.coin)}>
-          <span {...stylex.props(styles.lines)}>
-            <span {...stylex.props(text.name, looks.clip)}>{name}</span>
-            <span {...stylex.props(text.label, tones.quiet, looks.clip)}>
-              {quantity.format(Number(held))} {ticker}
-            </span>
-          </span>
-          <span {...stylex.props(text.figure, tones.soft)}>{money(amount)}</span>
-        </div>
-      ))}
-  </div>
+export const Coins = ({ coins }: { coins: Pick<Asset, 'id' | 'name' | 'ticker' | 'held' | 'network' | 'amount'>[] }) => (
+  <Section name="Coins" amount={sum(coins)}>
+    <Group>
+      {coins
+        .toSorted((a, b) => b.amount - a.amount)
+        .map(({ id, name, ticker, held, network, amount }) => (
+          <Row key={id} bare name={name} sub={`${quantity.format(Number(held))} ${ticker}`} digits={network && <Pill>{network}</Pill>} amount={amount} />
+        ))}
+    </Group>
+  </Section>
 )
 
 const styles = stylex.create({
   address: { fontSize: { default: letters.figure, [screens.phone]: letters.label } },
-  coin: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: space.medium,
-    height: heights.large,
-  },
-  lines: {
-    display: 'grid',
-    gridTemplateColumns: 'minmax(0, 1fr)',
-    flexGrow: 1,
-    minWidth: 0,
-    gap: space.tiny,
-  },
 })

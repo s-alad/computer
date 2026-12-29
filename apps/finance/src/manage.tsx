@@ -94,6 +94,7 @@ export function Manage({
 
 const styles = stylex.create({
   group: {
+    gridColumn: '1 / -1',
     paddingBottom: space.small,
     boxShadow: `inset 0 ${lines.thin} 0 ${colors.band}`,
   },
