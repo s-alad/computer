@@ -7,7 +7,6 @@ import { looks, text, tones } from '@salad/ui/styles'
 import { colors, heights, page, screens, space } from '@salad/ui/tokens.stylex'
 import { use, type ReactNode } from 'react'
 import { useAccounts, useCharges, useFresh, useStreams, useTargets } from './client'
-import { ago } from './dates'
 import { Figure } from './figure'
 import { bills, owed, sides, sum } from './flows'
 import { Money } from './list'
@@ -51,14 +50,11 @@ export function Head({ amount }: { amount: number }) {
 
 export function Side({ bank, children }: { bank: Bank; children: ReactNode }) {
   const fresh = useFresh()
-  const accounts = useAccounts().data ?? []
-  const expired = fresh.data ?? []
-  const read = accounts.flatMap(({ connection, synced }) => (synced && !expired.some((late) => late.connection === connection) ? [Date.parse(synced)] : []))
 
   return (
     <div {...stylex.props(styles.side)}>
       {bank.clash && <p {...stylex.props(text.name, looks.alert, styles.notice)}>{bank.clash} is already connected</p>}
-      {expired.map(({ connection, institution }) => (
+      {fresh.data?.map(({ connection, institution }) => (
         <div key={connection} {...stylex.props(text.name, looks.alert, styles.notice)}>
           <span {...stylex.props(styles.wide)}>{institution} needs you to sign in again</span>
           <Button look="line" small onClick={() => bank.start(connection)} disabled={bank.busy || fresh.isFetching} style={styles.reconnect}>
@@ -67,12 +63,6 @@ export function Side({ bank, children }: { bank: Bank; children: ReactNode }) {
         </div>
       ))}
       {children}
-      {accounts.some(({ connection }) => connection) && (
-        <Button look="bare" onClick={() => fresh.refetch()} disabled={fresh.isFetching} style={[text.label, styles.updated]}>
-          Updated {ago(Math.min(...read))}
-          <Icon name="refresh" small />
-        </Button>
-      )}
     </div>
   )
 }
@@ -189,5 +179,4 @@ const styles = stylex.create({
     borderColor: colors.warm,
     color: colors.warm,
   },
-  updated: { justifySelf: 'start' },
 })
