@@ -9,6 +9,7 @@ Leftovers from finished work. Work in progress stays in its thread.
 ## Finance
 - Upgrade Plaid to Pay as you go (salad)
 - After the upgrade, ask Plaid support to remove the two lost logins (salad)
+- Check whether Plaid has updated Capital One since 27 December, and open a Plaid support ticket if not
 
 ## Next
 - Finance: switching apps
