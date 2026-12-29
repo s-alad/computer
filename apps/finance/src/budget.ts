@@ -7,6 +7,7 @@ import { Hono } from 'hono'
 import type { JwtVariables } from 'hono/jwt'
 import type { Plaid, PlaidClient } from 'plaid'
 import { z } from 'zod'
+import { code } from './flows'
 import { fill, find } from './logos'
 import { settings } from './settings'
 
@@ -28,7 +29,7 @@ const payee = (charge: Plaid.Transaction) => charge.merchant_entity_id ?? charge
 
 const called = sql<string | null>`coalesce(${transaction.label}, (select named.label from ${stream} as named where ${transaction.id} = any(named.charges) and named.label is not null limit 1))`
 
-const detail = sql<string>`replace(substr(${transaction.fine}, length(${transaction.broad}) + 2), 'OTHER_' || ${transaction.broad}, ${settings.uncategorized})`
+const detail = sql<string>`regexp_replace(substr(${transaction.fine}, length(${transaction.broad}) + 2), '^OTHER_.*', ${settings.uncategorized})`
 const category = sql<string>`coalesce(${transaction.category}, ${merchant.category}, ${transaction.broad}, ${settings.uncategorized})`
 const kind = sql<string>`coalesce(case when ${transaction.category} is null then ${merchant.kind} else ${transaction.kind} end, case when ${category} = ${transaction.broad} then ${detail} end, ${settings.uncategorized})`
 
@@ -210,7 +211,7 @@ const rule = z.object({
   kind: named
     .unwrap()
     .min(1)
-    .transform((text) => text.toUpperCase().replaceAll(/\s+/g, '_'))
+    .transform(code)
     .nullish(),
   counted: z.boolean().nullish(),
   label: named,
@@ -328,11 +329,9 @@ export const budget = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
   })
   .get('/categories', async (c) =>
     c.json(
-      await within(c.get('jwtPayload').sub, (tx) => {
-        const seen = tx.selectDistinct({ category, kind }).from(transaction).leftJoin(merchant, eq(merchant.id, transaction.merchant))
-        const sent = tx.selectDistinct({ category: sql<string>`${transaction.broad}`, kind: detail }).from(transaction).where(isNotNull(transaction.broad))
-        return seen.union(sent).orderBy(sql`1, 2`)
-      }),
+      await within(c.get('jwtPayload').sub, (tx) =>
+        tx.selectDistinct({ category, kind }).from(transaction).leftJoin(merchant, eq(merchant.id, transaction.merchant)),
+      ),
     ),
   )
   .get('/streams', async (c) =>

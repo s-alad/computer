@@ -4,6 +4,7 @@ import { saved as done, toast } from '@salad/ui/toast'
 import { DetailedError, hc, parseResponse } from 'hono/client'
 import type { Api } from './api'
 import type { Joined } from './flows'
+import kinds from './kinds.json'
 import { settings } from './settings'
 
 export const { api } = hc<Api>('/', { headers: async () => ({ authorization: `Bearer ${await pass()}` }) })
@@ -50,7 +51,9 @@ export const useTargets = () =>
     return { since, targets: targets.map((row) => ({ ...row, amount: Number(row.amount) })) }
   })
 
-export const useCategories = () => useStored('charges', () => parseResponse(api.categories.$get()), 'categories')
+const known = Object.entries(kinds).flatMap(([category, list]) => list.map((kind) => ({ category, kind })))
+
+export const useCategories = () => useStored('charges', async () => [...known, ...(await parseResponse(api.categories.$get()))], 'categories')
 
 export const answer = (rows: Joined[], linked: boolean | null) => () =>
   parseResponse(api.pairs.$put({ json: { pairs: rows.map(({ id, other }) => ({ source: id, target: other.id })), linked } }))

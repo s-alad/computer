@@ -32,6 +32,8 @@ export const joined = (rows: Charge[], linked: boolean) => rows.filter((row): ro
 
 export const label = (name: string) => name.replaceAll('_', ' ')
 
+export const code = (text: string) => text.toUpperCase().replaceAll('&', ' AND ').replaceAll(/[\s-]+/g, '_')
+
 export const moved = (category: string) => settings.uncounted.categories.some((name) => name === category)
 
 export function piles(rows: Charge[]) {

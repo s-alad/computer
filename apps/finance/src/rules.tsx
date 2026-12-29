@@ -8,7 +8,7 @@ import { parseResponse } from 'hono/client'
 import { useState, type ReactNode } from 'react'
 import { answer, api, useCharges, useEdit, useTargets } from './client'
 import { monthly, move, short, today } from './dates'
-import { bunch, label, moved, sentence, sides, sum, type Charge, type Joined, type Sort, type Stream } from './flows'
+import { bunch, code, label, moved, sentence, sides, sum, type Charge, type Joined, type Sort, type Stream } from './flows'
 import { Form, Picked, Remove, Result, Search, Stack, Total, Value } from './form'
 import { Entry, Group, Mask, Pair, Section } from './list'
 import { useLogo } from './logo'
@@ -79,7 +79,7 @@ export function Rule({
     return (
       <Kinds
         category={first.category}
-        kinds={categories.filter(({ category }) => category === first.category).map(({ kind }) => kind)}
+        kinds={[...new Set(categories.filter(({ category }) => category === first.category).map(({ kind }) => kind))].toSorted()}
         back={() => setPicking(false)}
         pick={(kind) => {
           setPicking(false)
@@ -99,7 +99,7 @@ export function Rule({
             value={first.category}
             onChange={({ target: { value: category } }) => save({ category, kind: null, counted: !moved(category) })}
           >
-            {[...new Set([first.category, ...categories.map(({ category }) => category), settings.income])].map((name) => (
+            {[...new Set([first.category, ...categories.map(({ category }) => category)])].map((name) => (
               <option key={name} value={name}>
                 {sentence(name)}
               </option>
@@ -137,8 +137,8 @@ const Kinds = ({ category, kinds, back, pick }: Pick<Sort, 'category'> & { kinds
     scope={category}
     hint="Find or type a kind"
     find={async (typed) => {
-      const near = kinds.filter((kind) => label(kind).includes(typed.toUpperCase()))
-      return near.some((kind) => label(kind) === typed.toUpperCase()) ? near : [...near, typed]
+      const near = kinds.filter((kind) => kind.includes(code(typed)))
+      return near.includes(code(typed)) ? near : [...near, typed]
     }}
     back={back}
     empty={kinds.map((kind) => (
