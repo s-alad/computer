@@ -245,12 +245,14 @@ export const Entry = ({ row: { day, memo, name, bank, account, mask, amount, pen
 )
 
 export function Pair({ rows, worded, pick }: { rows: Joined[]; worded?: boolean; pick?: Pick }) {
-  const [first] = rows
+  const { other, ...first } = rows[0]!
+  const mine = { ...first, memo: first.memo ?? first.name }
   const amount = sum(rows)
+  const [from, to] = first.came ? [other, mine] : [mine, other]
 
   return (
     <div {...stylex.props(styles.columns, styles.joined)}>
-      {[{ ...first!, amount: -amount }, { ...first!.other, amount }].map(({ id, bank, account, mask, day, memo, amount }, side) => (
+      {[{ ...from, amount: -amount }, { ...to, amount }].map(({ id, bank, account, mask, day, memo, amount }, side) => (
         <div key={id} {...stylex.props(styles.columns, side === 0 && styles.trail)}>
           <Row
             flush
@@ -258,7 +260,7 @@ export function Pair({ rows, worded, pick }: { rows: Joined[]; worded?: boolean;
             name={account}
             sub={
               <>
-                <span {...stylex.props(tones.soft)}>{short(day)}</span> {worded && memo}
+                <span {...stylex.props(tones.soft)}>{day ? short(day) : 'Picked by you'}</span> {worded && memo}
               </>
             }
             digits={rows.length > 1 ? <Pill>{rows.length} charges</Pill> : mask && <Mask mask={mask} />}

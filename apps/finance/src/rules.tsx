@@ -6,7 +6,7 @@ import { Field, Fields, Select, TextEdit } from '@salad/ui/field'
 import { Pill } from '@salad/ui/pill'
 import { parseResponse } from 'hono/client'
 import { useState, type ReactNode } from 'react'
-import { answer, api, useCharges, useEdit, useTargets } from './client'
+import { answer, api, partner, useCharges, useEdit, useTargets } from './client'
 import { monthly, move, short, today } from './dates'
 import { bunch, code, label, moved, sentence, sides, sum, type Charge, type Joined, type Sort, type Stream } from './flows'
 import { Form, Picked, Remove, Result, Search, Stack, Total, Value } from './form'
@@ -192,12 +192,13 @@ export function Linked({ rows, heading, close }: { rows: Joined[]; heading: stri
   const alone = shown.length === 1
   const unlink = () => {
     close()
-    return edit(answer(shown, null), answer(shown, true))
+    const { day, id } = shown[0]!.other
+    return day ? edit(answer(shown, null), answer(shown, true)) : edit(partner(shown, null), partner(shown, id))
   }
 
   return (
     <>
-      <Heading title={`To ${rows[0]?.other.account ?? ''}`} back={picked ? () => setPicked(undefined) : undefined} />
+      <Heading title={`${rows[0]?.came ? 'From' : 'To'} ${rows[0]?.other.account ?? ''}`} back={picked ? () => setPicked(undefined) : undefined} />
       <Stack>
         <Section name={heading} amount={sum(shown)}>
           {shown.map((row) => (

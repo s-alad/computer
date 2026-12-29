@@ -38,7 +38,7 @@ export function useHistory() {
 }
 
 export const useCharges = (from: string, to: string) =>
-  useStored('charges', async () => (await parseResponse(api.charges.$get({ query: { from, to } }))).map((row) => ({ ...row, amount: Number(row.amount) })), from, to)
+  useStored('charges', async () => (await parseResponse(api.charges.$get({ query: { from, to } }))).map((row) => ({ ...row, amount: Number(row.amount), came: Number(row.amount) < 0 })), from, to)
 
 export const useStreams = () =>
   useStored('streams', async () =>
@@ -57,6 +57,8 @@ export const useCategories = () => useStored('charges', async () => [...known, .
 
 export const answer = (rows: Joined[], linked: boolean | null) => () =>
   parseResponse(api.pairs.$put({ json: { pairs: rows.map(({ id, other }) => ({ source: id, target: other.id })), linked } }))
+
+export const partner = (rows: Pick<Joined, 'id'>[], other: string | null) => () => parseResponse(api.charges.$put({ json: { of: rows.map(({ id }) => id), other } }))
 
 export function useSave<Input = void>(mutationFn: (input: Input) => Promise<unknown>, close: () => void, name = 'accounts') {
   const queries = useQueryClient()

@@ -1,7 +1,7 @@
 import { zValidator } from '@hono/zod-validator'
 import { open } from '@salad/auth/seal'
 import { account, connection, image, logo, merchant, pair, stream, target, transaction } from '@salad/db/finance'
-import { aliasedTable, and, between, desc, eq, gt, inArray, isNotNull, max, min, ne, not, notInArray, or, sql, within, type SQLWrapper, type Tx } from '@salad/db/index'
+import { aliasedTable, and, between, desc, eq, gt, inArray, isNotNull, isNull, max, min, ne, not, notInArray, or, sql, within, type SQLWrapper, type Tx } from '@salad/db/index'
 import { log } from '@salad/log/server'
 import { Hono } from 'hono'
 import type { JwtVariables } from 'hono/jwt'
@@ -78,7 +78,7 @@ async function charges(plaid: PlaidClient, owner: string, { id, token, cursor }:
     await fill(tx, sites)
     const accounts = await held(tx, id)
     const corrected = await tx
-      .select({ id: transaction.id, category: transaction.category, kind: transaction.kind, counted: transaction.counted, label: transaction.label })
+      .select({ id: transaction.id, category: transaction.category, kind: transaction.kind, counted: transaction.counted, label: transaction.label, other: transaction.other })
       .from(transaction)
       .where(inArray(transaction.id, found.flatMap(({ pending_transaction_id: pending }) => pending ?? [])))
     const kept = new Map(corrected.map(({ id, ...mine }) => [id, mine]))
@@ -165,7 +165,9 @@ const into = aliasedTable(transaction, 'into')
 const there = aliasedTable(account, 'there')
 const bank = aliasedTable(connection, 'bank')
 
-const mentions = (memo: SQLWrapper, institution: SQLWrapper) => sql`' ' || ${memo} || ' ' ilike '% ' || ${institution} || ' %'`
+const words = ({ memo, name }: Pick<typeof transaction, 'memo' | 'name'>) => sql<string>`coalesce(${memo}, ${name})`
+
+const mentions = (charge: Pick<typeof transaction, 'memo' | 'name'>, institution: SQLWrapper) => sql`' ' || ${words(charge)} || ' ' ilike '% ' || ${institution} || ' %'`
 
 const matches = async (tx: Tx) => {
   const found = await tx
@@ -174,7 +176,7 @@ const matches = async (tx: Tx) => {
       other: {
         id: into.id,
         day: into.day,
-        memo: into.memo,
+        memo: words(into),
         account: there.name,
         mask: there.mask,
         bank: drawn(bank.institution),
@@ -182,8 +184,8 @@ const matches = async (tx: Tx) => {
       },
       backed: or(
         and(eq(there.type, settings.pair.card), inArray(into.fine, [...settings.uncounted.categories])),
-        mentions(transaction.memo, bank.institution),
-        mentions(into.memo, connection.institution),
+        mentions(transaction, bank.institution),
+        mentions(into, connection.institution),
       )!.mapWith(Boolean),
       fits: sql`greatest(count(*) over (partition by ${transaction.id}), count(*) over (partition by ${into.id}))`.mapWith(Number),
     })
@@ -201,8 +203,35 @@ const matches = async (tx: Tx) => {
     .innerJoin(there, eq(there.id, into.account))
     .innerJoin(bank, eq(bank.id, there.connection))
     .leftJoin(pair, and(eq(pair.source, transaction.id), eq(pair.target, into.id)))
-    .where(and(gt(transaction.amount, '0'), moved(transaction), moved(into), not(transaction.pending), not(into.pending), sql`${pair.linked} is not false`))
-  return found.filter(({ other, backed, fits }) => other.linked || (backed && fits === 1))
+    .where(
+      and(
+        gt(transaction.amount, '0'),
+        moved(transaction),
+        moved(into),
+        not(transaction.pending),
+        not(into.pending),
+        isNull(transaction.other),
+        isNull(into.other),
+        sql`${pair.linked} is not false`,
+      ),
+    )
+  const picked = await tx
+    .select({
+      source: transaction.id,
+      other: {
+        id: account.id,
+        day: sql<null>`null`,
+        memo: sql<null>`null`,
+        account: account.name,
+        mask: account.mask,
+        bank: drawn(sql`coalesce(${connection.institution}, ${account.id}::text)`),
+        linked: sql<boolean>`true`,
+      },
+    })
+    .from(transaction)
+    .innerJoin(account, eq(account.id, transaction.other))
+    .leftJoin(connection, eq(connection.id, account.connection))
+  return [...picked, ...found.filter(({ other, backed, fits }) => other.linked || (backed && fits === 1))]
 }
 
 const named = z.string().trim().max(settings.name.long).optional()
@@ -269,7 +298,7 @@ export const budget = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
         }),
     )
   })
-  .put('/charges', zValidator('json', rule.extend({ of: z.union([z.array(z.string()), z.string()]) })), async (c) => {
+  .put('/charges', zValidator('json', rule.extend({ of: z.union([z.array(z.string()), z.string()]), other: z.uuid().nullish() })), async (c) => {
     const { of, label, ...mine } = c.req.valid('json')
     const changed = await within(c.get('jwtPayload').sub, async (tx) => {
       const picked = await tx

@@ -1,0 +1,2 @@
+ALTER TABLE "finance"."transaction" ADD COLUMN "other" uuid;--> statement-breakpoint
+ALTER TABLE "finance"."transaction" ADD CONSTRAINT "transaction_other_account_id_fk" FOREIGN KEY ("other") REFERENCES "finance"."account"("id") ON DELETE set null ON UPDATE no action;

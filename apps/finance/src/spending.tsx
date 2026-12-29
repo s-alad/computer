@@ -341,7 +341,7 @@ function Ledger({
           {kind.closed && pairs.length > 0 && (
             <Group name="Between accounts" amount={sum(pairs)} {...fold('pairs', true)}>
               <Nest>
-                {bunch(pairs, ({ account, mask, other }) => [account, mask, other.account, other.mask].join()).map(({ key, rows }) => (
+                {bunch(pairs, ({ account, mask, other, came }) => [account, mask, other.account, other.mask, came].join()).map(({ key, rows }) => (
                   <Pair key={key} rows={rows} pick={() => show('pair', rows.map(({ id }) => id))} />
                 ))}
               </Nest>

@@ -79,6 +79,7 @@ export const transaction = finance.table(
     kind: text('kind'),
     counted: boolean('counted'),
     label: text('label'),
+    other: uuid('other').references(() => account.id, { onDelete: 'set null' }),
   },
   () => [own()],
 )

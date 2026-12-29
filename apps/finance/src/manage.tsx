@@ -5,10 +5,12 @@ import { looks, text, tones } from '@salad/ui/styles'
 import { colors, heights, lines, space } from '@salad/ui/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { useState, type ReactNode } from 'react'
-import { answer, useEdit } from './client'
+import { answer, partner, saved, useAccounts, useEdit } from './client'
 import { bunch, joined, piles, sum, type Charge, type Sort } from './flows'
+import { Result, Search } from './form'
 import { Entry, Money, Pair, Section } from './list'
 import { Rule } from './rules'
+import { settings } from './settings'
 
 const many = ({ length }: Charge[], word: string) => `${length} ${word}${length > 1 ? 's' : ''}`
 
@@ -30,6 +32,7 @@ export function Manage({
   const [places] = useState(() => new Map(rows.map((row) => [row.id, place(row)])))
   const [ids, setIds] = useState<string[]>([])
   const [editing, setEditing] = useState(false)
+  const [choosing, setChoosing] = useState(false)
   const edit = useEdit('charges')
   const left = rows.filter((row) => places.get(row.id) === place(row) && !row.other?.linked)
   const picked = (editing ? rows : left).filter(({ id }) => ids.includes(id))
@@ -48,10 +51,25 @@ export function Manage({
       </Rule>
     )
 
+  if (choosing)
+    return (
+      <Accounts
+        rows={picked}
+        back={() => setChoosing(false)}
+        pick={(id) => {
+          void edit(partner(picked, id), partner(picked, null))
+          if (picked.length === left.length) return close()
+          setIds([])
+          setChoosing(false)
+        }}
+      />
+    )
+
   const matched = joined(left, false)
   const others = left.filter(({ id }) => !matched.some((row) => row.id === id || row.other.id === id))
   const groups = bunch(others, ({ group }) => group).flatMap(({ rows }) => piles(rows))
   const loose = others.filter((row) => !groups.flat().includes(row))
+  const counted = others.some(({ counted }) => counted)
   const linking = joined(picked, false)
   const editable = linking.length ? [] : picked
   const link = (linked: boolean) => {
@@ -118,16 +136,47 @@ export function Manage({
             </Button>
           </div>
         ) : (
-          <Button disabled={!picked.length} onClick={() => setEditing(true)}>
-            Edit {picked.length || ''}
-          </Button>
+          <div {...stylex.props(styles.answers)}>
+            <Button disabled={!picked.length} onClick={() => setEditing(true)} style={counted && styles.whole}>
+              Edit {picked.length || ''}
+            </Button>
+            {!counted && (
+              <Button look="line" disabled={new Set(picked.map(({ came }) => came)).size !== 1} onClick={() => setChoosing(true)}>
+                Link {picked.length || ''}
+              </Button>
+            )}
+          </div>
         )}
       </Foot>
     </>
   )
 }
 
+function Accounts({ rows, back, pick }: { rows: Charge[]; back: () => void; pick: (id: string) => void }) {
+  const accounts = (useAccounts().data ?? [])
+    .filter(({ type, held }) => settings.kinds[type] && type !== settings.points.kind && !held)
+    .filter(({ name, mask }) => !rows.some((row) => row.account === name && row.mask === mask))
+    .map((row) => ({ ...row, title: `${row.institution ?? ''} ${row.name}` }))
+    .toSorted((a, b) => a.title.localeCompare(b.title))
+  const show = ({ id, name, image, mask }: (typeof accounts)[number]) => (
+    <Result key={id} picture={image ? saved(image) : undefined} name={name} label={mask ? `··${mask}` : ''} pick={() => pick(id)} />
+  )
+
+  return (
+    <Search
+      title={rows[0]?.came ? 'Came from' : 'Sent to'}
+      hint="Find an account"
+      find={async (typed) => accounts.filter(({ title }) => title.toLowerCase().includes(typed.toLowerCase()))}
+      back={back}
+      empty={accounts.map(show)}
+    >
+      {show}
+    </Search>
+  )
+}
+
 const styles = stylex.create({
+  whole: { gridColumn: '1 / -1' },
   matched: { marginBottom: space.wide },
   answers: {
     display: 'grid',
