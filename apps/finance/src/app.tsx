@@ -51,7 +51,7 @@ export function Home() {
     ...(returned && { receivedRedirectUri: location.href }),
     onSuccess: (token, { institution, accounts }) => {
       if (localStorage.getItem('repair')) return void reload()
-      if (token) connect.mutate({ token, bank: institution?.name ?? '', accounts: accounts.map(({ name, mask }) => ({ name, mask })) })
+      if (token) connect.mutate({ token, bank: institution?.name ?? '', masks: accounts.flatMap(({ mask }) => mask ?? []) })
     },
     onEvent: (event, detail) => log.info({ action: 'plaid', message: event, detail }),
   })

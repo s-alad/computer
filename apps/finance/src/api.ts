@@ -2,7 +2,7 @@ import { zValidator } from '@hono/zod-validator'
 import { guard } from '@salad/auth/guard'
 import { open, seal } from '@salad/auth/seal'
 import { account, balance, connection, image, logo, owners } from '@salad/db/finance'
-import { and, db, desc, eq, isNotNull, isNull, or, sql, within, type SQL, type Tx } from '@salad/db/index'
+import { and, db, desc, eq, inArray, isNotNull, isNull, or, sql, within, type SQL, type Tx } from '@salad/db/index'
 import { fail, log, logger, requests } from '@salad/log/server'
 import { Hono } from 'hono'
 import type { JwtVariables } from 'hono/jwt'
@@ -66,8 +66,8 @@ async function store(tx: Tx, owner: string, id: string, { accounts, item, synced
   const [bank] = await tx.update(connection).set({ synced }).where(eq(connection.id, id)).returning({ removed: connection.removed })
   const found = accounts
     .filter(({ account_id: plaid }) => !bank?.removed.includes(plaid))
-    .map(({ account_id: plaid, name, mask, type, balances }) => ({
-      row: { plaid, name, mask, type, owner, connection: id },
+    .map(({ account_id: plaid, name, official_name: official, mask, type, balances }) => ({
+      row: { plaid, name: (type === settings.pair.card && official) || name, mask, type, owner, connection: id },
       amount: signed(type, balances.current ?? 0),
     }))
   if (!found.length) return
@@ -116,7 +116,7 @@ export async function daily() {
 const linked = z.object({
   token: z.string(),
   bank: z.string(),
-  accounts: z.array(z.object({ name: z.string(), mask: z.string().nullable() })),
+  masks: z.array(z.string()),
 })
 
 const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
@@ -219,15 +219,15 @@ const app = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
   })
   .post('/connect', zValidator('json', linked), async (c) => {
     const owner = c.get('jwtPayload').sub
-    const { bank, accounts, token: code } = c.req.valid('json')
+    const { bank, masks, token: code } = c.req.valid('json')
     const held = await within(owner, (tx) =>
       tx
-        .select({ name: account.name, mask: account.mask })
+        .select({ id: account.id })
         .from(account)
         .innerJoin(connection, eq(connection.id, account.connection))
-        .where(eq(connection.institution, bank)),
+        .where(and(eq(connection.institution, bank), inArray(account.mask, masks))),
     )
-    if (held.some((mine) => accounts.some((theirs) => theirs.name === mine.name && theirs.mask === mine.mask))) return c.body(null, 409)
+    if (held.length) return c.body(null, 409)
     const { access_token: access } = await plaid.item.exchangePublicToken({ public_token: code })
     const [pulled, token] = await Promise.all([pull(access), seal(access)])
     await within(owner, async (tx) => {
