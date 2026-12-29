@@ -7,10 +7,10 @@ const id = 'save'
 
 export const toast = (title = settings.failed) => toasts.add({ id, title, type: 'failed', priority: 'high', actionProps: {} })
 
-export const saved = (undo: () => void) =>
+export const saved = (undo: () => void, title = settings.saved) =>
   toasts.add({
     id,
-    title: settings.saved,
+    title,
     type: 'saved',
     priority: 'low',
     actionProps: {

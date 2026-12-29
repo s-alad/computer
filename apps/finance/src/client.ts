@@ -76,11 +76,11 @@ type Run = () => Promise<unknown>
 
 export function useEdit(name?: string, close = () => {}) {
   const save = useSave((run: Run) => run(), () => {}, name)
-  return (run: Run, undo: Run) =>
+  return (run: Run, undo: Run, note?: () => string) =>
     save.mutateAsync(run).then(
       () => {
         close()
-        done(() => save.mutate(undo))
+        done(() => save.mutate(undo), note?.())
       },
       () => {},
     )

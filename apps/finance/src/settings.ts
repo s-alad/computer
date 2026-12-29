@@ -33,6 +33,7 @@ export const settings = {
     consented: ['investments', 'liabilities'],
     expired: 'ITEM_LOGIN_REQUIRED',
     page: 500,
+    apps: ['payment_app', 'payment_terminal'] satisfies Plaid.CounterpartyType[] as Plaid.CounterpartyType[],
   },
   name: { long: 60 },
   common: ['the', 'from', 'for', 'exclusively', 'card', 'credit', 'visa', 'mastercard', 'signature', 'rewards', 'cash', 'back'] as string[],

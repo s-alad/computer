@@ -1,7 +1,7 @@
 import { zValidator } from '@hono/zod-validator'
 import { open } from '@salad/auth/seal'
 import { account, connection, image, logo, merchant, pair, stream, target, transaction } from '@salad/db/finance'
-import { aliasedTable, and, between, desc, eq, gt, inArray, isNotNull, isNull, max, min, ne, not, notInArray, or, sql, within, type SQLWrapper, type Tx } from '@salad/db/index'
+import { aliasedTable, and, between, desc, eq, gt, inArray, isNotNull, isNull, max, min, ne, not, notInArray, or, sql, within, type SQL, type SQLWrapper, type Tx } from '@salad/db/index'
 import { log } from '@salad/log/server'
 import { Hono } from 'hono'
 import type { JwtVariables } from 'hono/jwt'
@@ -25,7 +25,9 @@ async function pages(plaid: PlaidClient, access: string, cursor: string | null):
 
 const given = ({ website, counterparties }: Plaid.Transaction) => (website ?? counterparties[0]?.website)?.split('/')[0]
 
-const payee = (charge: Plaid.Transaction) => charge.merchant_entity_id ?? charge.merchant_name ?? charge.name
+const store = ({ merchant_name: name, counterparties }: Plaid.Transaction) => name ?? counterparties.find(({ type }) => !settings.plaid.apps.includes(type))?.name
+
+const payee = (charge: Plaid.Transaction) => charge.merchant_entity_id ?? store(charge) ?? charge.name
 
 const called = sql<string | null>`coalesce(${transaction.label}, (select named.label from ${stream} as named where ${transaction.id} = any(named.charges) and named.label is not null limit 1))`
 
@@ -33,7 +35,7 @@ const detail = sql<string>`regexp_replace(substr(${transaction.fine}, length(${t
 const category = sql<string>`coalesce(${transaction.category}, ${merchant.category}, ${transaction.broad}, ${settings.uncategorized})`
 const kind = sql<string>`coalesce(case when ${transaction.category} is null then ${merchant.kind} else ${transaction.kind} end, case when ${category} = ${transaction.broad} then ${detail} end, ${settings.uncategorized})`
 
-const habits = (tx: Tx) =>
+const habits = (tx: Tx, least = 2) =>
   tx
     .select({
       account: account.plaid,
@@ -50,15 +52,15 @@ const habits = (tx: Tx) =>
     .innerJoin(account, eq(account.id, transaction.account))
     .where(and(eq(transaction.merchant, transaction.memo), or(isNotNull(called), isNotNull(transaction.category))))
     .groupBy(account.plaid, transaction.merchant, sql`came`, sql`called`, transaction.category, transaction.kind, transaction.counted)
-    .having(sql`count(*) > 1`)
+    .having(sql`count(*) >= ${least}`)
     .orderBy(desc(max(transaction.day)))
 
-const follow = (known: Awaited<ReturnType<typeof habits>>, charge: Plaid.Transaction) =>
+const follow = (known: Awaited<ReturnType<typeof habits>>, { account, merchant, amount }: { account: string | null; merchant: string; amount: number }) =>
   known
-    .filter((habit) => habit.account === charge.account_id && habit.merchant === payee(charge) && habit.came === charge.amount < 0)
+    .filter((habit) => habit.account === account && habit.merchant === merchant && habit.came === amount < 0)
     .filter(({ low, high }) => {
       const room = low === high ? 1 : settings.near
-      return Math.abs(charge.amount) >= low / room && Math.abs(charge.amount) <= high * room
+      return Math.abs(amount) >= low / room && Math.abs(amount) <= high * room
     })
     .map(({ label, category, kind, counted }) => ({ label, category, kind, counted }))[0]
 
@@ -69,8 +71,8 @@ async function charges(plaid: PlaidClient, owner: string, { id, token, cursor }:
     owner,
     new Map(
       found.flatMap((charge) => {
-        const store = { name: charge.merchant_name ?? undefined, given: given(charge) }
-        return store.name || store.given ? [[payee(charge), store]] : []
+        const shop = { name: store(charge), given: given(charge) }
+        return shop.name || shop.given ? [[payee(charge), shop]] : []
       }),
     ),
   )
@@ -87,14 +89,14 @@ async function charges(plaid: PlaidClient, owner: string, { id, token, cursor }:
       const mine = accounts.get(charge.account_id)
       if (!mine) return []
       return {
-        ...(kept.get(charge.pending_transaction_id ?? '') ?? follow(known, charge)),
+        ...(kept.get(charge.pending_transaction_id ?? '') ?? follow(known, { account: charge.account_id, merchant: payee(charge), amount: charge.amount })),
         id: charge.transaction_id,
         owner,
         account: mine,
         day: charge.authorized_date ?? charge.date,
         amount: String(charge.amount),
-        name: charge.merchant_name ?? charge.name,
-        memo: charge.name,
+        name: store(charge) ?? charge.name,
+        memo: store(charge) === charge.name ? null : charge.name,
         merchant: payee(charge),
         broad: charge.personal_finance_category?.primary,
         fine: charge.personal_finance_category?.detailed,
@@ -298,33 +300,44 @@ export const budget = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
         }),
     )
   })
-  .put('/charges', zValidator('json', rule.extend({ of: z.union([z.array(z.string()), z.string()]), other: z.uuid().nullish() })), async (c) => {
-    const { of, label, ...mine } = c.req.valid('json')
+  .put('/charges', zValidator('json', rule.extend({ of: z.union([z.array(z.string()), z.string()]), alike: z.boolean().optional(), other: z.uuid().nullish() })), async (c) => {
+    const { of, alike, label, ...mine } = c.req.valid('json')
     const changed = await within(c.get('jwtPayload').sub, async (tx) => {
-      const picked = await tx
-        .select({ id: transaction.id, name: called })
-        .from(transaction)
-        .innerJoin(account, eq(account.id, transaction.account))
-        .where(Array.isArray(of) ? inArray(transaction.id, of) : eq(called, of))
-      const ids = picked.map(({ id }) => id)
-      const [old, ...others] = new Set(picked.map(({ name }) => name))
-      if (label !== undefined) await tx.update(stream).set({ label: label || null }).where(sql`${stream.charges} && ${sql.param(ids)}`)
-      await tx
-        .update(transaction)
-        .set({
-          ...mine,
-          ...(label !== undefined && { label: sql`case when exists (select from ${stream} where ${transaction.id} = any(${stream.charges})) then null else ${label || null} end` }),
-        })
-        .where(inArray(transaction.id, ids))
-      if (label && old && !others.length)
+      const pick = (where: SQL | undefined) =>
+        tx
+          .select({ id: transaction.id, name: called, account: account.plaid, merchant: transaction.merchant, amount: transaction.amount })
+          .from(transaction)
+          .innerJoin(account, eq(account.id, transaction.account))
+          .where(where)
+      const save = async (ids: string[]) => {
+        if (label !== undefined) await tx.update(stream).set({ label: label || null }).where(sql`${stream.charges} && ${sql.param(ids)}`)
+        await tx
+          .update(transaction)
+          .set({
+            ...mine,
+            ...(label !== undefined && { label: sql`case when exists (select from ${stream} where ${transaction.id} = any(${stream.charges})) then null else ${label || null} end` }),
+          })
+          .where(inArray(transaction.id, ids))
+        return ids
+      }
+      const picked = await pick(Array.isArray(of) ? inArray(transaction.id, of) : eq(called, of))
+      const ids = await save(picked.map(({ id }) => id))
+      const [old, ...others] = new Set(picked.map(({ name, merchant }) => name ?? (alike ? merchant : null)))
+      const next = label || (alike && picked[0]?.merchant)
+      if (alike && label) {
+        const known = (await habits(tx, 1)).filter((habit) => habit.label === label)
+        const unnamed = await pick(and(inArray(transaction.merchant, known.map(({ merchant }) => merchant)), isNull(called), isNull(transaction.category), isNull(transaction.counted)))
+        ids.push(...(await save(unnamed.filter((row) => follow(known, { ...row, amount: Number(row.amount) })).map(({ id }) => id))))
+      }
+      if (next && old && !others.length)
         await tx
           .update(logo)
-          .set({ id: label })
+          .set({ id: next })
           .where(
             and(
               eq(logo.id, old),
-              sql`not exists (select from ${logo} as taken where taken.id = ${label})`,
-              sql`not exists (select from ${transaction} where ${called} = ${old})`,
+              sql`not exists (select from ${logo} as taken where taken.id = ${next})`,
+              sql`not exists (select from ${transaction} where coalesce(${called}, ${transaction.merchant}) = ${old})`,
             ),
           )
       return ids

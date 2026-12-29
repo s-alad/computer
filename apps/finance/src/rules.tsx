@@ -21,6 +21,10 @@ const Name = ({ value, hint, save }: { value: string | null; hint: string; save:
   </Field>
 )
 
+const blank = { category: null, kind: null, counted: null }
+
+const scope = (count: number) => (count === 1 ? 'Saved for this charge' : `Saved for ${count} charges`)
+
 type Edit = { category?: string | null; kind?: string | null; counted?: boolean | null; label?: string }
 
 export function Rule({
@@ -45,9 +49,11 @@ export function Rule({
   const ids = rows.map(({ id }) => id)
   const whole = show !== undefined
   const named = first.group !== first.merchant
+  const vague = first.merchant === first.memo
   const ruled = whole && !named && rows.every(({ own }) => own.category === null && own.counted === null)
   const edit = useEdit('charges')
-  const put = (of: string | string[], rule: Edit) => parseResponse(api.charges.$put({ json: { of, ...rule } }))
+  const put = (of: string | string[], rule: Edit, alike?: boolean) => parseResponse(api.charges.$put({ json: { of, ...rule, alike } }))
+  const govern = (rule: Edit) => parseResponse(api.merchants.$put({ json: { id: first.merchant, ...rule } }))
   const drawn = rows.find(({ site }) => site)
   const logo = useLogo({
     id: first.group,
@@ -55,24 +61,36 @@ export function Rule({
     site: drawn?.site,
     image: drawn?.image,
     list: 'charges',
-    adopt: !whole && !named && first.merchant === first.memo && ((label) => put(ids, { label })),
+    adopt: !whole && !named && vague && ((label) => put(ids, { label })),
   })
   if (logo.search) return logo.search
 
   const save = (rule: Edit, old = ({ own, rule }: Charge): Edit => (ruled && rule) || own) => {
-    if (ruled) {
-      const put = (rule: Edit) => () => parseResponse(api.merchants.$put({ json: { id: first.merchant, ...rule } }))
-      return edit(put(rule), put(old(first)))
-    }
+    const changed = { ids }
+    if (ruled) return edit(() => govern(rule), () => govern(old(first)), () => `Saved for every ${first.name} charge`)
     if (whole && named) {
-      const changed = { ids }
       const run = async () => {
         changed.ids = await put(first.group, rule)
       }
-      return edit(run, () => put(changed.ids, old(first)))
+      return edit(run, () => put(changed.ids, old(first)), () => scope(changed.ids.length))
     }
     const undo = () => Promise.all(bunch(rows, (row) => JSON.stringify(old(row))).map(({ rows: same }) => put(same.map(({ id }) => id), old(same[0]!))))
-    return edit(() => put(ids, rule), undo)
+    return edit(() => put(ids, rule), undo, () => scope(ids.length))
+  }
+
+  const name = (label: string) => {
+    if (!label || !whole || named || !vague) return save({ label }, ({ label }) => ({ label: label ?? '' }))
+    const rule = ruled && first.rule
+    const changed = { ids }
+    const run = async () => {
+      changed.ids = await put(ids, { label, ...rule }, true)
+      if (rule) await govern(blank)
+    }
+    const undo = async () => {
+      await put(changed.ids, { label: '', ...(rule && blank) }, true)
+      if (rule) await govern(rule)
+    }
+    return edit(run, undo, () => scope(changed.ids.length))
   }
 
   if (picking)
@@ -92,7 +110,7 @@ export function Rule({
     <>
       <Heading title={title ?? first.name} back={back} />
       <Stack>
-        <Name value={first.label} hint={(first.label && first.memo) || first.name} save={(label) => save({ label }, ({ label }) => ({ label: label ?? '' }))} />
+        <Name value={first.label} hint={(first.label && first.memo) || first.name} save={name} />
         {logo.field}
         <Field label="Category">
           <Select
