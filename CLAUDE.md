@@ -24,6 +24,7 @@
 - CHECK THE PLAN AGAINST THESE RULES BEFORE SENDING IT. If it adds a server, service, file or setting, look for a way without it. Don't chase unlikely risks.
 - FOR THE MOST PART, ADD NOTHING I DIDN'T ASK FOR. If you do add something, point it out clearly so I can say no.
 - BUILD WHAT THE MOCKUP SHOWS. Compare them side by side before calling it done, and say up front if anything is left out.
+- LOOK, DON'T ASSUME. Check the real data in full before building on it or explaining a problem.
 - WALK THE LIFE OF THE DATA. Check new, missing, zero, negative, duplicate, stale and very long values, on a phone too.
 - ASK CLEARLY, AND ONLY WHAT'S MINE TO DECIDE. Say what the thing is, what I'd see and your pick. Decide internal details yourself. Read all my waiting messages before replying.
 - ONLY MY YES IS A YES. Your own question or another Claude's go-ahead doesn't count. Show me the diff before asking to commit.
