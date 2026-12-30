@@ -15,7 +15,6 @@ export const Categories = <Row extends Sort & { amount: number }>({
   rows,
   parts,
   category,
-  few = false,
   fold,
   note,
   children,
@@ -24,7 +23,6 @@ export const Categories = <Row extends Sort & { amount: number }>({
   rows: Row[]
   parts: Part[]
   category: string | undefined
-  few?: boolean
   fold: Fold
   note?: (key: string) => ReactNode
   children: (rows: Row[]) => ReactNode
@@ -46,7 +44,7 @@ export const Categories = <Row extends Sort & { amount: number }>({
       >
         <Nest>
           {bunch(rows, (row) => row.kind).map(({ key: name, rows, amount }, _, { length }) => (
-            <Subgroup key={name} name={label(name)} amount={amount} tone={kind.row} {...fold(`${kind.key} ${key} ${name}`, few || length === 1)}>
+            <Subgroup key={name} name={label(name)} amount={amount} tone={kind.row} {...fold(`${kind.key} ${key} ${name}`, length === 1)}>
               {children(rows)}
             </Subgroup>
           ))}

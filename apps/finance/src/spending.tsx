@@ -1,38 +1,34 @@
 import * as stylex from '@stylexjs/stylex'
 import { Button } from '@salad/ui/button'
-import { Choice } from '@salad/ui/choice'
 import { Drawer, Foot } from '@salad/ui/drawer'
-import { Box, Input } from '@salad/ui/field'
-import { Icon } from '@salad/ui/icon'
 import { Pill } from '@salad/ui/pill'
-import { looks, text, tones } from '@salad/ui/styles'
-import { colors, heights, lines, screens, space } from '@salad/ui/tokens.stylex'
+import { tones } from '@salad/ui/styles'
+import { space } from '@salad/ui/tokens.stylex'
 import { useState } from 'react'
 import { Categories, Split } from './categories'
 import { useCharges, useStreams, useTargets } from './client'
 import { days, monthly, short, slots, titled, weekday } from './dates'
+import { Filter, type View } from './filter'
 import { bills, bunch, each, joined, kinds, label, running, sides, sum, type Charge, type Kind } from './flows'
 import { useFold, type Fold } from './fold'
-import { Group, List, Mask, Money, Nest, Pair, Pending, Row, Section, Track } from './list'
+import { Group, List, Mask, Nest, Pair, Pending, Row, Section, Track } from './list'
 import { Manage } from './manage'
+import { Meter } from './meter'
 import { money } from './money'
 import { Flows } from './picture'
 import { route, useGo, usePeriod } from './route'
 import { Linked, Rule, Target } from './rules'
 import { settings } from './settings'
 import { Change, Time } from './time'
-import { type Bank, Chip, Chips, Head, Main, Pinned, Side, Sort, Sorting, Tools } from './view'
+import { type Bank, Chip, Chips, Head, Main, Side } from './view'
 
 type Open = { open: boolean; kind: 'target' | 'merchant' | 'charge' | 'manage' | 'pair'; ids: string[]; from?: { group: string; ids: string[] } | undefined }
 
 const { Category } = settings.views
 
-const views = Object.entries(settings.views).map(([label, key]) => ({ key, label }))
-
 export function Spending({ bank }: { bank: Bank }) {
   const search = route.useSearch()
   const go = useGo()
-  const [sorting, setSorting] = useState(false)
   const [find, setFind] = useState('')
   const [panel, setPanel] = useState<Open>({ open: false, kind: 'target', ids: [] })
   const goals = useTargets().data
@@ -103,23 +99,28 @@ export function Spending({ bank }: { bank: Bank }) {
         </Time>
       </Main>
       <Side bank={bank}>
-        <Pinned>
-          <Tools>
-            <Gauge
-              budget={budget}
-              left={left}
-              daily={!category && billed.to >= now && left > 0 ? left / days(now, billed.to).length : undefined}
-              set={() => show('target')}
-            />
-            <Sort open={sorting} toggle={() => setSorting(!sorting)} />
-          </Tools>
-          <Sorting open={sorting}>
-            <Choice boxed label="Group by" options={views} value={view} change={(key) => go({ view: key === Category ? undefined : key })} />
-            <Box small>
-              <Icon name="search" style={tones.quiet} />
-              <Input value={find} onChange={(event) => setFind(event.target.value)} placeholder="Find a charge" style={text.label} />
-            </Box>
-          </Sorting>
+        <Filter
+          view={view}
+          find={find}
+          hint="Find a charge"
+          change={setFind}
+          lead={
+            budget === undefined ? (
+              <Button look="line" onClick={() => show('target')} style={styles.wide}>
+                Set a target
+              </Button>
+            ) : (
+              <Meter
+                main={{ amount: Math.abs(left), word: left < 0 ? 'over' : 'left' }}
+                aside={!category && billed.to >= now && left > 0 && { amount: left / days(now, billed.to).length, word: 'a day' }}
+                whole={budget}
+                share={1 - left / budget}
+                over={left < 0}
+                pick={() => show('target')}
+              />
+            )
+          }
+        >
           {((day && !single) || category) && (
             <Chips>
               {day && !single && (
@@ -130,7 +131,7 @@ export function Spending({ bank }: { bank: Bank }) {
               {category && <Chip clear={() => go({ category: undefined })}>{label(category)}</Chip>}
             </Chips>
           )}
-        </Pinned>
+        </Filter>
         <Ledger
           rows={{ out: found(view === Category ? picked(all.out) : listed), in: found(picked(all.in)), moved: found(picked(all.moved)) }}
           sums={{ out: sum(found(listed)), in: sum(found(picked(all.in))), moved: sum(found(picked(all.moved))) }}
@@ -176,38 +177,6 @@ export function Spending({ bank }: { bank: Bank }) {
   )
 }
 
-function Gauge({ budget, left, daily, set }: { budget: number | undefined; left: number; daily: number | undefined; set: () => void }) {
-  if (budget === undefined)
-    return (
-      <Button look="line" onClick={set} style={styles.wide}>
-        Set a target
-      </Button>
-    )
-
-  return (
-    <button onClick={set} {...stylex.props(looks.plain, looks.inline, styles.wide, styles.meter)}>
-      <span {...stylex.props(text.figure, styles.pair, left < 0 ? tones.warm : tones.ink)}>
-        <Money amount={Math.abs(left)} />
-        <span {...stylex.props(text.label, tones.quiet)}>{left < 0 ? 'over' : 'left'}</span>
-      </span>
-      {daily !== undefined && (
-        <span {...stylex.props(text.figure, tones.soft, styles.pair, styles.daily)}>
-          <Money amount={daily} />
-          <span {...stylex.props(text.label, tones.quiet)}>a day</span>
-        </span>
-      )}
-      <span {...stylex.props(text.figure, tones.soft, styles.pair, styles.of)}>
-        <span {...stylex.props(text.label, tones.quiet)}>of</span>
-        <Money amount={budget} />
-      </span>
-      <i {...stylex.props(styles.rail)}>
-        <i {...stylex.props(styles.used(`${Math.min(1 - left / budget, 1) * 100}%`), left < 0 ? tones.warm : tones.ink)} />
-      </i>
-    </button>
-  )
-}
-
-type View = (typeof settings.views)[keyof typeof settings.views]
 
 const card = ({ pending, bank, mask }: Charge) => (pending ? <Pending /> : mask && <Mask bank={bank} mask={mask} />)
 
@@ -324,38 +293,4 @@ const styles = stylex.create({
     flexGrow: 1,
     minWidth: 0,
   },
-  meter: {
-    position: 'relative',
-    justifyContent: 'flex-start',
-    gap: space.large,
-    boxSizing: 'border-box',
-    height: heights.medium,
-    paddingBottom: space.tiny,
-  },
-  pair: {
-    display: 'inline-flex',
-    alignItems: 'baseline',
-    gap: space.small,
-  },
-  daily: {
-    marginInlineEnd: { default: 'auto', [screens.phone]: 0 },
-    marginInlineStart: { default: 0, [screens.phone]: 'auto' },
-  },
-  of: {
-    marginInlineStart: 'auto',
-    display: { default: 'inline-flex', [screens.phone]: 'none' },
-  },
-  rail: {
-    position: 'absolute',
-    insetInline: 0,
-    bottom: 0,
-    height: lines.bold,
-    backgroundColor: colors.faint,
-  },
-  used: (width: string) => ({
-    display: 'block',
-    width,
-    height: '100%',
-    backgroundColor: 'currentColor',
-  }),
 })
