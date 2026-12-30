@@ -3,6 +3,7 @@ import { authClient } from '@salad/auth/client'
 import { log } from '@salad/log/client'
 import { Outlet } from '@salad/state/router'
 import { Page } from '@salad/ui/page'
+import { toast } from '@salad/ui/toast'
 import { page, screens, space } from '@salad/ui/tokens.stylex'
 import { useMutation, useQueryClient } from '@salad/state/query'
 import { parseResponse } from 'hono/client'
@@ -36,6 +37,7 @@ export function Home() {
       localStorage.setItem('repair', connection ?? '')
       return token
     },
+    onError: () => toast(),
   })
   const reload = () => {
     window.history.replaceState(null, '', location.pathname)

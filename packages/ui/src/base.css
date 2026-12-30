@@ -1,5 +1,9 @@
 @import '@salad/fonts/fonts.css';
 
+* {
+  scrollbar-width: none;
+}
+
 body {
   margin: 0;
   background: #111213;

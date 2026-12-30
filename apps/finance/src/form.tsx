@@ -9,7 +9,8 @@ import * as stylex from '@stylexjs/stylex'
 import { keepPreviousData, useQuery } from '@salad/state/query'
 import { useState, type ReactNode } from 'react'
 import { branded } from './client'
-import { cents, money, symbol } from './money'
+import { Money } from './list'
+import { cents, symbol } from './money'
 import { settings } from './settings'
 
 export function Search<Found>({
@@ -46,7 +47,7 @@ export function Search<Found>({
     <>
       <Heading title={title} back={back} />
       <Box>
-        <Icon name="search" />
+        <Icon name="search" style={tones.quiet} />
         <Input autoFocus aria-label={hint} placeholder={hint} value={typed} onChange={(event) => setTyped(event.target.value)} />
       </Box>
       <div {...stylex.props(styles.results)}>
@@ -59,7 +60,7 @@ export function Search<Found>({
 
 const Logo = ({ picture }: { picture: string | null | undefined }) => picture && <img loading="lazy" src={picture} alt="" {...stylex.props(styles.logo)} />
 
-export const Result = ({ site, picture = site && branded(site), name, label, pick }: { site?: string; picture?: string | undefined; name: string; label?: string; pick: () => void }) => (
+export const Result = ({ site, picture = site && branded(site), name, label, pick }: { site?: string; picture?: string | undefined; name: string; label?: ReactNode; pick: () => void }) => (
   <button onClick={pick} {...stylex.props(text.name, tones.ink, looks.plain, looks.inline, styles.result)}>
     <Logo picture={picture} />
     <span {...stylex.props(looks.clip, styles.grow)}>{name}</span>
@@ -113,7 +114,11 @@ export const Value = ({ label = 'Value', children, ...props }: Counted & { label
   </Field>
 )
 
-export const Total = ({ label = 'Value', amount }: { label?: string; amount: number }) => <Fact label={label}>{money(amount)}</Fact>
+export const Total = ({ label = 'Value', amount }: { label?: string; amount: number }) => (
+  <Fact label={label}>
+    <Money amount={amount} />
+  </Fact>
+)
 
 export const Remove = ({ pick, busy, label = 'Remove' }: { pick: () => void; busy?: boolean; label?: string }) => (
   <Button look="warm" disabled={busy} onClick={pick}>
@@ -161,6 +166,7 @@ const styles = stylex.create({
     gap: space.small,
     minWidth: 0,
     minHeight: heights.large,
+    outlineStyle: 'none',
   },
   stack: {
     display: 'grid',

@@ -77,8 +77,8 @@ export const fades = stylex.defineConsts({
   dim: '0.4',
 })
 
-export const motion = stylex.defineConsts({
-  speed: '450ms',
+export const motion = stylex.defineVars({
+  speed: { default: '450ms', '@media (prefers-reduced-motion: reduce)': '0ms' },
   ease: 'cubic-bezier(0.32, 0.72, 0, 1)',
 })
 
@@ -86,7 +86,6 @@ export const screens = stylex.defineConsts({
   phone: '@media (max-width: 600px)',
   narrow: '@media (max-width: 900px)',
   roomy: '@media (min-width: 901px) and (min-height: 820px)',
-  still: '@media (prefers-reduced-motion: reduce)',
 })
 
 export const page = stylex.defineConsts({

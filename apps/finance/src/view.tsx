@@ -29,7 +29,7 @@ export function Head({ amount }: { amount: number }) {
 
   return (
     <div {...stylex.props(styles.head)}>
-      <button aria-label={hidden ? 'Show balances' : 'Hide balances'} onClick={toggle} {...stylex.props(tones.quiet, looks.plain, looks.inline)}>
+      <button aria-label={hidden ? 'Show balances' : 'Hide balances'} onClick={toggle} {...stylex.props(looks.plain, looks.inline)}>
         <Figure amount={hidden ? undefined : amount} />
       </button>
       <nav {...stylex.props(styles.lenses)}>
@@ -88,7 +88,7 @@ export const Sorting = ({ open, children }: { open: boolean; children: ReactNode
 export const Chips = ({ children }: { children: ReactNode }) => <div {...stylex.props(styles.chips)}>{children}</div>
 
 export const Chip = ({ clear, children }: { clear: () => void; children: ReactNode }) => (
-  <Button look="bare" small onClick={clear} style={[looks.tab, looks.chosen, styles.chip]}>
+  <Button look="bare" onClick={clear} style={[looks.tab, looks.chosen, styles.chip]}>
     {children}
     <Icon name="close" small style={tones.quiet} />
   </Button>
@@ -130,6 +130,7 @@ const styles = stylex.create({
   },
   chip: {
     gap: space.medium,
+    marginInlineEnd: 0,
     paddingInline: space.medium,
   },
   head: {

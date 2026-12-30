@@ -1,6 +1,6 @@
 import { fonts } from '@salad/fonts/fonts.stylex'
 import * as stylex from '@stylexjs/stylex'
-import { colors, heights, letters, lights, lines, screens, space, tracks } from './tokens.stylex'
+import { colors, fades, heights, letters, lights, lines, screens, space, tracks } from './tokens.stylex'
 
 export const text = stylex.create({
   display: {
@@ -94,6 +94,7 @@ export const looks = stylex.create({
     backgroundImage: `linear-gradient(90deg, color-mix(in srgb, ${colors.warm} 20%, transparent), color-mix(in srgb, ${colors.warm} 4%, transparent) 70%, transparent)`,
     boxShadow: `inset ${lines.bold} 0 0 ${colors.warm}`,
   },
+  dim: { opacity: fades.dim },
   plain: {
     padding: 0,
     borderWidth: 0,

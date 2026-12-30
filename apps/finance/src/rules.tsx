@@ -10,9 +10,8 @@ import { answer, api, partner, useCategories, useCharges, useEdit, useTargets } 
 import { monthly, move, short, today } from './dates'
 import { bunch, code, label, moved, sentence, sides, sum, type Charge, type Joined, type Sort, type Stream } from './flows'
 import { Form, Picked, Remove, Result, Search, Stack, Total, Value } from './form'
-import { Entry, Group, Mask, Pair, Section } from './list'
+import { Entry, Group, Mask, Money, Pair, Section } from './list'
 import { useLogo } from './logo'
-import { money } from './money'
 import { settings } from './settings'
 
 const Name = ({ value, hint, save }: { value: string | null; hint: string; save: (label: string) => void }) => (
@@ -252,7 +251,7 @@ export function Billing({ stream, close }: { stream: Stream; close: () => void }
     <>
       <Heading title={stream.name} />
       <Stack>
-        <Name value={stream.label} hint={stream.paid[0]?.memo ?? stream.name} save={(label) => edit(change({ label }), change({ label: stream.label ?? '' }))} />
+        <Name value={stream.label} hint={(stream.label && stream.paid[0]?.memo) || stream.name} save={(label) => edit(change({ label }), change({ label: stream.label ?? '' }))} />
         {logo.field}
         {sort.fields}
         <div>
@@ -263,7 +262,9 @@ export function Billing({ stream, close }: { stream: Stream; close: () => void }
             <Pill>{label(stream.frequency)}</Pill>
           </Fact>
           {stream.next && <Fact faint label="Next">{short(stream.next)}</Fact>}
-          <Fact faint label="Usually">{money(Math.abs(stream.average))}</Fact>
+          <Fact faint label="Usually">
+            <Money amount={Math.abs(stream.average)} />
+          </Fact>
         </div>
         <Section name="Paid" amount={Math.abs(sum(stream.paid))}>
           <Group>

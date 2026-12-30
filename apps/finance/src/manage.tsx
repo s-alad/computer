@@ -8,7 +8,7 @@ import { useState, type ReactNode } from 'react'
 import { answer, partner, saved, useAccounts, useEdit } from './client'
 import { bunch, joined, piles, sum, type Charge } from './flows'
 import { Result, Search } from './form'
-import { Entry, Money, Pair, Section } from './list'
+import { Entry, Mask, Money, Pair, Section } from './list'
 import { Rule } from './rules'
 import { settings } from './settings'
 
@@ -157,7 +157,7 @@ function Accounts({ rows, back, pick }: { rows: Charge[]; back: () => void; pick
     .map((row) => ({ ...row, title: `${row.institution ?? ''} ${row.name}` }))
     .toSorted((a, b) => a.title.localeCompare(b.title))
   const show = ({ id, name, image, mask }: (typeof accounts)[number]) => (
-    <Result key={id} picture={image ? saved(image) : undefined} name={name} label={mask ? `··${mask}` : ''} pick={() => pick(id)} />
+    <Result key={id} picture={image ? saved(image) : undefined} name={name} label={mask && <Mask mask={mask} />} pick={() => pick(id)} />
   )
 
   return (

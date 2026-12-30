@@ -152,7 +152,7 @@ export function Breakdown({
                       {rows.length > 1 && folded.open && (
                         <Tree>
                           {rows.map((account) => (
-                            <Row key={account.id} bare inner name={line(account)} sub={account.held && owned([account])} digits={digits({ ...account, network: null })} amount={account.amount} pick={() => edit(account)} />
+                            <Row key={account.id} bare inner name={line(account)} sub={account.held && owned([account])} digits={digits({ ...account, network: null })} amount={account.amount} tone={account.late === undefined ? 'soft' : 'quiet'} pick={() => edit(account)} />
                           ))}
                         </Tree>
                       )}

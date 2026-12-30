@@ -1,7 +1,7 @@
 import { Chart } from '@salad/ui/chart'
 import { fit, level } from '@salad/ui/fit'
 import { looks, text, tones } from '@salad/ui/styles'
-import { colors, fades, letters, lines, space } from '@salad/ui/tokens.stylex'
+import { colors, letters, lines, space } from '@salad/ui/tokens.stylex'
 import { Window } from '@salad/ui/window'
 import * as stylex from '@stylexjs/stylex'
 import { use, type PointerEvent, type ReactNode } from 'react'
@@ -79,7 +79,7 @@ function Strip({ bars, ticks, picked, pick }: { bars: Bar[]; ticks: Ticks; picke
   const rise = scale(bars.map(({ up }) => up))
   const fall = scale(bars.flatMap(({ down, due }) => [down, due]))
   const drop = (amount: number) => styles.tall(`calc(round(calc((${chart.drop} - ${space.small}) * ${fall(amount)}), ${chart.tile}) + ${space.small})`)
-  const faded = (key: string) => picked !== undefined && key !== picked && styles.dim
+  const faded = (key: string) => picked !== undefined && key !== picked && looks.dim
 
   return (
     <div {...stylex.props(styles.strip)}>
@@ -315,7 +315,6 @@ const styles = stylex.create({
     backgroundColor: `color-mix(in srgb, ${colors.accent} 14%, transparent)`,
     boxShadow: `inset ${lines.thin} 0 0 ${colors.accent}, inset calc(-1 * ${lines.thin}) 0 0 ${colors.accent}`,
   },
-  dim: { opacity: fades.dim },
   bar: {
     boxSizing: 'border-box',
     width: `clamp(${chart.tile}, round(down, 100% - ${space.small}, ${chart.tile}), ${chart.widest})`,

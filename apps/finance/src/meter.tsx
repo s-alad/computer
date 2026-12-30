@@ -1,15 +1,15 @@
 import * as stylex from '@stylexjs/stylex'
 import { looks, text, tones } from '@salad/ui/styles'
-import { colors, heights, lines, screens, space } from '@salad/ui/tokens.stylex'
-import { Money } from './list'
+import { heights, screens, space } from '@salad/ui/tokens.stylex'
+import { Money, Track } from './list'
 
 type Figure = { amount: number; word: string }
 
-export function Meter({ main, aside, whole, share, over, pick }: { main: Figure; aside?: Figure | false; whole: number; share: number; over?: boolean; pick?: () => void }) {
+export function Meter({ main, aside, whole, share, pick }: { main: Figure; aside?: Figure | false; whole: number; share: number; pick?: () => void }) {
   const Tag = pick ? 'button' : 'div'
   return (
     <Tag onClick={pick} {...stylex.props(pick && looks.plain, looks.inline, styles.meter)}>
-      <span {...stylex.props(text.figure, styles.pair, over ? tones.warm : tones.ink)}>
+      <span {...stylex.props(text.figure, styles.pair, share > 1 ? tones.warm : tones.ink)}>
         <Money amount={main.amount} />
         <span {...stylex.props(text.label, tones.quiet)}>{main.word}</span>
       </span>
@@ -23,9 +23,7 @@ export function Meter({ main, aside, whole, share, over, pick }: { main: Figure;
         <span {...stylex.props(text.label, tones.quiet)}>of</span>
         <Money amount={whole} />
       </span>
-      <i {...stylex.props(styles.rail)}>
-        <i {...stylex.props(styles.used(`${Math.min(share, 1) * 100}%`), over ? tones.warm : tones.ink)} />
-      </i>
+      <Track share={share} tone="ink" style={styles.rail} />
     </Tag>
   )
 }
@@ -56,15 +54,8 @@ const styles = stylex.create({
   },
   rail: {
     position: 'absolute',
-    insetInline: 0,
+    insetInlineStart: 0,
     bottom: 0,
-    height: lines.bold,
-    backgroundColor: colors.faint,
+    width: '100%',
   },
-  used: (width: string) => ({
-    display: 'block',
-    width,
-    height: '100%',
-    backgroundColor: 'currentColor',
-  }),
 })

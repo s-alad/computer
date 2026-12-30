@@ -38,7 +38,7 @@ export function useLogo({
     search: picking && (
       <Search
         title="Logo"
-        hint="Search companies"
+        hint="Find a company"
         find={(text) => parseResponse(api.logos.$get({ query: { text } }))}
         back={() => setPicking(false)}
         empty={picture && <Result name="No logo" pick={() => pick(null)} />}

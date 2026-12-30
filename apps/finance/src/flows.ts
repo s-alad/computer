@@ -10,9 +10,9 @@ export type Stream = NonNullable<ReturnType<typeof useStreams>['data']>[number]
 export type Paid = Pick<Charge, 'day' | 'memo' | 'name' | 'bank' | 'account' | 'mask' | 'amount'> & { pending?: boolean }
 
 export const kinds = [
-  { name: 'Out', key: 'out', swatch: 'ink', word: 'charges', row: 'soft', charge: 'soft', closed: false },
-  { name: 'In', key: 'in', swatch: 'accent', word: 'deposits', row: 'soft', charge: 'accent', closed: false },
-  { name: 'Not counted', key: 'moved', swatch: 'quiet', word: 'charges', row: 'quiet', charge: 'quiet', closed: true },
+  { name: 'Out', key: 'out', swatch: 'ink', word: 'charges', row: 'soft', closed: false },
+  { name: 'In', key: 'in', swatch: 'accent', word: 'deposits', row: 'soft', closed: false },
+  { name: 'Not counted', key: 'moved', swatch: 'quiet', word: 'charges', row: 'quiet', closed: true },
 ] as const
 
 export type Kind = (typeof kinds)[number]

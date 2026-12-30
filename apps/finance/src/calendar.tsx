@@ -1,5 +1,5 @@
 import { looks, text, tones } from '@salad/ui/styles'
-import { colors, fades, heights, lights, lines, screens, space, tracks } from '@salad/ui/tokens.stylex'
+import { colors, heights, lines, screens, space, tracks } from '@salad/ui/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { use } from 'react'
 import { scale } from './flows'
@@ -28,7 +28,7 @@ export function Calendar({
   const size = scale(cells.map(({ size }) => size))
   const grid = [styles.grid, styles.columns(columns)]
   const field = (amount: number) => styles.field(`calc(${chart.least} + ${chart.swell} * ${size(amount)})`)
-  const faded = ({ key, outside }: Cell) => (outside || (picked !== undefined && key !== picked)) && styles.dim
+  const faded = ({ key, outside }: Cell) => (outside || (picked !== undefined && key !== picked)) && looks.dim
   const noted = ({ text: words, due = 0 }: Cell) => (hidden ? undefined : (words ?? (due > 0 ? money(due) : undefined)))
 
   return (
@@ -61,7 +61,7 @@ export function Calendar({
             const { key, label, size, warm, text: words, due = 0, outside } = cell
             const empty = !size && !outside && key <= now && key !== picked
             const solid = ((size > 0 && warm) || empty) && styles.solid
-            const edge = key === picked ? styles.picked : key === now ? tones.ink : key > now && !outside && styles.ahead
+            const edge = key === picked ? [looks.chosen, tones.accent] : key === now ? tones.ink : key > now && !outside && styles.ahead
             return (
               <button key={key} aria-label={key} disabled={!pick || outside} onClick={() => pick?.(key)} {...stylex.props(looks.plain, styles.cell, styles.press, edge && styles.edged, edge, faded(cell))}>
                 {size > 0 && warm && <i {...stylex.props(tones.warm, styles.dots, field(size))} />}
@@ -84,16 +84,6 @@ export function Calendar({
 
 const styles = stylex.create({
   press: { color: 'inherit' },
-  lit: {
-    backgroundColor: `color-mix(in srgb, ${colors.accent} 14%, transparent)`,
-    boxShadow: `inset ${lines.thin} 0 0 ${colors.accent}, inset calc(-1 * ${lines.thin}) 0 0 ${colors.accent}`,
-  },
-  dim: { opacity: fades.dim },
-  bar: {
-    boxSizing: 'border-box',
-    width: `clamp(${chart.tile}, round(down, 100% - ${space.small}, ${chart.tile}), ${chart.widest})`,
-    maxWidth: '100%',
-  },
   grid: {
     display: 'grid',
     gap: space.hair,
@@ -123,11 +113,6 @@ const styles = stylex.create({
     },
   },
   ahead: { color: colors.faint },
-  picked: {
-    color: colors.accent,
-    backgroundImage: lights.chosen,
-    boxShadow: lights.glow,
-  },
   dots: {
     display: 'block',
     width: `round(down, 100%, ${chart.tile})`,

@@ -36,10 +36,11 @@ const styles = stylex.create({
   bar: {
     position: 'sticky',
     top: 0,
-    zIndex: 1,
+    zIndex: 2,
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: space.medium,
     marginInline: `calc(-1 * ${page.gutter})`,
     marginBottom: space.wide,
     paddingBlock: space.wide,
@@ -51,6 +52,7 @@ const styles = stylex.create({
     display: 'flex',
     alignItems: 'center',
     gap: space.medium,
+    minWidth: 0,
     margin: 0,
   },
   mark: {

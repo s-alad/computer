@@ -22,7 +22,7 @@ if (failed) history.replaceState(null, '', location.pathname)
 const reason = (error: object | null | undefined) => (error && 'code' in error ? String(error.code) : '')
 const attempt = (run: Promise<{ error: unknown }>, done = () => {}) => run.then(({ error }) => (error ? toast() : done()), () => toast())
 const rename = (id: string, name: string) => authClient.passkey.updatePasskey({ id, name })
-const day = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' })
+const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' })
 
 export function Account() {
   const { data: session } = authClient.useSession()
@@ -93,7 +93,7 @@ function Passkeys({ email, close }: { email: string; close: () => void }) {
               />
               Added {day.format(createdAt)}
             </label>
-            <Button look="bare" aria-label="Remove" onClick={() => attempt(authClient.passkey.deletePasskey({ id }))} style={styles.remove}>
+            <Button look="bare" aria-label="Remove" onClick={() => attempt(authClient.passkey.deletePasskey({ id }))}>
               <Icon name="close" />
             </Button>
           </div>
@@ -111,6 +111,7 @@ function Passkeys({ email, close }: { email: string; close: () => void }) {
 
 const styles = stylex.create({
   avatar: {
+    flexShrink: 0,
     boxSizing: 'border-box',
     width: page.avatar,
     height: page.avatar,
@@ -142,7 +143,7 @@ const styles = stylex.create({
     alignItems: 'center',
     height: heights.large,
     marginInline: `calc(-1 * ${space.large})`,
-    paddingInlineStart: space.large,
+    paddingInline: space.large,
     backgroundImage: { default: 'none', ':focus-within': lights.chosen },
     boxShadow: { default: 'none', ':focus-within': lights.glow },
   },
@@ -155,9 +156,5 @@ const styles = stylex.create({
   name: {
     width: '100%',
     textOverflow: 'ellipsis',
-  },
-  remove: {
-    alignSelf: 'stretch',
-    paddingInline: space.large,
   },
 })

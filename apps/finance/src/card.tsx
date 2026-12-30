@@ -17,7 +17,7 @@ export function useCard({ id, card, face }: { id: string; card: string | null; f
     search: picking && (
       <Search
         title="Card"
-        hint="Search cards"
+        hint="Find a card"
         find={async (text) => cards.filter(({ bank, name }) => text.split(' ').every((word) => `${bank} ${name}`.toLowerCase().includes(word.toLowerCase())))}
         back={() => setPicking(false)}
       >

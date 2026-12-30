@@ -16,7 +16,7 @@ const signed = (amount: number) => `${amount < 0 ? '−' : '+'}${money(Math.abs(
 export function History({ points, read, pick: choose }: { points: Point[]; read: Point | undefined; pick: (point: Point | undefined) => void }) {
   const { hidden } = use(Veil)
   const time = usePeriod(points[0]!.day)
-  const { calendar, now, from, to, day, daily, leap, dates } = time
+  const { calendar, now, from, to, day, daily, pick, dates } = time
   const [open, shut] = day && !calendar ? [move(day, -1, 'day'), day] : [from, to]
   const [start, end] = calendar ? [open, shut] : [[open, points[0]!.day].toSorted()[1]!, [shut, now].toSorted()[0]!]
   const valued = (day: string) => points.findLast((point) => point.day <= day)?.amount
@@ -42,7 +42,8 @@ export function History({ points, read, pick: choose }: { points: Point[]; read:
       time={time}
       name={day ? dates.name : titled({ from, to }, { from: start, to: end })}
       change={<Change change={shown - first} base={first} good={shown >= first} />}
-      pick={daily ? undefined : leap}
+      picked={day}
+      pick={pick}
       cell={(key) => {
         const [start, end] = daily ? [key, key] : [`${key}-01`, monthly(key).to]
         const [before, after] = [valued(move(start, -1, 'day')), start > now ? undefined : valued(end)]

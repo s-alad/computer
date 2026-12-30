@@ -2,7 +2,7 @@ import * as stylex from '@stylexjs/stylex'
 import { Icon } from '@salad/ui/icon'
 import { Pill } from '@salad/ui/pill'
 import { looks, text, tones } from '@salad/ui/styles'
-import { colors, fades, heights, icons, letters, lights, lines, screens, space } from '@salad/ui/tokens.stylex'
+import { colors, heights, icons, letters, lights, lines, screens, space } from '@salad/ui/tokens.stylex'
 import { Children, createContext, use, type ReactNode } from 'react'
 import { saved } from './client'
 import { short } from './dates'
@@ -52,7 +52,7 @@ export function Bar({ parts, pick }: { parts: { key: string; label: string; size
           key={key}
           aria-label={label}
           onClick={() => pick(key)}
-          {...stylex.props(looks.plain, tones[tone], fills[fill % fills.length], styles.share(size), faded && styles.faded)}
+          {...stylex.props(looks.plain, tones[tone], fills[fill % fills.length], styles.share(size), faded && looks.dim)}
         />
         ))}
     </div>
@@ -78,7 +78,7 @@ export const Section = ({
   pick?: Pick
   children: ReactNode
 }) => (
-  <div {...stylex.props(tones[tone], use(Listed) ? styles.columns : styles.table, styles.sheet, dim && styles.dim)}>
+  <div {...stylex.props(tones[tone], use(Listed) ? styles.columns : styles.table, styles.sheet, dim && looks.dim)}>
     <Line pick={pick} style={[styles.group, useSides(), styles.band]}>
       <span {...stylex.props(text.label, tones.quiet, styles.first)}>{name}</span>
       <span {...stylex.props(styles.pills, styles.first)}>{note}</span>
@@ -117,7 +117,7 @@ export function Group({
   const pattern = fill !== undefined && [tones[tone], fills[fill % fills.length]]
 
   return (
-    <div {...stylex.props(styles.columns, styles.part, useSides(), on !== undefined && (on ? styles.chosen : styles.dim))}>
+    <div {...stylex.props(styles.columns, styles.part, useSides(), on !== undefined && (on ? looks.chosen : looks.dim))}>
       {pattern && <i {...stylex.props(pattern, on && tones.accent, styles.edge)} />}
       {name && (
         <Line pick={pick} style={styles.group}>
@@ -290,9 +290,9 @@ export const Mask = ({ bank, network, mask }: { bank?: string | null; network?: 
 
 export const Pending = () => <Pill tone="warm">Pending</Pill>
 
-export const Track = ({ share }: { share: number }) => (
-  <i {...stylex.props(styles.track)}>
-    <i {...stylex.props(styles.used(`${Math.min(share, 1) * 100}%`), share > 1 ? tones.warm : tones.soft)} />
+export const Track = ({ share, tone = 'soft', style }: { share: number; tone?: Tone; style?: stylex.StyleXStyles }) => (
+  <i {...stylex.props(styles.track, style)}>
+    <i {...stylex.props(styles.used(`${Math.max(0, Math.min(share, 1)) * 100}%`), tones[share > 1 ? 'warm' : tone])} />
   </i>
 )
 
@@ -377,7 +377,7 @@ const styles = stylex.create({
     gridColumn: '1 / -1',
     display: 'flex',
     gap: space.hair,
-    height: chart.split,
+    height: space.wide,
     marginBottom: space.large,
   },
   share: (amount: number) => ({
@@ -390,7 +390,10 @@ const styles = stylex.create({
     display: 'inline-flex',
     color: colors.quiet,
   },
-  body: { paddingBottom: space.small },
+  body: {
+    display: { default: 'grid', ':empty': 'none' },
+    paddingBottom: space.small,
+  },
   alone: { paddingTop: space.small },
   tree: { paddingBottom: space.small },
   opened: { marginInlineStart: space.huge },
@@ -409,12 +412,6 @@ const styles = stylex.create({
     width: '100%',
     color: 'inherit',
     textAlign: 'start',
-  },
-  faded: { opacity: fades.dim },
-  dim: { opacity: fades.dim },
-  chosen: {
-    backgroundImage: lights.chosen,
-    boxShadow: lights.glow,
   },
   sheet: { backgroundColor: colors.sheet },
   sides: { paddingInlineStart: space.large },

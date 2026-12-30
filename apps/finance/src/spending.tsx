@@ -34,17 +34,19 @@ export function Spending({ bank }: { bank: Bank }) {
   const goals = useTargets().data
   const time = usePeriod(goals?.since)
   const { span, now, from, to, day: single, before, grid, daily, leap } = time
+  const day = single ?? (search.day && search.day >= from && search.day <= to ? search.day : undefined)
+  const fold = useFold(Boolean(day || find))
   const view = search.view ?? Category
   const billed = monthly(to < now ? to : now)
-  const keys = slots(from, to)
-  const charges = useCharges(from, to).data ?? []
+  const { data: charges } = useCharges(from, to)
   const older = sides(useCharges((before ?? { from }).from, (before ?? { to }).to).data ?? []).out
   const budgeted = sides(useCharges(billed.from, billed.to).data ?? []).out
   const streams = useStreams().data ?? []
-  const targets = goals?.targets ?? []
+  if (!goals || !charges) return null
+
+  const keys = slots(from, to)
   const all = sides(charges)
   const category = all.out.some((row) => row.category === search.category) ? search.category : undefined
-  const day = single ?? (search.day && search.day >= from && search.day <= to ? search.day : undefined)
   const scoped = (rows: Charge[]) => (category ? rows.filter((row) => row.category === category) : rows)
   const picked = (rows: Charge[]) => (day ? rows.filter((row) => row.day === day) : rows)
   const out = scoped(all.out)
@@ -52,7 +54,7 @@ export function Spending({ bank }: { bank: Bank }) {
   const edge = [now, charges[0]?.day ?? ''].toSorted().at(-1)!
   const reach = keys.filter((key) => key <= edge.slice(0, key.length)).length
   const coming = category ? [] : bills(streams, from, daily ? grid.at(-1)! : to).due.filter(({ amount }) => amount > 0)
-  const goal = (key: string | undefined) => targets.find((target) => target.category === (key ?? null))?.amount
+  const goal = (key: string | undefined) => goals.targets.find((target) => target.category === (key ?? null))?.amount
   const budget = goal(category)
   const left = (budget ?? 0) - sum(scoped(budgeted))
   const past = before ? running(each(scoped(older), slots(before.from, before.to))) : []
@@ -63,7 +65,6 @@ export function Spending({ bank }: { bank: Bank }) {
   }
   const named = ({ name, account, other }: Charge) => (other?.linked ? `${account} ${other.account}` : name).toLowerCase()
   const found = (rows: Charge[]) => (find ? rows.filter((row) => named(row).includes(find.toLowerCase())) : rows)
-  const fold = useFold(Boolean(day || find))
   const close = () => setPanel((panel) => ({ ...panel, open: false }))
   const show = (kind: Open['kind'], ids: string[] = [], from?: Open['from']) => setPanel({ open: true, kind, ids, from })
   const { kind: showing, ids: chosen, from: origin } = panel
@@ -115,7 +116,6 @@ export function Spending({ bank }: { bank: Bank }) {
                 aside={!category && billed.to >= now && left > 0 && { amount: left / days(now, billed.to).length, word: 'a day' }}
                 whole={budget}
                 share={1 - left / budget}
-                over={left < 0}
                 pick={() => show('target')}
               />
             )
@@ -177,7 +177,6 @@ export function Spending({ bank }: { bank: Bank }) {
   )
 }
 
-
 const card = ({ pending, bank, mask }: Charge) => (pending ? <Pending /> : mask && <Mask bank={bank} mask={mask} />)
 
 function Ledger({
@@ -235,7 +234,7 @@ function Ledger({
                 sub={label(row.kind === settings.uncategorized ? row.category : row.kind)}
                 digits={card(row)}
                 amount={row.amount}
-                tone={row.pending ? 'quiet' : kind.charge}
+                tone={row.pending ? 'quiet' : kind.row}
                 pick={() => show('charge', [row.id])}
               />
             ))}

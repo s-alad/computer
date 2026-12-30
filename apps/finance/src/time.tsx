@@ -2,7 +2,7 @@ import { Button } from '@salad/ui/button'
 import { Choice } from '@salad/ui/choice'
 import { Icon } from '@salad/ui/icon'
 import { text, tones } from '@salad/ui/styles'
-import { screens, space } from '@salad/ui/tokens.stylex'
+import { heights, screens, space } from '@salad/ui/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { use, type ReactNode } from 'react'
 import { Calendar, type Cell } from './calendar'
@@ -135,6 +135,7 @@ const styles = stylex.create({
     gridTemplateColumns: 'minmax(max-content, 1fr) auto minmax(max-content, 1fr)',
     alignItems: 'center',
     gap: space.small,
+    minHeight: heights.small,
     marginTop: space.large,
   },
   period: {

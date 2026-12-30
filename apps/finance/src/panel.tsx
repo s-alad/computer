@@ -14,9 +14,9 @@ import { useCard } from './card'
 import { api, useEdit, useSave } from './client'
 import { Address, Cents, Coins, Crypto, Held } from './coins'
 import { Form, Remove, Stack, Total, Value, Way, type Counted } from './form'
-import { Mask } from './list'
+import { Mask, Money } from './list'
 import { useLogo } from './logo'
-import { money, quantity } from './money'
+import { quantity } from './money'
 import { settings } from './settings'
 
 const { notes } = settings
@@ -275,7 +275,7 @@ function Coin({ asset, coins, close }: { asset: Asset; coins: Asset[]; close: ()
             {quantity.format(Number(asset.held))} {asset.ticker}
           </Fact>
           <Fact faint label="Value">
-            {money(asset.amount)}
+            <Money amount={asset.amount} />
           </Fact>
         </div>
       </Stack>
@@ -320,6 +320,6 @@ const styles = stylex.create({
   },
   look: {
     flexShrink: 0,
-    color: { default: colors.accent, ':disabled': colors.quiet },
+    color: colors.accent,
   },
 })

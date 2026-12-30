@@ -49,7 +49,6 @@ function Wallet({ back, close, children }: Step) {
   const add = useSave(() => parseResponse(api.wallets.$post({ json: { address } })), close)
   const note = () => {
     if (address && !valid) return notes.address
-    if (found.isFetching) return notes.looking
     return found.isError ? notes.lookup : found.data?.length === 0 && notes.empty
   }
 
@@ -67,7 +66,7 @@ function Wallet({ back, close, children }: Step) {
       )}
       <Note>{note()}</Note>
       <Button type="submit" disabled={add.isPending || !found.data?.length}>
-        Add
+        {found.isFetching ? notes.looking : 'Add'}
       </Button>
     </Form>
   )
@@ -80,7 +79,7 @@ function Coin({ back, close, children }: Step) {
   const add = useSave(() => parseResponse(api.coins.$post({ json: { coin: coin?.coin ?? '', amount } })), close)
   if (picking) {
     return (
-      <Search title="Coin" hint="Search coins" find={(text) => parseResponse(api.coins.$get({ query: { text } }))} back={() => setPicking(false)}>
+      <Search title="Coin" hint="Find a coin" find={(text) => parseResponse(api.coins.$get({ query: { text } }))} back={() => setPicking(false)}>
         {(coin) => (
           <Result
             key={coin.coin}

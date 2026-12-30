@@ -152,13 +152,13 @@ importers:
         specifier: ^19.2.18
         version: 19.2.18
       '@types/react-dom':
-        specifier: ^19.2.4
+        specifier: ^19.2.7
         version: 19.2.7(@types/react@19.2.18)
       tsx:
         specifier: ^4.23.13
         version: 4.23.13
       typescript:
-        specifier: ~6.0.2
+        specifier: ~6.0.3
         version: 6.0.3
 
   apps/index:
@@ -217,10 +217,10 @@ importers:
         specifier: ^19.2.18
         version: 19.2.18
       '@types/react-dom':
-        specifier: ^19.2.4
+        specifier: ^19.2.7
         version: 19.2.7(@types/react@19.2.18)
       typescript:
-        specifier: ~6.0.2
+        specifier: ~6.0.3
         version: 6.0.3
 
   apps/stocks:
@@ -248,10 +248,10 @@ importers:
         specifier: ^19.2.18
         version: 19.2.18
       '@types/react-dom':
-        specifier: ^19.2.4
+        specifier: ^19.2.7
         version: 19.2.7(@types/react@19.2.18)
       typescript:
-        specifier: ~6.0.2
+        specifier: ~6.0.3
         version: 6.0.3
 
   apps/todo:
@@ -279,10 +279,10 @@ importers:
         specifier: ^19.2.18
         version: 19.2.18
       '@types/react-dom':
-        specifier: ^19.2.4
+        specifier: ^19.2.7
         version: 19.2.7(@types/react@19.2.18)
       typescript:
-        specifier: ~6.0.2
+        specifier: ~6.0.3
         version: 6.0.3
 
   packages/auth:

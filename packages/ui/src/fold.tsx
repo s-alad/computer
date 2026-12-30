@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex'
 import type { ReactNode } from 'react'
-import { motion, screens } from './tokens.stylex'
+import { motion } from './tokens.stylex'
 
 export function Fold({ open, children }: { open: boolean; children: ReactNode }) {
   return (
@@ -15,7 +15,7 @@ const styles = stylex.create({
     display: 'grid',
     gridTemplateRows: '0fr',
     transitionProperty: 'grid-template-rows',
-    transitionDuration: { default: motion.speed, [screens.still]: '0s' },
+    transitionDuration: motion.speed,
     transitionTimingFunction: motion.ease,
   },
   open: { gridTemplateRows: '1fr' },

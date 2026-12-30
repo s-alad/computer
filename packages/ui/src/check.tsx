@@ -1,10 +1,11 @@
 import { Checkbox } from '@base-ui/react/checkbox'
 import * as stylex from '@stylexjs/stylex'
 import type { ReactNode } from 'react'
-import { colors, icons, lights, lines, space } from './tokens.stylex'
+import { looks } from './styles'
+import { colors, icons, lines, space } from './tokens.stylex'
 
 export const Check = ({ on, part = false, change, children }: { on: boolean; part?: boolean; change: () => void; children: ReactNode }) => (
-  <label {...stylex.props(styles.check, on && styles.lit)}>
+  <label {...stylex.props(styles.check, on && looks.chosen)}>
     <Checkbox.Root checked={on} indeterminate={part && !on} onCheckedChange={change} {...stylex.props(styles.square, (on || part) && styles.on, part && !on && styles.part)} />
     <span {...stylex.props(styles.content)}>{children}</span>
   </label>
@@ -17,10 +18,6 @@ const styles = stylex.create({
     gap: space.medium,
     paddingInline: space.large,
     cursor: 'pointer',
-  },
-  lit: {
-    backgroundImage: lights.chosen,
-    boxShadow: `inset ${lines.bold} 0 0 ${colors.accent}`,
   },
   square: {
     flexShrink: 0,

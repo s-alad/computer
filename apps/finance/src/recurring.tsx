@@ -9,7 +9,7 @@ import { short, slots } from './dates'
 import { Filter, type View } from './filter'
 import { bills, bunch, each, kinds, label, owed, running, sum, type Bill, type Kind, type Sort } from './flows'
 import { useFold } from './fold'
-import { Group, List, Row, Section } from './list'
+import { Group, List, Money, Row, Section } from './list'
 import { Meter } from './meter'
 import { money } from './money'
 import { Flows } from './picture'
@@ -31,12 +31,14 @@ export function Recurring({ bank }: { bank: Bank }) {
   const go = useGo()
   const [panel, setPanel] = useState<{ open: boolean; id?: string }>({ open: false })
   const [find, setFind] = useState('')
-  const fold = useFold(Boolean(find))
   const time = usePeriod(useTargets().data?.since)
-  const { now, from, to, day, before, grid, daily, leap } = time
+  const { now, from, to, day, before, grid, daily, pick } = time
+  const fold = useFold(Boolean(day || find))
+  const { data: streams } = useStreams()
+  if (!streams) return null
+
   const view = search.view ?? Category
   const keys = slots(from, to)
-  const streams = useStreams().data ?? []
   const { paid, due, moved } = bills(streams, day ?? from, day ?? to)
   const out = [...due, ...paid].filter(({ amount }) => amount > 0)
   const parts = bunch(out, (bill) => bill.category)
@@ -51,7 +53,6 @@ export function Recurring({ bank }: { bank: Bank }) {
   const total = sum(listed)
   const edge = [now, ...spent.map(({ day }) => day)].toSorted().at(-1)!
   const reach = keys.filter((key) => key <= edge.slice(0, key.length)).length
-  const pick = day ? (key: string) => go({ at: key }) : daily ? undefined : leap
   const close = () => setPanel((panel) => ({ ...panel, open: false }))
   const found = (rows: Bill[]) => rows.filter(({ stream }) => stream.name.toLowerCase().includes(find.toLowerCase()))
   const rows = {
@@ -76,12 +77,18 @@ export function Recurring({ bank }: { bank: Bank }) {
               <>
                 {due && view !== Date && <Pill tone="warm">Due</Pill>}
                 {rows.length > 1 && <Pill>{rows.length} paid</Pill>}
-                {rows.length === 1 && last > Math.max(average, 0) && <Pill tone="warm">up {money(last - average)}</Pill>}
+                {rows.length === 1 && last > Math.max(average, 0) && (
+                  <Pill tone="warm">
+                    <span>
+                      up <Money amount={last - average} />
+                    </span>
+                  </Pill>
+                )}
                 <Pill>{label(frequency)}</Pill>
               </>
             }
             amount={amount}
-            tone={view === Date && !due ? 'quiet' : kind.row}
+            tone={view === Date && kind.key === 'out' && !due ? 'quiet' : kind.row}
             pick={() => setPanel({ open: true, id })}
           />
         )
@@ -118,7 +125,7 @@ export function Recurring({ bank }: { bank: Bank }) {
         <Head amount={total} />
         <Time
           time={time}
-          change={sum(settled) > 0 && <Change change={total - sum(settled)} base={sum(settled)} good={total <= sum(settled)} />}
+          change={!day && sum(settled) > 0 && <Change change={total - sum(settled)} base={sum(settled)} good={total <= sum(settled)} />}
           picked={day}
           pick={pick}
           cell={(key) => {
@@ -156,20 +163,18 @@ export function Recurring({ bank }: { bank: Bank }) {
         </Filter>
         <List>
           <Split parts={parts} category={category} focus={(key) => go({ category: key === category ? undefined : key })} />
-          {kinds
-            .filter(({ key }) => key === 'out' || rows[key].length > 0)
-            .map((kind) => (
-              <Section
-                key={kind.key}
-                name={kind.name}
-                amount={sum(kind.key === 'out' ? found(listed) : rows[kind.key])}
-                tone={kind.closed ? 'quiet' : 'ink'}
-                dim={Boolean(category) && kind.key !== 'out'}
-                {...fold(kind.key, !kind.closed)}
-              >
-                {lists[view](kind)}
-              </Section>
-            ))}
+          {kinds.map((kind) => (
+            <Section
+              key={kind.key}
+              name={kind.name}
+              amount={sum(kind.key === 'out' ? found(listed) : rows[kind.key])}
+              tone={kind.closed ? 'quiet' : 'ink'}
+              dim={Boolean(category) && kind.key !== 'out'}
+              {...fold(kind.key, !kind.closed)}
+            >
+              {lists[view](kind)}
+            </Section>
+          ))}
         </List>
       </Side>
       <Drawer open={panel.open} close={close}>

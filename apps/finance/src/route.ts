@@ -27,6 +27,8 @@ export function usePeriod(since?: string | null) {
     return { name: neighbor(stretch(next), stretch(at)), go: open ? () => go({ at: next }) : undefined }
   }
   const grid = cells(from, to)
+  const daily = grid[0]!.length === now.length
+  const leap = (key: string) => go({ span: settings.span, at: monthly(key).to })
   const prior = shift(span, at, -1, true)
   return {
     span,
@@ -40,10 +42,11 @@ export function usePeriod(since?: string | null) {
     to,
     day,
     grid,
-    daily: grid[0]!.length === now.length,
+    daily,
     before: prior ? frame(span, prior) : undefined,
     turn: (span: Span) => go({ span, at: undefined }),
-    leap: (key: string) => go({ span: settings.span, at: monthly(key).to }),
+    leap,
+    pick: day ? (key: string) => go({ at: key }) : daily ? undefined : leap,
     dates: {
       name: titled(day ? { from: day, to: day } : { from, to }),
       earlier: step(-1, (day ?? from) > (since ?? now)),

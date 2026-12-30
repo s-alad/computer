@@ -39,9 +39,9 @@ const kinds = stylex.create({
     color: colors.warm,
   },
   bare: {
+    alignSelf: 'stretch',
     height: 'auto',
-    paddingInline: 0,
+    marginInlineEnd: `calc(-1 * ${space.large})`,
     color: colors.quiet,
-    opacity: 1,
   },
 })

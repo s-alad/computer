@@ -14,11 +14,11 @@ export function Menu() {
   const { data: session } = authClient.useSession()
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
-  if (!session) return location.hostname
+  if (!session) return <span {...stylex.props(looks.clip)}>{location.hostname}</span>
 
   return (
     <>
-      <button onClick={() => setOpen(true)} {...stylex.props(looks.plain, styles.name)}>
+      <button onClick={() => setOpen(true)} {...stylex.props(looks.plain, looks.clip, styles.name)}>
         {location.hostname}
       </button>
       <Drawer side="left" open={open} close={close} style={styles.panel}>

@@ -56,7 +56,10 @@ const styles = stylex.create({
     borderColor: colors.faint,
     outlineOffset: `calc(-1 * ${lines.mid})`,
   },
-  lit: { borderColor: 'transparent' },
+  lit: {
+    borderColor: 'transparent',
+    backgroundOrigin: 'border-box',
+  },
   square: {
     justifyContent: 'center',
     width: heights.small,
