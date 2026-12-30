@@ -8,10 +8,12 @@ import { Pill } from '@salad/ui/pill'
 import { looks, text, tones } from '@salad/ui/styles'
 import { colors, heights, lines, screens, space } from '@salad/ui/tokens.stylex'
 import { useState } from 'react'
-import { useCategories, useCharges, useStreams, useTargets } from './client'
+import { Categories, Split } from './categories'
+import { useCharges, useStreams, useTargets } from './client'
 import { days, monthly, short, slots, titled, weekday } from './dates'
-import { bills, bunch, each, joined, label, running, sides, sum, type Charge } from './flows'
-import { Bar, Group, List, Mask, Money, Nest, Pair, Pending, Row, Section, Subgroup, Track } from './list'
+import { bills, bunch, each, joined, kinds, label, running, sides, sum, type Charge, type Kind } from './flows'
+import { useFold, type Fold } from './fold'
+import { Group, List, Mask, Money, Nest, Pair, Pending, Row, Section, Track } from './list'
 import { Manage } from './manage'
 import { money } from './money'
 import { Flows } from './picture'
@@ -27,18 +29,11 @@ const { Category } = settings.views
 
 const views = Object.entries(settings.views).map(([label, key]) => ({ key, label }))
 
-const kinds = [
-  { name: 'Out', key: 'out', swatch: 'ink', word: 'charges', row: 'soft', charge: 'soft', closed: false },
-  { name: 'In', key: 'in', swatch: 'accent', word: 'deposits', row: 'soft', charge: 'accent', closed: false },
-  { name: 'Not counted', key: 'moved', swatch: 'quiet', word: 'charges', row: 'quiet', charge: 'quiet', closed: true },
-] as const
-
 export function Spending({ bank }: { bank: Bank }) {
   const search = route.useSearch()
   const go = useGo()
   const [sorting, setSorting] = useState(false)
   const [find, setFind] = useState('')
-  const [opens, setOpens] = useState<Record<string, boolean>>({})
   const [panel, setPanel] = useState<Open>({ open: false, kind: 'target', ids: [] })
   const goals = useTargets().data
   const time = usePeriod(goals?.since)
@@ -50,7 +45,6 @@ export function Spending({ bank }: { bank: Bank }) {
   const older = sides(useCharges((before ?? { from }).from, (before ?? { to }).to).data ?? []).out
   const budgeted = sides(useCharges(billed.from, billed.to).data ?? []).out
   const streams = useStreams().data ?? []
-  const categories = useCategories().data ?? []
   const targets = goals?.targets ?? []
   const all = sides(charges)
   const category = all.out.some((row) => row.category === search.category) ? search.category : undefined
@@ -73,6 +67,7 @@ export function Spending({ bank }: { bank: Bank }) {
   }
   const named = ({ name, account, other }: Charge) => (other?.linked ? `${account} ${other.account}` : name).toLowerCase()
   const found = (rows: Charge[]) => (find ? rows.filter((row) => named(row).includes(find.toLowerCase())) : rows)
+  const fold = useFold(Boolean(day || find))
   const close = () => setPanel((panel) => ({ ...panel, open: false }))
   const show = (kind: Open['kind'], ids: string[] = [], from?: Open['from']) => setPanel({ open: true, kind, ids, from })
   const { kind: showing, ids: chosen, from: origin } = panel
@@ -140,11 +135,9 @@ export function Spending({ bank }: { bank: Bank }) {
           rows={{ out: found(view === Category ? picked(all.out) : listed), in: found(picked(all.in)), moved: found(picked(all.moved)) }}
           sums={{ out: sum(found(listed)), in: sum(found(picked(all.in))), moved: sum(found(picked(all.moved))) }}
           parts={bunch(picked(all.out), (row) => row.category)}
-          whole={sum(picked(all.out))}
           category={category}
           view={view}
-          opened={(key, usual) => opens[key] ?? (usual || Boolean(day || find))}
-          flip={(key, open) => setOpens({ ...opens, [key]: !open })}
+          fold={fold}
           used={(key) => (day || goal(key) === undefined ? undefined : sum(budgeted.filter((row) => row.category === key)) / goal(key)!)}
           focus={(key) => go({ category: key === category ? undefined : key })}
           show={show}
@@ -155,10 +148,10 @@ export function Spending({ bank }: { bank: Bank }) {
         {showing === 'charge' &&
           shown.map((row) => {
             const rest = origin?.ids.filter((id) => id !== row.id || row.group === origin.group) ?? []
-            return <Rule key={row.id} heading={titled({ from: row.day, to: row.day })} categories={categories} rows={[row]} back={rest.length ? () => show('merchant', rest) : undefined} />
+            return <Rule key={row.id} heading={titled({ from: row.day, to: row.day })} rows={[row]} back={rest.length ? () => show('merchant', rest) : undefined} />
           })}
         {showing === 'merchant' && shown.length > 0 && (
-          <Rule key={chosen[0]} heading={titled({ from, to })} categories={categories} rows={shown} show={(id) => show('charge', [id], { group: shown[0]!.group, ids: chosen })}>
+          <Rule key={chosen[0]} heading={titled({ from, to })} rows={shown} show={(id) => show('charge', [id], { group: shown[0]!.group, ids: chosen })}>
             {shown.length > 1 && (
               <Foot>
                 <Button look="line" onClick={() => show('manage', chosen, { group: shown[0]!.group, ids: chosen })}>
@@ -173,7 +166,6 @@ export function Spending({ bank }: { bank: Bank }) {
           <Manage
             key={chosen[0]}
             heading={titled({ from, to })}
-            categories={categories}
             rows={shown}
             back={origin && ((ids) => show('merchant', ids))}
             close={close}
@@ -215,7 +207,6 @@ function Gauge({ budget, left, daily, set }: { budget: number | undefined; left:
   )
 }
 
-type Kind = (typeof kinds)[number]
 type View = (typeof settings.views)[keyof typeof settings.views]
 
 const card = ({ pending, bank, mask }: Charge) => (pending ? <Pending /> : mask && <Mask bank={bank} mask={mask} />)
@@ -224,11 +215,9 @@ function Ledger({
   rows,
   sums,
   parts,
-  whole,
   category,
   view,
-  opened,
-  flip,
+  fold,
   used,
   focus,
   show,
@@ -236,19 +225,13 @@ function Ledger({
   rows: Record<Kind['key'], Charge[]>
   sums: Record<Kind['key'], number>
   parts: { key: string; amount: number }[]
-  whole: number
   category: string | undefined
   view: View
-  opened: (key: string, usual: boolean) => boolean
-  flip: (key: string, open: boolean) => void
+  fold: Fold
   used: (key: string) => number | undefined
   focus: (key: string) => void
   show: (kind: Open['kind'], ids: string[]) => void
 }) {
-  const fold = (key: string, usual: boolean) => {
-    const open = opened(key, usual)
-    return { open, pick: () => flip(key, open) }
-  }
   const shops = (kind: Kind, found: Charge[]) =>
     bunch(found, (row) => row.group).map(({ key, rows: [first, ...more], amount }) => (
       <Row
@@ -264,32 +247,11 @@ function Ledger({
       />
     ))
   const lists = {
-    category: (kind: Kind, found: Charge[]) =>
-      bunch(found, (row) => row.category).map(({ key, rows, amount }, index, { length }) => {
-        const top = kind.key === 'out'
-        const lit = top && key === category
-        return (
-          <Group
-            key={key}
-            name={label(key)}
-            amount={amount}
-            {...(!kind.closed && { fill: top ? parts.findIndex((part) => part.key === key) : index })}
-            tone={kind.swatch}
-            share={top && amount > 0 && amount / whole}
-            note={top && used(key) !== undefined && <Track share={used(key)!} />}
-            on={top && category ? lit : undefined}
-            {...fold(`${kind.key} ${key}`, kind.closed || lit || length === 1)}
-          >
-            <Nest>
-              {bunch(rows, (row) => row.kind).map(({ key: name, rows, amount }, _, { length }) => (
-                <Subgroup key={name} name={label(name)} amount={amount} tone={kind.row} {...fold(`${kind.key} ${key} ${name}`, length === 1)}>
-                  {shops(kind, rows)}
-                </Subgroup>
-              ))}
-            </Nest>
-          </Group>
-        )
-      }),
+    category: (kind: Kind, found: Charge[]) => (
+      <Categories kind={kind} rows={found} parts={parts} category={category} fold={fold} note={(key) => used(key) !== undefined && <Track share={used(key)!} />}>
+        {(rows) => shops(kind, rows)}
+      </Categories>
+    ),
     merchant: (kind: Kind, found: Charge[]) => <Group>{shops(kind, found)}</Group>,
     day: (kind: Kind, found: Charge[]) =>
       bunch(found, (row) => row.day)
@@ -318,9 +280,7 @@ function Ledger({
 
   return (
     <List>
-      {parts.filter(({ amount }) => amount > 0).length > 1 && (
-        <Bar parts={parts.map(({ key, amount }, fill) => ({ key, label: label(key), size: amount, fill, faded: Boolean(category) && key !== category }))} pick={focus} />
-      )}
+      <Split parts={parts} category={category} focus={focus} />
       {kinds.map((kind) => (
         <Section
           key={kind.key}

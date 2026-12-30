@@ -6,7 +6,7 @@ import { Field, Fields, Select, TextEdit } from '@salad/ui/field'
 import { Pill } from '@salad/ui/pill'
 import { parseResponse } from 'hono/client'
 import { useState, type ReactNode } from 'react'
-import { answer, api, partner, useCharges, useEdit, useTargets } from './client'
+import { answer, api, partner, useCategories, useCharges, useEdit, useTargets } from './client'
 import { monthly, move, short, today } from './dates'
 import { bunch, code, label, moved, sentence, sides, sum, type Charge, type Joined, type Sort, type Stream } from './flows'
 import { Form, Picked, Remove, Result, Search, Stack, Total, Value } from './form'
@@ -27,10 +27,46 @@ const scope = (count: number) => (count === 1 ? 'Saved for this charge' : `Saved
 
 type Edit = { category?: string | null; kind?: string | null; counted?: boolean | null; label?: string }
 
+const put = (of: string | string[], rule: Edit, alike?: boolean) => parseResponse(api.charges.$put({ json: { of, ...rule, alike } }))
+
+const restore = <Row extends { id: string; amount: number }>(rows: Row[], old: (row: Row) => Edit) =>
+  Promise.all(bunch(rows, (row) => JSON.stringify(old(row))).map(({ rows: same }) => put(same.map(({ id }) => id), old(same[0]!))))
+
+function useSort({ category, kind }: Sort, save: (rule: Edit) => void) {
+  const [picking, setPicking] = useState(false)
+  const known = useCategories().data ?? []
+  return {
+    search: picking && (
+      <Kinds
+        category={category}
+        kinds={[...new Set(known.filter((row) => row.category === category).map(({ kind }) => kind))].toSorted()}
+        back={() => setPicking(false)}
+        pick={(kind) => {
+          setPicking(false)
+          save({ category, kind })
+        }}
+      />
+    ),
+    fields: (
+      <>
+        <Field label="Category">
+          <Select value={category} onChange={({ target: { value } }) => save({ category: value, kind: null, counted: !moved(value) })}>
+            {[...new Set([category, ...known.map(({ category }) => category)])].map((name) => (
+              <option key={name} value={name}>
+                {sentence(name)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Picked label="Kind" name={sentence(kind)} open={() => setPicking(true)} />
+      </>
+    ),
+  }
+}
+
 export function Rule({
   rows,
   heading,
-  categories,
   title,
   back,
   show,
@@ -38,13 +74,11 @@ export function Rule({
 }: {
   rows: Charge[]
   heading: string
-  categories: Sort[]
   title?: string
   back?: (() => void) | undefined
   show?: (id: string) => void
   children?: ReactNode
 }) {
-  const [picking, setPicking] = useState(false)
   const first = rows[0]!
   const ids = rows.map(({ id }) => id)
   const whole = show !== undefined
@@ -52,7 +86,6 @@ export function Rule({
   const vague = first.merchant === first.memo
   const ruled = whole && !named && rows.every(({ own }) => own.category === null && own.counted === null)
   const edit = useEdit('charges')
-  const put = (of: string | string[], rule: Edit, alike?: boolean) => parseResponse(api.charges.$put({ json: { of, ...rule, alike } }))
   const govern = (rule: Edit) => parseResponse(api.merchants.$put({ json: { id: first.merchant, ...rule } }))
   const drawn = rows.find(({ site }) => site)
   const logo = useLogo({
@@ -63,7 +96,6 @@ export function Rule({
     list: 'charges',
     adopt: !whole && !named && vague && ((label) => put(ids, { label })),
   })
-  if (logo.search) return logo.search
 
   const save = (rule: Edit, old = ({ own, rule }: Charge): Edit => (ruled && rule) || own) => {
     const changed = { ids }
@@ -74,9 +106,10 @@ export function Rule({
       }
       return edit(run, () => put(changed.ids, old(first)), () => scope(changed.ids.length))
     }
-    const undo = () => Promise.all(bunch(rows, (row) => JSON.stringify(old(row))).map(({ rows: same }) => put(same.map(({ id }) => id), old(same[0]!))))
-    return edit(() => put(ids, rule), undo, () => scope(ids.length))
+    return edit(() => put(ids, rule), () => restore(rows, old), () => scope(ids.length))
   }
+  const sort = useSort(first, save)
+  if (logo.search || sort.search) return logo.search || sort.search
 
   const name = (label: string) => {
     if (!label || !whole || named || !vague) return save({ label }, ({ label }) => ({ label: label ?? '' }))
@@ -93,38 +126,13 @@ export function Rule({
     return edit(run, undo, () => scope(changed.ids.length))
   }
 
-  if (picking)
-    return (
-      <Kinds
-        category={first.category}
-        kinds={[...new Set(categories.filter(({ category }) => category === first.category).map(({ kind }) => kind))].toSorted()}
-        back={() => setPicking(false)}
-        pick={(kind) => {
-          setPicking(false)
-          save({ category: first.category, kind })
-        }}
-      />
-    )
-
   return (
     <>
       <Heading title={title ?? first.name} back={back} />
       <Stack>
         <Name value={first.label} hint={(first.label && first.memo) || first.name} save={name} />
         {logo.field}
-        <Field label="Category">
-          <Select
-            value={first.category}
-            onChange={({ target: { value: category } }) => save({ category, kind: null, counted: !moved(category) })}
-          >
-            {[...new Set([first.category, ...categories.map(({ category }) => category)])].map((name) => (
-              <option key={name} value={name}>
-                {sentence(name)}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Picked label="Kind" name={sentence(first.kind)} open={() => setPicking(true)} />
+        {sort.fields}
         <Fields label="Counts as">
           <Choice
             label="Counts as"
@@ -232,18 +240,21 @@ export function Linked({ rows, heading, close }: { rows: Joined[]; heading: stri
 }
 
 export function Billing({ stream, close }: { stream: Stream; close: () => void }) {
-  const edit = useEdit('streams')
-  const finish = useEdit('streams', close)
-  const put = (json: { hidden?: boolean; label?: string }) => () => parseResponse(api.streams.$put({ json: { id: stream.id, ...json } }))
-  const logo = useLogo({ id: stream.group, name: stream.name, site: stream.site, image: stream.image, list: 'streams' })
-  if (logo.search) return logo.search
+  const edit = useEdit('charges')
+  const finish = useEdit('charges', close)
+  const change = (json: { hidden?: boolean; label?: string }) => () => parseResponse(api.streams.$put({ json: { id: stream.id, ...json } }))
+  const logo = useLogo({ id: stream.group, name: stream.name, site: stream.site, image: stream.image, list: 'charges' })
+  const ids = stream.paid.map(({ id }) => id)
+  const sort = useSort(stream, (rule) => edit(() => put(ids, rule), () => restore(stream.paid, ({ own }) => own), () => scope(ids.length)))
+  if (logo.search || sort.search) return logo.search || sort.search
 
   return (
     <>
       <Heading title={stream.name} />
       <Stack>
-        <Name value={stream.label} hint={stream.paid[0]?.memo ?? stream.name} save={(label) => edit(put({ label }), put({ label: stream.label ?? '' }))} />
+        <Name value={stream.label} hint={stream.paid[0]?.memo ?? stream.name} save={(label) => edit(change({ label }), change({ label: stream.label ?? '' }))} />
         {logo.field}
+        {sort.fields}
         <div>
           <Fact faint label="From">
             {stream.account} {stream.mask && <Mask bank={stream.bank} mask={stream.mask} />}
@@ -261,7 +272,7 @@ export function Billing({ stream, close }: { stream: Stream; close: () => void }
             ))}
           </Group>
         </Section>
-        <Remove pick={() => finish(put({ hidden: !stream.hidden }), put({ hidden: stream.hidden }))} label={stream.hidden ? 'Recurring' : 'Not recurring'} />
+        <Remove pick={() => finish(change({ hidden: !stream.hidden }), change({ hidden: stream.hidden }))} label={stream.hidden ? 'Recurring' : 'Not recurring'} />
       </Stack>
     </>
   )

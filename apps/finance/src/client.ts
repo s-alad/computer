@@ -41,8 +41,10 @@ export const useCharges = (from: string, to: string) =>
   useStored('charges', async () => (await parseResponse(api.charges.$get({ query: { from, to } }))).map((row) => ({ ...row, amount: Number(row.amount), came: Number(row.amount) < 0 })), from, to)
 
 export const useStreams = () =>
-  useStored('streams', async () =>
-    (await parseResponse(api.streams.$get())).map((row) => ({ ...row, last: Number(row.last), average: Number(row.average) })),
+  useStored(
+    'charges',
+    async () => (await parseResponse(api.streams.$get())).map((row) => ({ ...row, last: Number(row.last), average: Number(row.average) })),
+    'streams',
   )
 
 export const useTargets = () =>

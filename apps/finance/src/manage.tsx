@@ -6,7 +6,7 @@ import { colors, heights, lines, space } from '@salad/ui/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { useState, type ReactNode } from 'react'
 import { answer, partner, saved, useAccounts, useEdit } from './client'
-import { bunch, joined, piles, sum, type Charge, type Sort } from './flows'
+import { bunch, joined, piles, sum, type Charge } from './flows'
 import { Result, Search } from './form'
 import { Entry, Money, Pair, Section } from './list'
 import { Rule } from './rules'
@@ -19,13 +19,11 @@ const place = ({ group, category, kind, counted }: Charge) => [group, category, 
 export function Manage({
   rows,
   heading,
-  categories,
   back,
   close,
 }: {
   rows: Charge[]
   heading: string
-  categories: Sort[]
   back: ((ids: string[]) => void) | undefined
   close: () => void
 }) {
@@ -44,7 +42,7 @@ export function Manage({
 
   if (editing)
     return (
-      <Rule rows={picked} categories={categories} title={`${picked.length} picked`} heading="Picked" back={() => (left.length ? setEditing(false) : close())}>
+      <Rule rows={picked} title={`${picked.length} picked`} heading="Picked" back={() => (left.length ? setEditing(false) : close())}>
         <Foot>
           <Button onClick={done}>Done</Button>
         </Foot>

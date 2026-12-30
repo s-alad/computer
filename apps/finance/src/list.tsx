@@ -80,8 +80,8 @@ export const Section = ({
 }) => (
   <div {...stylex.props(tones[tone], use(Listed) ? styles.columns : styles.table, styles.sheet, dim && styles.dim)}>
     <Line pick={pick} style={[styles.group, useSides(), styles.band]}>
-      <span {...stylex.props(text.label, tones.quiet)}>{name}</span>
-      <span {...stylex.props(styles.pills)}>{note}</span>
+      <span {...stylex.props(text.label, tones.quiet, styles.first)}>{name}</span>
+      <span {...stylex.props(styles.pills, styles.first)}>{note}</span>
       <span {...stylex.props(text.figure, styles.amount)}>
         <Money amount={amount} />
       </span>
@@ -351,6 +351,10 @@ const styles = stylex.create({
     minWidth: 0,
   },
   wide: { gridColumn: '1 / 3' },
+  first: {
+    gridColumn: '1 / 3',
+    gridRow: 1,
+  },
   whole: { gridColumn: '1 / 4' },
   pills: {
     display: 'flex',

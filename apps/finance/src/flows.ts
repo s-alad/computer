@@ -5,8 +5,17 @@ import { settings } from './settings'
 export type Charge = NonNullable<ReturnType<typeof useCharges>['data']>[number]
 export type Joined = Charge & { other: NonNullable<Charge['other']> }
 export type Sort = Pick<Charge, 'category' | 'kind'>
+export type Bill = ReturnType<typeof bills>['paid'][number]
 export type Stream = NonNullable<ReturnType<typeof useStreams>['data']>[number]
 export type Paid = Pick<Charge, 'day' | 'memo' | 'name' | 'bank' | 'account' | 'mask' | 'amount'> & { pending?: boolean }
+
+export const kinds = [
+  { name: 'Out', key: 'out', swatch: 'ink', word: 'charges', row: 'soft', charge: 'soft', closed: false },
+  { name: 'In', key: 'in', swatch: 'accent', word: 'deposits', row: 'soft', charge: 'accent', closed: false },
+  { name: 'Not counted', key: 'moved', swatch: 'quiet', word: 'charges', row: 'quiet', charge: 'quiet', closed: true },
+] as const
+
+export type Kind = (typeof kinds)[number]
 
 type Sized = { amount: number }
 
@@ -63,10 +72,12 @@ export function sides(rows: Charge[]) {
 }
 
 export function bills(streams: Stream[], from: string, to: string) {
-  const live = streams.filter(({ hidden }) => !hidden)
+  const live = streams.filter(({ hidden, counted }) => counted && !hidden)
+  const bill = (stream: Stream, day: string, amount: number, due = false) => ({ stream, day, amount, due, category: stream.category, kind: stream.kind })
   return {
-    paid: live.flatMap((stream) => stream.paid.filter(({ day }) => day >= from && day <= to).map(({ day, amount }) => ({ stream, day, amount }))),
-    due: live.flatMap((stream) => dues(stream.next, to, settings.every[stream.frequency]).map((day) => ({ stream, day, amount: stream.last }))),
+    paid: live.flatMap((stream) => stream.paid.filter(({ day }) => day >= from && day <= to).map(({ day, amount }) => bill(stream, day, amount))),
+    due: live.flatMap((stream) => dues(stream.next, to, settings.every[stream.frequency]).map((day) => bill(stream, day, stream.last, true))),
+    moved: streams.filter((stream) => !live.includes(stream)).map((stream) => bill(stream, stream.paid[0]!.day, Math.abs(stream.last))),
   }
 }
 

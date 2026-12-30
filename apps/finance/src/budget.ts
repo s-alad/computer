@@ -11,6 +11,7 @@ import { code } from './flows'
 import { fill, find } from './logos'
 import { settings } from './settings'
 
+type Own = Pick<typeof transaction.$inferSelect, 'category' | 'kind' | 'counted'>
 type Bank = { id: string; token: string | null; cursor: string | null }
 
 const excluded = (...columns: string[]) => Object.fromEntries(columns.map((column) => [column, sql.raw(`excluded."${column}"`)]))
@@ -141,6 +142,22 @@ async function bills(plaid: PlaidClient, owner: string, { id, token }: Bank) {
   }
 }
 
+const settle = (tx: Tx) => {
+  const usual = tx
+    .select({ charges: stream.charges, category: transaction.category, kind: transaction.kind, counted: transaction.counted })
+    .from(stream)
+    .innerJoin(transaction, sql`${transaction.id} = any(${stream.charges})`)
+    .where(isNotNull(transaction.category))
+    .groupBy(stream.id, transaction.category, transaction.kind, transaction.counted)
+    .having(sql`count(*) * 2 >= cardinality(${stream.charges})`)
+    .as('usual')
+  return tx
+    .update(transaction)
+    .set({ category: usual.category, kind: usual.kind, counted: usual.counted })
+    .from(usual)
+    .where(and(sql`${transaction.id} = any(${usual.charges})`, isNull(transaction.category), isNull(transaction.counted)))
+}
+
 export async function track(plaid: PlaidClient, owner: string) {
   const banks = await within(owner, (tx) =>
     tx.select({ id: connection.id, token: connection.token, cursor: connection.cursor }).from(connection).where(isNotNull(connection.token)),
@@ -149,10 +166,11 @@ export async function track(plaid: PlaidClient, owner: string) {
   const read = await Promise.allSettled(jobs.map(({ save }) => save))
   const failed = read.flatMap((result, index) => (result.status === 'rejected' ? [{ connection: jobs[index]?.connection, error: result.reason }] : []))
   if (failed.length) log.error({ action: 'track', failed })
-  await within(owner, (tx) => Promise.all(read.flatMap((result) => (result.status === 'fulfilled' ? [result.value(tx)] : []))))
+  await within(owner, async (tx) => {
+    await Promise.all(read.flatMap((result) => (result.status === 'fulfilled' ? [result.value(tx)] : [])))
+    await settle(tx)
+  })
 }
-
-const paid = sql<string>`coalesce((select ${transaction.merchant} from ${transaction} where ${transaction.id} = any(${stream.charges}) limit 1), ${stream.id})`
 
 const site = (label: SQLWrapper, merchant = label) =>
   sql<string | null>`(select ${logo.site} from ${logo} where ${logo.id} in (${label}, ${merchant}) order by ${logo.id} = ${label} desc nulls last limit 1)`
@@ -162,6 +180,9 @@ const drawn = (label: SQLWrapper, merchant = label) =>
 
 const moved = ({ broad, fine }: Pick<typeof transaction, 'broad' | 'fine'>) =>
   or(inArray(broad, [...settings.uncounted.categories]), inArray(fine, [...settings.uncounted.categories]))
+
+const counted = sql<boolean>`coalesce(${transaction.counted}, ${merchant.counted}, (${or(moved(transaction), inArray(account.type, [...settings.uncounted.accounts]))}) is not true)`
+const own = { category: transaction.category, kind: transaction.kind, counted: transaction.counted }
 
 const into = aliasedTable(transaction, 'into')
 const there = aliasedTable(account, 'there')
@@ -269,8 +290,8 @@ export const budget = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
           bank: drawn(connection.institution),
           category,
           kind,
-          counted: sql<boolean>`coalesce(${transaction.counted}, ${merchant.counted}, (${or(moved(transaction), inArray(account.type, [...settings.uncounted.accounts]))}) is not true)`,
-          own: { category: transaction.category, kind: transaction.kind, counted: transaction.counted },
+          counted,
+          own,
           rule: { category: merchant.category, kind: merchant.kind, counted: merchant.counted },
           given: merchant.label,
           label: called,
@@ -378,32 +399,44 @@ export const budget = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
   )
   .get('/streams', async (c) =>
     c.json(
-      await within(c.get('jwtPayload').sub, (tx) =>
-        tx
+      await within(c.get('jwtPayload').sub, (tx) => {
+        const newest = tx
+          .select({ merchant: transaction.merchant, label: sql<string | null>`${merchant.label}`.as('named'), category: category.as('category'), kind: kind.as('kind'), counted: counted.as('counted') })
+          .from(transaction)
+          .leftJoin(merchant, eq(merchant.id, transaction.merchant))
+          .where(sql`${transaction.id} = any(${stream.charges})`)
+          .orderBy(desc(transaction.day))
+          .limit(1)
+          .as('newest')
+        return tx
           .select({
             id: stream.id,
-            name: sql<string>`coalesce(${stream.label}, (select ${merchant.label} from ${merchant} where ${merchant.id} = ${paid}), ${stream.name})`,
+            name: sql<string>`coalesce(${stream.label}, ${newest.label}, ${stream.name})`,
             label: stream.label,
             frequency: stream.frequency,
             last: stream.last,
             average: stream.average,
             next: stream.next,
             hidden: stream.hidden,
+            category: newest.category,
+            kind: newest.kind,
+            counted: newest.counted,
             mask: account.mask,
             account: account.name,
             bank: drawn(connection.institution),
-            group: sql<string>`coalesce(${stream.label}, ${paid})`,
-            site: site(stream.label, paid),
-            image: drawn(stream.label, paid),
-            paid: sql<{ id: string; day: string; amount: number; memo: string | null }[]>`(
-              select coalesce(json_agg(json_build_object('id', ${transaction.id}, 'day', ${transaction.day}, 'amount', ${transaction.amount}, 'memo', ${transaction.memo}) order by ${transaction.day} desc), '[]')
+            group: sql<string>`coalesce(${stream.label}, ${newest.merchant})`,
+            site: site(stream.label, newest.merchant),
+            image: drawn(stream.label, newest.merchant),
+            paid: sql<{ id: string; day: string; amount: number; memo: string | null; own: Own }[]>`(
+              select json_agg(json_build_object('id', ${transaction.id}, 'day', ${transaction.day}, 'amount', ${transaction.amount}, 'memo', ${transaction.memo}, 'own', json_build_object('category', ${own.category}, 'kind', ${own.kind}, 'counted', ${own.counted})) order by ${transaction.day} desc)
               from ${transaction} where ${transaction.id} = any(${stream.charges})
             )`,
           })
           .from(stream)
           .innerJoin(account, eq(account.id, stream.account))
-          .innerJoin(connection, eq(connection.id, account.connection)),
-      ),
+          .innerJoin(connection, eq(connection.id, account.connection))
+          .innerJoinLateral(newest, sql`true`)
+      }),
     ),
   )
   .put('/streams', zValidator('json', z.object({ id: z.string(), hidden: z.boolean().optional(), label: named })), async (c) => {
