@@ -1,6 +1,6 @@
 import { Pill } from '@salad/ui/pill'
 import { Fragment, useState } from 'react'
-import { Bar, Group, List, Mask, Opened, Row, Section } from './list'
+import { Bar, Group, List, Mask, Row, Section, Tree } from './list'
 import { quantity } from './money'
 import type { Asset } from './panel'
 import { settings } from './settings'
@@ -150,11 +150,11 @@ export function Breakdown({
                           />
                         ))}
                       {rows.length > 1 && folded.open && (
-                        <Opened>
+                        <Tree>
                           {rows.map((account) => (
-                            <Row key={account.id} bare inner name={line(account)} sub={account.held && owned([account])} digits={digits({ ...account, network: null })} amount={account.amount} tone="quiet" pick={() => edit(account)} />
+                            <Row key={account.id} bare inner name={line(account)} sub={account.held && owned([account])} digits={digits({ ...account, network: null })} amount={account.amount} pick={() => edit(account)} />
                           ))}
-                        </Opened>
+                        </Tree>
                       )}
                     </Fragment>
                   )

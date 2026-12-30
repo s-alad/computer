@@ -115,7 +115,7 @@ export function Manage({
               )}
               <div {...stylex.props(styles.tree)}>
                 {group.map((row) => (
-                  <div key={row.id} {...stylex.props(styles.branch)}>
+                  <div key={row.id} {...stylex.props(looks.branch)}>
                     {check([row], <Entry row={row} />)}
                   </div>
                 ))}
@@ -188,27 +188,6 @@ const styles = stylex.create({
   },
   loose: { paddingTop: space.small },
   tree: { paddingInlineStart: space.wide },
-  branch: {
-    position: 'relative',
-    '::before': {
-      content: '""',
-      position: 'absolute',
-      top: 0,
-      bottom: { default: 0, ':last-child': '50%' },
-      insetInlineStart: 0,
-      width: lines.thin,
-      backgroundColor: colors.strong,
-    },
-    '::after': {
-      content: '""',
-      position: 'absolute',
-      top: '50%',
-      insetInlineStart: 0,
-      width: space.medium,
-      height: lines.thin,
-      backgroundColor: colors.strong,
-    },
-  },
   head: {
     justifyContent: 'space-between',
     width: '100%',

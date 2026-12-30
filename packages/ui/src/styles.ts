@@ -121,6 +121,27 @@ export const looks = stylex.create({
     borderTopStyle: 'solid',
     borderTopColor: colors.faint,
   },
+  branch: {
+    position: 'relative',
+    '::before': {
+      content: '""',
+      position: 'absolute',
+      top: 0,
+      bottom: { default: 0, ':last-child': '50%' },
+      insetInlineStart: 0,
+      width: lines.thin,
+      backgroundColor: colors.strong,
+    },
+    '::after': {
+      content: '""',
+      position: 'absolute',
+      top: '50%',
+      insetInlineStart: 0,
+      width: space.medium,
+      height: lines.thin,
+      backgroundColor: colors.strong,
+    },
+  },
   clip: {
     overflow: 'hidden',
     textOverflow: 'ellipsis',

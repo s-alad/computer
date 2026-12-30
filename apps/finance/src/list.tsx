@@ -3,7 +3,7 @@ import { Icon } from '@salad/ui/icon'
 import { Pill } from '@salad/ui/pill'
 import { looks, text, tones } from '@salad/ui/styles'
 import { colors, fades, heights, icons, letters, lights, lines, screens, space } from '@salad/ui/tokens.stylex'
-import { createContext, use, type ReactNode } from 'react'
+import { Children, createContext, use, type ReactNode } from 'react'
 import { saved } from './client'
 import { short } from './dates'
 import { sum, type Joined, type Paid } from './flows'
@@ -140,9 +140,15 @@ export function Group({
   )
 }
 
-export const Nest = ({ children }: { children: ReactNode }) => <div {...stylex.props(styles.columns, styles.nest, styles.outer)}>{children}</div>
+export const Nest = ({ children }: { children: ReactNode }) => <div {...stylex.props(styles.columns, styles.deep)}>{children}</div>
 
-export const Opened = ({ children }: { children: ReactNode }) => <div {...stylex.props(styles.columns, styles.nest, styles.opened)}>{children}</div>
+export const Tree = ({ style = styles.opened, children }: { style?: stylex.StyleXStyles; children: ReactNode }) => (
+  <div {...stylex.props(styles.columns, styles.tree, style)}>
+    {Children.map(children, (child) => (
+      <div {...stylex.props(styles.columns, looks.branch, styles.hung)}>{child}</div>
+    ))}
+  </div>
+)
 
 export const Subgroup = ({ name, amount, tone, open, pick, children }: { name: string; amount: number; tone: Tone; open: boolean; pick: Pick; children: ReactNode }) => (
   <>
@@ -153,7 +159,7 @@ export const Subgroup = ({ name, amount, tone, open, pick, children }: { name: s
       </span>
       <Caret open={open} />
     </Line>
-    {open && <div {...stylex.props(styles.columns, styles.nest, styles.inner)}>{children}</div>}
+    {open && <Tree style={styles.stores}>{children}</Tree>}
   </>
 )
 
@@ -183,7 +189,7 @@ export function Row({
   pick?: Pick
 }) {
   const picture = image && saved(image)
-  const title = <span {...stylex.props(inner ? [text.label, tones.soft] : text.name, bare || !sub ? styles.bare : looks.clip)}>{name}</span>
+  const title = <span {...stylex.props(text.name, inner && [styles.minor, tones.soft], bare || !sub ? styles.bare : looks.clip)}>{name}</span>
   const figure = (
     <span {...stylex.props(text.figure, tones[tone])}>
       <Money amount={amount} />
@@ -191,7 +197,7 @@ export function Row({
   )
 
   return (
-    <Line pick={pick} style={[styles.account, !bare && !flush && styles.deep]}>
+    <Line pick={pick} style={[styles.account, inner && styles.inner, !bare && !flush && styles.deep]}>
       <span {...stylex.props(styles.lead, styles.whole)}>
         {!bare && (
           <span {...stylex.props(text.note, tones.soft, styles.badge)}>
@@ -386,20 +392,19 @@ const styles = stylex.create({
   },
   body: { paddingBottom: space.small },
   alone: { paddingTop: space.small },
-  nest: {
-    paddingBlock: space.tiny,
-    paddingInlineStart: space.medium,
-    backgroundColor: colors.sheet,
-  },
-  outer: {
-    marginInlineStart: space.medium,
-    marginBottom: `calc(-1 * ${space.small})`,
+  tree: { paddingBottom: space.small },
+  opened: { marginInlineStart: space.huge },
+  stores: { marginInlineStart: { default: space.tiny, [screens.phone]: `calc(-1 * (${space.large} + ${space.tiny}))` } },
+  hung: {
+    paddingInlineStart: `calc(${space.medium} + ${space.small})`,
+    '::before': { top: { default: 0, ':first-child': `calc(-1 * ${space.small})` } },
   },
   inner: {
-    marginInlineStart: { default: 0, [screens.phone]: `calc(-1 * ${space.medium})` },
-    paddingBottom: space.small,
+    minHeight: heights.large,
+    paddingBlock: space.tiny,
+    paddingInlineStart: space.small,
   },
-  opened: { marginInlineStart: `calc(${space.wide} + ${heights.small})` },
+  minor: { fontSize: letters.figure },
   press: {
     width: '100%',
     color: 'inherit',
