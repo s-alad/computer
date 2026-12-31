@@ -20,7 +20,7 @@ import { route, useGo, usePeriod } from './route'
 import { Linked, Rule, Target } from './rules'
 import { settings } from './settings'
 import { Change, Time } from './time'
-import { type Bank, Chip, Chips, Head, Main, Side } from './view'
+import { type Bank, Chip, Chips, Head, Lost, Main, Side } from './view'
 
 type Open = { open: boolean; kind: 'target' | 'merchant' | 'charge' | 'manage' | 'pair'; ids: string[]; from?: { group: string; ids: string[] } | undefined }
 
@@ -31,18 +31,20 @@ export function Spending({ bank }: { bank: Bank }) {
   const go = useGo()
   const [find, setFind] = useState('')
   const [panel, setPanel] = useState<Open>({ open: false, kind: 'target', ids: [] })
-  const goals = useTargets().data
+  const targets = useTargets()
+  const goals = targets.data
   const time = usePeriod(goals?.since)
   const { span, now, from, to, day: single, before, grid, daily, leap } = time
   const day = single ?? (search.day && search.day >= from && search.day <= to ? search.day : undefined)
   const fold = useFold(Boolean(day || find))
   const view = search.view ?? Category
   const billed = monthly(to < now ? to : now)
-  const { data: charges } = useCharges(from, to)
+  const read = useCharges(from, to)
+  const charges = read.data
   const older = sides(useCharges((before ?? { from }).from, (before ?? { to }).to).data ?? []).out
   const budgeted = sides(useCharges(billed.from, billed.to).data ?? []).out
   const streams = useStreams().data ?? []
-  if (!goals || !charges) return null
+  if (!goals || !charges) return <Lost reads={[targets, read]} />
 
   const keys = slots(from, to)
   const all = sides(charges)

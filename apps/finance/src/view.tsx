@@ -67,6 +67,9 @@ export function Side({ bank, children }: { bank: Bank; children: ReactNode }) {
   )
 }
 
+export const Lost = ({ reads }: { reads: { isLoadingError: boolean }[] }) =>
+  reads.some(({ isLoadingError }) => isLoadingError) && <p {...stylex.props(text.name, looks.alert, styles.notice)}>{settings.notes.lost}</p>
+
 export const Main = ({ children }: { children: ReactNode }) => <div {...stylex.props(styles.stuck)}>{children}</div>
 
 export const Pinned = ({ children }: { children: ReactNode }) => <div {...stylex.props(styles.stuck, styles.pinned)}>{children}</div>

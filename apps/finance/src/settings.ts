@@ -62,9 +62,11 @@ export const settings = {
   order: 'money',
   banked: 'Group',
   pause: 300,
+  pass: 600_000,
   notes: {
     twice: 'Already added',
     address: 'Not a public address',
+    lost: 'Could not load this, reload the page to try again',
     looking: 'Looking it up',
     lookup: 'Lookup failed, try again',
     empty: 'Nothing found',

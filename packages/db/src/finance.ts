@@ -144,7 +144,6 @@ export const stream = finance.table(
     next: date('next'),
     charges: text('charges').array().notNull(),
     hidden: boolean('hidden').notNull().default(false),
-    label: text('label'),
   },
   () => [own()],
 )

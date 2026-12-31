@@ -72,10 +72,12 @@ export function Change({ change, base, good }: { change: number; base: number; g
         </svg>
         {!hidden && currency.format(Math.abs(change))}
       </span>
-      <span>
-        {change < 0 ? '−' : '+'}
-        {(base ? Math.abs(change / base) * 100 : 0).toFixed(2)}%
-      </span>
+      {base !== 0 && (
+        <span>
+          {change < 0 ? '−' : '+'}
+          {(Math.abs(change / base) * 100).toFixed(2)}%
+        </span>
+      )}
     </p>
   )
 }

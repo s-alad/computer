@@ -20,16 +20,17 @@ const Name = ({ value, hint, save }: { value: string | null; hint: string; save:
   </Field>
 )
 
-const blank = { category: null, kind: null, counted: null }
+const blank = { category: null, kind: null, counted: null, label: null }
 
-const scope = (count: number) => (count === 1 ? 'Saved for this charge' : `Saved for ${count} charges`)
+const scope = ({ length }: unknown[]) => (length === 1 ? 'Saved for this charge' : `Saved for ${length} charges`)
 
-type Edit = { category?: string | null; kind?: string | null; counted?: boolean | null; label?: string }
+type Edit = Partial<Charge['own']>
+type Old = Pick<Charge, 'id' | 'amount' | 'own'>[]
 
 const put = (of: string | string[], rule: Edit, alike?: boolean) => parseResponse(api.charges.$put({ json: { of, ...rule, alike } }))
 
-const restore = <Row extends { id: string; amount: number }>(rows: Row[], old: (row: Row) => Edit) =>
-  Promise.all(bunch(rows, (row) => JSON.stringify(old(row))).map(({ rows: same }) => put(same.map(({ id }) => id), old(same[0]!))))
+const restore = (rows: Old, alike?: boolean) =>
+  Promise.all(bunch(rows, ({ own }) => JSON.stringify(own)).map(({ rows: same }) => put(same.map(({ id }) => id), same[0]!.own, alike)))
 
 function useSort({ category, kind }: Sort, save: (rule: Edit) => void) {
   const [picking, setPicking] = useState(false)
@@ -95,33 +96,26 @@ export function Rule({
     adopt: !whole && !named && vague && ((label) => put(ids, { label })),
   })
 
-  const save = (rule: Edit, old = ({ own, rule }: Charge): Edit => (ruled && rule) || own) => {
-    const changed = { ids }
-    if (ruled) return edit(() => govern(rule), () => govern(old(first)), () => `Saved for every ${first.name} charge`)
-    if (whole && named) {
-      const run = async () => {
-        changed.ids = await put(first.group, rule)
-      }
-      return edit(run, () => put(changed.ids, old(first)), () => scope(changed.ids.length))
-    }
-    return edit(() => put(ids, rule), () => restore(rows, old), () => scope(ids.length))
-  }
+  const save = (rule: Edit) =>
+    ruled
+      ? edit(() => govern(rule), () => govern(first.rule ?? blank), () => `Saved for every ${first.name} charge`)
+      : edit(() => put(whole && named ? first.group : ids, rule), (old) => restore(old), scope)
   const sort = useSort(first, save)
   if (logo.search || sort.search) return logo.search || sort.search
 
   const name = (label: string) => {
-    if (!label || !whole || named || !vague) return save({ label }, ({ label }) => ({ label: label ?? '' }))
-    const rule = ruled && first.rule
-    const changed = { ids }
+    if (!label || !whole || named || !vague) return save({ label })
+    const rule = ruled && (first.rule ?? blank)
     const run = async () => {
-      changed.ids = await put(ids, { label, ...rule }, true)
+      const old = await put(ids, { ...rule, label }, true)
       if (rule) await govern(blank)
+      return old
     }
-    const undo = async () => {
-      await put(changed.ids, { label: '', ...(rule && blank) }, true)
+    const undo = async (old: Old) => {
+      await restore(old, true)
       if (rule) await govern(rule)
     }
-    return edit(run, undo, () => scope(changed.ids.length))
+    return edit(run, undo, scope)
   }
 
   return (
@@ -240,17 +234,17 @@ export function Linked({ rows, heading, close }: { rows: Joined[]; heading: stri
 export function Billing({ stream, close }: { stream: Stream; close: () => void }) {
   const edit = useEdit()
   const finish = useEdit(close)
-  const change = (json: { hidden?: boolean; label?: string }) => () => parseResponse(api.streams.$put({ json: { id: stream.id, ...json } }))
+  const hide = (hidden: boolean) => () => parseResponse(api.streams.$put({ json: { id: stream.id, hidden } }))
   const logo = useLogo({ id: stream.group, name: stream.name, site: stream.site, image: stream.image })
-  const ids = stream.paid.map(({ id }) => id)
-  const sort = useSort(stream, (rule) => edit(() => put(ids, rule), () => restore(stream.paid, ({ own }) => own), () => scope(ids.length)))
+  const save = (rule: Edit) => edit(() => put(stream.paid.map(({ id }) => id), rule), (old) => restore(old), scope)
+  const sort = useSort(stream, save)
   if (logo.search || sort.search) return logo.search || sort.search
 
   return (
     <>
       <Heading title={stream.name} />
       <Stack>
-        <Name value={stream.label} hint={(stream.label && stream.paid[0]?.memo) || stream.name} save={(label) => edit(change({ label }), change({ label: stream.label ?? '' }))} />
+        <Name value={stream.label} hint={(stream.label && stream.paid[0]?.memo) || stream.name} save={(label) => save({ label })} />
         {logo.field}
         {sort.fields}
         <div>
@@ -272,7 +266,7 @@ export function Billing({ stream, close }: { stream: Stream; close: () => void }
             ))}
           </Group>
         </Section>
-        <Remove pick={() => finish(change({ hidden: !stream.hidden }), change({ hidden: stream.hidden }))} label={stream.hidden ? 'Recurring' : 'Not recurring'} />
+        <Remove pick={() => finish(hide(!stream.hidden), hide(stream.hidden))} label={stream.hidden ? 'Recurring' : 'Not recurring'} />
       </Stack>
     </>
   )

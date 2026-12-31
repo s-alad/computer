@@ -17,7 +17,7 @@ import { route, useGo, usePeriod } from './route'
 import { Billing } from './rules'
 import { settings } from './settings'
 import { Change, Time } from './time'
-import { Chip, Chips, Head, Main, Side, type Bank } from './view'
+import { Chip, Chips, Head, Lost, Main, Side, type Bank } from './view'
 
 const { Category, Date } = settings.views
 
@@ -34,8 +34,9 @@ export function Recurring({ bank }: { bank: Bank }) {
   const time = usePeriod(useTargets().data?.since)
   const { now, from, to, day, before, grid, daily, pick } = time
   const fold = useFold(Boolean(day || find))
-  const { data: streams } = useStreams()
-  if (!streams) return null
+  const read = useStreams()
+  const streams = read.data
+  if (!streams) return <Lost reads={[read]} />
 
   const view = search.view ?? Category
   const keys = slots(from, to)

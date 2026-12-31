@@ -1,5 +1,6 @@
 import { authClient, pass } from '@salad/auth/client'
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@salad/state/query'
+import { log } from '@salad/log/client'
+import { keepPreviousData, MutationCache, QueryCache, QueryClient, useMutation, useQuery } from '@salad/state/query'
 import { saved as done, toast } from '@salad/ui/toast'
 import { DetailedError, hc, parseResponse } from 'hono/client'
 import type { Api } from './api'
@@ -7,7 +8,17 @@ import type { Joined } from './flows'
 import kinds from './kinds.json'
 import { settings } from './settings'
 
-export const { api } = hc<Api>('/', { headers: async () => ({ authorization: `Bearer ${await pass()}` }) })
+const report = (error: Error) => log.error({ action: 'query', message: error.message, error })
+
+export const queries = new QueryClient({
+  queryCache: new QueryCache({ onError: report }),
+  mutationCache: new MutationCache({ onError: report }),
+  defaultOptions: { queries: { staleTime: Infinity } },
+})
+
+const token = () => queries.fetchQuery({ queryKey: ['pass'], queryFn: pass, staleTime: settings.pass, gcTime: settings.pass })
+
+export const { api } = hc<Api>('/', { headers: async () => ({ authorization: `Bearer ${await token()}` }) })
 
 export const branded = (site: string) => `${settings.logo.url}/${site}?token=${settings.logo.token}`
 
@@ -46,7 +57,6 @@ export const answer = (rows: Joined[], linked: boolean | null) => () =>
 export const partner = (rows: Pick<Joined, 'id'>[], other: string | null) => () => parseResponse(api.charges.$put({ json: { of: rows.map(({ id }) => id), other } }))
 
 export function useSave<Input = void>(mutationFn: (input: Input) => Promise<unknown>, close: () => void) {
-  const queries = useQueryClient()
   return useMutation({
     mutationFn,
     onSuccess: async () => {
@@ -57,15 +67,13 @@ export function useSave<Input = void>(mutationFn: (input: Input) => Promise<unkn
   })
 }
 
-type Run = () => Promise<unknown>
-
 export function useEdit(close = () => {}) {
-  const save = useSave((run: Run) => run(), () => {})
-  return (run: Run, undo: Run, note?: () => string) =>
+  const save = useSave((run: () => Promise<unknown>) => run(), () => {})
+  return <Old>(run: () => Promise<Old>, undo: (old: Old) => Promise<unknown>, note?: (old: Old) => string) =>
     save.mutateAsync(run).then(
-      () => {
+      (old) => {
         close()
-        done(() => save.mutate(undo), note?.())
+        done(() => save.mutate(() => undo(old as Old)), note?.(old as Old))
       },
       () => {},
     )

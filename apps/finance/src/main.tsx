@@ -1,14 +1,12 @@
-import { log } from '@salad/log/client'
 import { createRootRoute, createRoute, createRouter, RouterProvider } from '@salad/state/router'
-import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@salad/state/query'
+import { QueryClientProvider } from '@salad/state/query'
 import { createRoot } from 'react-dom/client'
 import { z } from 'zod'
 import '@salad/ui/base.css'
 import { App, Home } from './app.tsx'
+import { queries } from './client'
 import { spans } from './dates'
 import { settings } from './settings'
-
-const report = (error: Error) => log.error({ action: 'query', message: error.message, error })
 
 const kept = <Schema extends z.ZodType>(schema: Schema) => schema.optional().catch(undefined)
 
@@ -39,12 +37,6 @@ declare module '@salad/state/router' {
     router: typeof router
   }
 }
-
-const queries = new QueryClient({
-  queryCache: new QueryCache({ onError: report }),
-  mutationCache: new MutationCache({ onError: report }),
-  defaultOptions: { queries: { staleTime: Infinity } },
-})
 
 createRoot(document.getElementById('root')!).render(
   <QueryClientProvider client={queries}>

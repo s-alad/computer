@@ -11,7 +11,7 @@ import { History, type Point } from './history'
 import { Panel, type Asset } from './panel'
 import { route, useGo } from './route'
 import { settings } from './settings'
-import { type Bank, Head, Main, Pinned, Side, Sort, Sorting, Tools } from './view'
+import { type Bank, Head, Lost, Main, Pinned, Side, Sort, Sorting, Tools } from './view'
 
 export function Worth({ bank }: { bank: Bank }) {
   const { kind: focus } = route.useSearch()
@@ -24,7 +24,7 @@ export function Worth({ bank }: { bank: Bank }) {
   const fresh = useFresh()
   const accounts = useAccounts()
   const history = useHistory()
-  if (!accounts.data || !history.data) return null
+  if (!accounts.data || !history.data) return <Lost reads={[accounts, history]} />
   const expired = fresh.data ?? []
   const rows = accounts.data.map((row) => ({
     ...row,

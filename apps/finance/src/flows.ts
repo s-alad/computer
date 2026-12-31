@@ -76,7 +76,7 @@ export function bills(streams: Stream[], from: string, to: string) {
   const bill = (stream: Stream, day: string, amount: number, due = false) => ({ stream, day, amount, due, category: stream.category, kind: stream.kind })
   return {
     paid: live.flatMap((stream) => stream.paid.filter(({ day }) => day >= from && day <= to).map(({ day, amount }) => bill(stream, day, amount))),
-    due: live.flatMap((stream) => dues(stream.next, to, settings.every[stream.frequency]).map((day) => bill(stream, day, stream.last, true))),
+    due: live.flatMap((stream) => dues(stream.next, to, settings.every[stream.frequency]).filter((day) => day >= from).map((day) => bill(stream, day, stream.last, true))),
     moved: streams.filter((stream) => !live.includes(stream)).map((stream) => bill(stream, stream.paid[0]!.day, Math.abs(stream.last))),
   }
 }

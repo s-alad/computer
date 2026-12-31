@@ -5,11 +5,11 @@ import { Outlet } from '@salad/state/router'
 import { Page } from '@salad/ui/page'
 import { toast } from '@salad/ui/toast'
 import { page, screens, space } from '@salad/ui/tokens.stylex'
-import { useMutation, useQueryClient } from '@salad/state/query'
+import { useMutation } from '@salad/state/query'
 import { parseResponse } from 'hono/client'
 import { useEffect, useState } from 'react'
 import { usePlaidLink } from 'react-plaid-link'
-import { api, useAccounts } from './client'
+import { api, queries, useAccounts } from './client'
 import { Veil } from './money'
 import { Recurring } from './recurring'
 import { route } from './route'
@@ -20,6 +20,9 @@ const views = { worth: Worth, spending: Spending, recurring: Recurring }
 
 export function App() {
   const { data: session } = authClient.useSession()
+  useEffect(() => {
+    if (!session) queries.clear()
+  }, [session])
 
   return <Page>{session && <Outlet />}</Page>
 }
@@ -28,7 +31,6 @@ export function Home() {
   const { lens } = route.useParams()
   const [hidden, setHidden] = useState(localStorage.getItem('hidden') === 'true')
   const accounts = useAccounts()
-  const queries = useQueryClient()
   const started = useMutation({
     mutationFn: async (connection?: string) => {
       const { token } = await parseResponse(api.link.$post({ json: { connection } }))
