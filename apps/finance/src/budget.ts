@@ -2,7 +2,7 @@ import { zValidator } from '@hono/zod-validator'
 import type { Signed } from '@salad/auth/guard'
 import { open } from '@salad/auth/seal'
 import { account, connection, image, logo, merchant, pair, stream, target, transaction } from '@salad/db/finance'
-import { aliasedTable, and, between, desc, eq, excluded, gt, inArray, isNotNull, isNull, max, min, ne, not, notInArray, or, sql, within, type SQL, type SQLWrapper, type Tx } from '@salad/db/index'
+import { aliasedTable, and, desc, eq, excluded, gt, inArray, isNotNull, isNull, max, min, ne, not, notInArray, or, sql, within, type SQL, type SQLWrapper, type Tx } from '@salad/db/index'
 import { Hono } from 'hono'
 import type { Plaid, PlaidClient } from 'plaid'
 import { z } from 'zod'
@@ -246,8 +246,7 @@ const rule = z.object({
 })
 
 export const budget = new Hono<Signed>()
-  .get('/charges', zValidator('query', z.object({ from: z.iso.date(), to: z.iso.date() })), async (c) => {
-    const { from, to } = c.req.valid('query')
+  .get('/charges', async (c) => {
     const [found, rows] = await within(c.get('jwtPayload').sub, async (tx) => [
       await matches(tx),
       await tx
@@ -261,6 +260,7 @@ export const budget = new Hono<Signed>()
           site: site(transaction.label, transaction.merchant),
           image: drawn(transaction.label, transaction.merchant),
           pending: transaction.pending,
+          card: transaction.account,
           mask: account.mask,
           account: account.name,
           bank: drawn(connection.institution),
@@ -276,7 +276,6 @@ export const budget = new Hono<Signed>()
         .innerJoin(account, eq(account.id, transaction.account))
         .innerJoin(connection, eq(connection.id, account.connection))
         .leftJoin(merchant, eq(merchant.id, transaction.merchant))
-        .where(between(transaction.day, from, to))
         .orderBy(desc(transaction.day), desc(transaction.amount)),
     ])
     const others = new Map(found.map(({ source, other }) => [source, other]))
@@ -382,6 +381,7 @@ export const budget = new Hono<Signed>()
             category: newest.category,
             kind: newest.kind,
             counted: newest.counted,
+            card: stream.account,
             mask: account.mask,
             account: account.name,
             bank: drawn(connection.institution),

@@ -1,25 +1,27 @@
 import * as stylex from '@stylexjs/stylex'
 import { Drawer } from '@salad/ui/drawer'
+import { Note } from '@salad/ui/field'
 import { Pill } from '@salad/ui/pill'
 import { tones } from '@salad/ui/styles'
 import { useState, type ReactNode } from 'react'
-import { Categories, Split } from './categories'
+import { Cards, Categories } from './categories'
 import { useStreams, useTargets } from './client'
 import { short, slots } from './dates'
-import { Filter, type View } from './filter'
-import { bills, bunch, each, kinds, label, owed, running, sum, type Bill, type Kind, type Sort } from './flows'
+import { Filter, Views, type View } from './filter'
+import { facets, listed, narrow, searched, useFilters } from './filters'
+import { bills, bunch, each, kinds, label, owed, running, sum, type Bill, type Kind } from './flows'
 import { useFold } from './fold'
 import { Group, List, Money, Row, Section } from './list'
 import { Meter } from './meter'
 import { money } from './money'
 import { Flows } from './picture'
-import { route, useGo, usePeriod } from './route'
+import { route, usePeriod } from './route'
 import { Billing } from './rules'
 import { settings } from './settings'
 import { Change, Time } from './time'
-import { Chip, Chips, Head, Lost, Main, Side, type Bank } from './view'
+import { Head, Lost, Main, Side, type Bank } from './view'
 
-const { Category, Date } = settings.views
+const { Category, Date, Card } = settings.views
 
 const stages = [
   { name: 'Due', due: true, fill: 1, tone: 'ink' },
@@ -28,40 +30,44 @@ const stages = [
 
 export function Recurring({ bank }: { bank: Bank }) {
   const search = route.useSearch()
-  const go = useGo()
+  const { on } = useFilters()
   const [panel, setPanel] = useState<{ open: boolean; id?: string }>({ open: false })
-  const [find, setFind] = useState('')
   const time = usePeriod(useTargets().data?.since)
   const { now, from, to, day, before, grid, daily, pick } = time
-  const fold = useFold(Boolean(day || find))
+  const fold = useFold(Boolean(day) || searched(on))
   const read = useStreams()
   const streams = read.data
   if (!streams) return <Lost reads={[read]} />
 
   const view = search.view ?? Category
   const keys = slots(from, to)
-  const { paid, due, moved } = bills(streams, day ?? from, day ?? to)
-  const out = [...due, ...paid].filter(({ amount }) => amount > 0)
-  const parts = bunch(out, (bill) => bill.category)
-  const category = parts.some(({ key }) => key === search.category) ? search.category : undefined
-  const scoped = <Row extends Sort>(rows: Row[]) => (category ? rows.filter((row) => row.category === category) : rows)
-  const drawn = bills(scoped(streams), from, daily ? grid.at(-1)! : to)
-  const settled = before ? bills(scoped(streams), before.from, before.to).paid.filter(({ amount }) => amount > 0) : []
-  const listed = scoped(out)
-  const coming = sum(listed.filter(({ due }) => due))
-  const spent = drawn.paid.filter(({ amount }) => amount > 0)
-  const ahead = drawn.due.filter(({ day, amount }) => amount > 0 && day <= to)
-  const total = sum(listed)
+  const axis = view === Card ? Card : Category
+  const split = (from: string, to: string) => {
+    const { paid, due, moved } = bills(streams, from, to)
+    return {
+      out: [...due, ...paid].filter(({ amount }) => amount > 0),
+      in: paid.filter(({ amount }) => amount < 0).map((bill) => ({ ...bill, amount: -bill.amount })),
+      moved,
+    }
+  }
+  const whole = split(day ?? from, day ?? to)
+  const { loose, kept: out } = narrow(whole.out, on, axis)
+  const drawn = narrow(split(from, daily ? grid.at(-1)! : to).out, on).kept
+  const settled = before ? narrow(split(before.from, before.to).out, on).kept.filter(({ due }) => !due) : []
+  const coming = sum(out.filter(({ due }) => due))
+  const spent = drawn.filter(({ due }) => !due)
+  const owing = drawn.filter(({ due }) => due)
+  const total = sum(out)
   const edge = [now, ...spent.map(({ day }) => day)].toSorted().at(-1)!
   const reach = keys.filter((key) => key <= edge.slice(0, key.length)).length
   const billed = streams.find(({ id }) => id === panel.id)
   const close = () => setPanel((panel) => ({ ...panel, open: false }))
-  const found = (rows: Bill[]) => rows.filter(({ stream }) => stream.name.toLowerCase().includes(find.toLowerCase()))
-  const rows = {
-    out: found(view === Category ? out : listed),
-    in: found(paid.filter(({ amount }) => amount < 0).map((bill) => ({ ...bill, amount: -bill.amount }))),
-    moved: found(moved),
-  }
+  const bar = facets(loose, whole.out)[axis]
+  const sections = kinds.flatMap((kind) => {
+    const { kept, shown } = narrow(whole[kind.key], on, axis)
+    const rows = view === axis ? shown : kept
+    return on.length && !rows.length ? [] : [{ kind, rows, kept, dim: rows.length > 0 && !kept.length }]
+  })
   const lines = (kind: Kind, rows: Bill[]) =>
     bunch(rows, ({ stream, day, due }) => `${stream.id} ${due && day}`)
       .toSorted((a, b) => (view === Date ? a.rows[0]!.day.localeCompare(b.rows[0]!.day) : 0))
@@ -94,17 +100,22 @@ export function Recurring({ bank }: { bank: Bank }) {
           />
         )
       })
-  const lists: Record<View, (kind: Kind) => ReactNode> = {
-    category: (kind) => (
-      <Categories kind={kind} rows={rows[kind.key]} parts={parts} category={category} fold={fold}>
+  const lists: Record<View, (kind: Kind, rows: Bill[], on: string[]) => ReactNode> = {
+    category: (kind, rows, on) => (
+      <Categories kind={kind} rows={rows} parts={bar} on={on} fold={fold}>
         {(rows) => lines(kind, rows)}
       </Categories>
     ),
-    merchant: (kind) => <Group>{lines(kind, rows[kind.key])}</Group>,
-    day: (kind) =>
+    card: (kind, rows, on) => (
+      <Cards kind={kind} rows={rows} parts={bar} on={on} fold={fold}>
+        {(rows) => lines(kind, rows)}
+      </Cards>
+    ),
+    merchant: (kind, rows) => <Group>{lines(kind, rows)}</Group>,
+    day: (kind, rows) =>
       kind.key === 'out' ? (
         stages.map(({ due, ...stage }) => {
-          const some = rows.out.filter((bill) => bill.due === due)
+          const some = rows.filter((bill) => bill.due === due)
           return (
             some.length > 0 && (
               <Group key={stage.name} {...stage} amount={sum(some)}>
@@ -115,7 +126,7 @@ export function Recurring({ bank }: { bank: Bank }) {
         })
       ) : (
         <Group {...(!kind.closed && { fill: 0 })} tone={kind.swatch}>
-          {lines(kind, rows[kind.key])}
+          {lines(kind, rows)}
         </Group>
       ),
   }
@@ -131,7 +142,7 @@ export function Recurring({ bank }: { bank: Bank }) {
           pick={pick}
           cell={(key) => {
             const amount = sum(spent.filter((bill) => bill.day.startsWith(key)))
-            return { size: amount, text: amount ? money(amount) : undefined, due: owed(drawn.due.filter((bill) => bill.day.startsWith(key))) }
+            return { size: amount, text: amount ? money(amount) : undefined, due: owed(owing.filter((bill) => bill.day.startsWith(key))) }
           }}
         >
           <Flows
@@ -139,7 +150,7 @@ export function Recurring({ bank }: { bank: Bank }) {
             reach={reach}
             went={each(spent, keys)}
             came={[]}
-            due={each(ahead, keys)}
+            due={each(owing, keys)}
             past={before ? running(each(settled, slots(before.from, before.to))).slice(0, keys.length) : []}
             target={undefined}
             before={before}
@@ -150,33 +161,22 @@ export function Recurring({ bank }: { bank: Bank }) {
       </Main>
       <Side bank={bank}>
         <Filter
-          view={view}
-          find={find}
-          hint="Find a bill"
-          change={setFind}
+          hint="Bill, card, category or amount"
+          groups={listed(whole.out, [...whole.out, ...whole.in], 'Bill')}
+          known={streams.map((stream) => ({ ...stream, amount: stream.last }))}
+          bar={bar}
           lead={<Meter main={{ amount: total - coming, word: 'paid' }} aside={coming > 0 && { amount: coming, word: 'due' }} whole={total} share={total && 1 - coming / total} />}
         >
-          {category && (
-            <Chips>
-              <Chip clear={() => go({ category: undefined })}>{label(category)}</Chip>
-            </Chips>
-          )}
+          <Views view={view} />
         </Filter>
         <List>
-          <Split parts={parts} category={category} focus={(key) => go({ category: key === category ? undefined : key })} />
-          {kinds.map((kind) => (
-            <Section
-              key={kind.key}
-              name={kind.name}
-              amount={sum(kind.key === 'out' ? found(listed) : rows[kind.key])}
-              tone={kind.closed ? 'quiet' : 'ink'}
-              dim={Boolean(category) && kind.key !== 'out'}
-              {...fold(kind.key, !kind.closed)}
-            >
-              {lists[view](kind)}
+          {sections.map(({ kind, rows, kept, dim }) => (
+            <Section key={kind.key} name={kind.name} amount={sum(dim ? rows : kept)} tone={kind.closed ? 'quiet' : 'ink'} dim={dim} {...fold(kind.key, !kind.closed)}>
+              {lists[view](kind, rows, dim ? [] : on)}
             </Section>
           ))}
         </List>
+        {!sections.length && <Note>{settings.notes.empty}</Note>}
       </Side>
       <Drawer open={panel.open && Boolean(billed)} close={close}>
         {billed && <Billing key={billed.id} stream={billed} close={close} />}

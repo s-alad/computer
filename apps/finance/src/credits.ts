@@ -20,14 +20,14 @@ export const useHeld = () => useAccounts().data?.filter(({ type, connection }) =
 
 export function useCards() {
   const now = today()
-  const charges = useCharges(move(now, -12, 'month'), now).data
+  const charges = useCharges().data?.filter(({ day }) => day >= move(now, -12, 'month'))
   const terms = useTerms().data
   const targets = useTargets().data
   const cards = useHeld()
   if (!charges || !terms || !targets || !cards) return []
   const since = targets.since ?? now
   return cards.map((asset) => {
-    const rows = charges.filter(({ mask, account }) => mask === asset.mask && account === asset.name)
+    const rows = charges.filter(({ card }) => card === asset.id)
     const found = terms.find(({ id }) => id === asset.id)
     const benefits = (found?.benefits ?? []).filter(({ endDate }) => !endDate || endDate >= now)
     const seen = benefits.filter(({ matchKeywords, frequency }) => matchKeywords.length > 0 && parts[frequency])

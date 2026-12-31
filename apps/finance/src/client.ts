@@ -36,14 +36,14 @@ function useStored<Data>(read: () => Promise<Data>, ...keys: string[]) {
 
 export const useAccounts = () => useStored(() => parseResponse(api.accounts.$get()), 'accounts')
 
-export function useHistory(account?: string) {
+export function useHistory() {
   const { timeZone: zone } = Intl.DateTimeFormat().resolvedOptions()
-  return useStored(() => parseResponse(api.history.$get({ query: { zone, account } })), 'history', account ?? '')
+  return useStored(() => parseResponse(api.history.$get({ query: { zone } })), 'history')
 }
 
 export const useTerms = () => useStored(() => parseResponse(api.terms.$get()), 'terms')
 
-export const useCharges = (from: string, to: string) => useStored(() => parseResponse(api.charges.$get({ query: { from, to } })), 'charges', from, to)
+export const useCharges = () => useStored(() => parseResponse(api.charges.$get()), 'charges')
 
 export const useStreams = () => useStored(() => parseResponse(api.streams.$get()), 'streams')
 

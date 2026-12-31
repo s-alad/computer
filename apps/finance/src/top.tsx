@@ -1,18 +1,12 @@
-import { Chart } from '@salad/ui/chart'
 import { Heading } from '@salad/ui/drawer'
-import { fit, level } from '@salad/ui/fit'
 import { Icon } from '@salad/ui/icon'
 import { looks, text, tones } from '@salad/ui/styles'
-import { colors, lines, space } from '@salad/ui/tokens.stylex'
+import { colors, space } from '@salad/ui/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { use, type ReactNode } from 'react'
-import { useHistory } from './client'
-import { marks } from './dates'
 import { Figure } from './figure'
 import { Badge } from './list'
 import { Veil } from './money'
-import { Axis, Layer, Mark } from './picture'
-import { settings } from './settings'
 import { chart } from './theme.stylex'
 
 export const Top = ({
@@ -21,18 +15,21 @@ export const Top = ({
   logo,
   amount,
   word,
+  pills,
   back,
   children,
 }: {
   title: string
-  sub?: string | null
-  logo?: { picture: string | null | undefined; open: () => void }
+  sub?: ReactNode
+  logo?: { picture: string | null | undefined; open?: () => void } | undefined
   amount: number
-  word?: string
+  word?: ReactNode
+  pills?: ReactNode
   back?: (() => void) | undefined
   children?: ReactNode
 }) => {
   const { hidden } = use(Veil)
+  const tile = logo && <Badge large picture={logo.picture} name={title} />
   return (
     <div>
       <Heading
@@ -40,13 +37,15 @@ export const Top = ({
         sub={sub}
         back={back}
         lead={
-          logo && (
+          logo?.open ? (
             <button aria-label="Change logo" onClick={logo.open} {...stylex.props(looks.plain, styles.tile)}>
-              <Badge large picture={logo.picture} name={title} />
+              {tile}
               <i {...stylex.props(styles.swap)}>
                 <Icon small name="down" style={tones.soft} />
               </i>
             </button>
+          ) : (
+            tile
           )
         }
       />
@@ -55,27 +54,9 @@ export const Top = ({
           <Figure small amount={hidden ? undefined : amount} />
           {word && <span {...stylex.props(text.label, tones.quiet)}>{word}</span>}
         </div>
+        {pills && <div {...stylex.props(styles.pills)}>{pills}</div>}
         {children}
       </div>
-    </div>
-  )
-}
-
-export function Owed({ id }: { id: string }) {
-  const points = (useHistory(id).data ?? []).slice(-settings.recent)
-  if (points.length < 2) return null
-  const values = points.map(({ amount }) => Math.abs(amount))
-  const domain = fit(values)
-  const ticks = { marks: marks(points.map(({ day }) => day)), slots: points.length }
-  return (
-    <div>
-      <div {...stylex.props(styles.line)}>
-        <Layer lit>
-          <Chart slots={values.length} domain={domain} series={[{ values, line: lines.bold, dots: true }]} />
-        </Layer>
-        <Mark left="100%" top={`${level(domain, values.at(-1)!) * 100}%`} />
-      </div>
-      <Axis {...ticks} />
     </div>
   )
 }
@@ -85,12 +66,20 @@ const styles = stylex.create({
     display: 'grid',
     gridTemplateColumns: 'minmax(0, 1fr)',
     gap: space.large,
+    marginTop: `calc(-1 * ${space.small})`,
     marginBottom: space.wide,
   },
   sum: {
     display: 'flex',
+    flexWrap: 'wrap',
     alignItems: 'baseline',
-    gap: space.medium,
+    columnGap: space.medium,
+    rowGap: space.tiny,
+  },
+  pills: {
+    display: { default: 'flex', ':empty': 'none' },
+    flexWrap: 'wrap',
+    gap: space.small,
   },
   tile: {
     position: 'relative',
@@ -105,12 +94,5 @@ const styles = stylex.create({
     width: chart.chip,
     height: chart.chip,
     backgroundColor: colors.ground,
-  },
-  line: {
-    position: 'relative',
-    height: chart.strip,
-    borderBottomWidth: lines.thin,
-    borderBottomStyle: 'solid',
-    borderBottomColor: colors.strong,
   },
 })

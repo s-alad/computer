@@ -1,7 +1,6 @@
 import { Button } from '@salad/ui/button'
 import { Choice } from '@salad/ui/choice'
 import { Drawer, Foot, Heading } from '@salad/ui/drawer'
-import { Fact } from '@salad/ui/fact'
 import { Area, Field, Fields, Input, Note, TextEdit } from '@salad/ui/field'
 import { Pill } from '@salad/ui/pill'
 import { looks, text, tones } from '@salad/ui/styles'
@@ -11,13 +10,17 @@ import { useMutation } from '@salad/state/query'
 import { parseResponse } from 'hono/client'
 import { useState } from 'react'
 import { Card } from './card'
-import { api, useEdit, useSave, type useAccounts } from './client'
+import { api, useCharges, useEdit, useSave, type useAccounts } from './client'
 import { Address, Cents, Coins, Crypto, Held } from './coins'
+import { short } from './dates'
+import { sentence, sum } from './flows'
 import { Form, Remove, Result, Stack, Total, Value, type Counted } from './form'
-import { Mask, Money } from './list'
+import { Bar, Mask, Pending, Row } from './list'
 import { useLogo } from './logo'
 import { quantity } from './money'
+import { Balance, Months } from './past'
 import { settings } from './settings'
+import { Top } from './top'
 
 const { notes } = settings
 
@@ -197,14 +200,15 @@ function Edit({ asset, close }: { asset: Asset; close: () => void }) {
 
   return (
     <>
-      <Heading title={asset.name} />
+      <Top title={asset.name} sub={settings.kinds[asset.type]?.label ?? asset.type} logo={logo} amount={asset.amount}>
+        <Balance id={asset.id} />
+      </Top>
       <Stack>
         {!asset.coin && (
           <Field label="Name">
             <TextEdit value={asset.name} save={(name) => write({ name }, { name: asset.name })} />
           </Field>
         )}
-        {logo.field}
         {asset.held === null ? (
           <>
             <Field label="Context">
@@ -216,28 +220,40 @@ function Edit({ asset, close }: { asset: Asset; close: () => void }) {
           <>
             <Held ticker={asset.ticker} amount={amount} save={value} />
             {asset.cents !== null && <Cents amount={asset.cents} save={(cents) => edit(put({ amount, cents }), put({ amount, cents: asset.cents }))} />}
-            <Total amount={asset.amount} />
           </>
         )}
-        <Remove pick={() => remove.mutate()} busy={remove.isPending} />
       </Stack>
+      <Remove pick={() => remove.mutate()} busy={remove.isPending} />
     </>
   )
 }
 
 function Bank({ asset, close }: { asset: Asset; close: () => void }) {
   const logo = useLogo({ ...asset, id: asset.bundle })
+  const rows = (useCharges().data ?? []).filter(({ card }) => card === asset.id).map((row) => ({ ...row, amount: -row.amount }))
   const remove = useSave(() => parseResponse(api.assets[':id'].$delete({ param: { id: asset.id } })), close)
   if (logo.search) return logo.search
 
   return (
     <>
-      <Heading title={asset.name} />
+      <Top title={asset.name} sub={asset.institution} logo={logo} amount={asset.amount} pills={asset.mask && <Mask mask={asset.mask} />}>
+        <Balance id={asset.id} />
+      </Top>
       <Stack>
-        {logo.field}
-        <Total amount={asset.amount} />
-        <Remove pick={() => remove.mutate()} busy={remove.isPending} />
+        <Months rows={rows}>
+          {(row) => (
+            <Row
+              key={row.id}
+              image={row.image}
+              name={row.name}
+              sub={<span {...stylex.props(tones.soft)}>{short(row.day)}</span>}
+              digits={row.pending ? <Pending /> : <Pill>{sentence(row.category)}</Pill>}
+              amount={row.amount}
+            />
+          )}
+        </Months>
       </Stack>
+      <Remove pick={() => remove.mutate()} busy={remove.isPending} />
     </>
   )
 }
@@ -250,24 +266,22 @@ function Coin({ asset, coins, close }: { asset: Asset; coins: Asset[]; close: ()
 
   return (
     <>
-      <Heading title={asset.name} />
-      <Stack>
-        {logo.field}
-        <div>
-          <Fact faint label="Network">
-            <Pill>{asset.network}</Pill>
-          </Fact>
-          <Fact faint label="Wallet">
-            {asset.mask && <Mask mask={asset.mask} />}
-          </Fact>
-          <Fact faint label="Amount">
-            {quantity.format(asset.held ?? 0)} {asset.ticker}
-          </Fact>
-          <Fact faint label="Value">
-            <Money amount={asset.amount} />
-          </Fact>
-        </div>
-      </Stack>
+      <Top
+        title={asset.name}
+        sub="Coin"
+        logo={logo}
+        amount={asset.amount}
+        pills={
+          <>
+            <Pill>
+              {quantity.format(asset.held ?? 0)} {asset.ticker}
+            </Pill>
+            {asset.mask && <Mask network={asset.network} mask={asset.mask} />}
+          </>
+        }
+      >
+        <Balance id={asset.id} />
+      </Top>
       <Foot>
         <Button look="line" onClick={() => setWhole(true)}>
           Open wallet
@@ -282,12 +296,14 @@ function Wallet({ asset, coins, back, close }: { asset: Asset; coins: Asset[]; b
 
   return (
     <>
-      <Heading title="Wallet" back={back} />
+      <Top title="Wallet" sub={`${coins.length} ${coins.length === 1 ? 'coin' : 'coins'}`} amount={sum(coins)} pills={asset.mask && <Mask mask={asset.mask} />} back={back}>
+        {coins.length > 1 && <Bar parts={coins.toSorted((a, b) => b.amount - a.amount).map(({ id, name, amount }, fill) => ({ value: id, label: name, amount, fill }))} />}
+      </Top>
       <Stack>
         <Address readOnly value={asset.address ?? ''} />
         <Coins coins={coins} />
-        <Remove label="Remove wallet" pick={() => remove.mutate()} busy={remove.isPending} />
       </Stack>
+      <Remove label="Remove wallet" pick={() => remove.mutate()} busy={remove.isPending} />
     </>
   )
 }

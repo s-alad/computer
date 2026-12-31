@@ -1,5 +1,5 @@
 import { Button } from '@salad/ui/button'
-import { Heading } from '@salad/ui/drawer'
+import { Foot, Heading } from '@salad/ui/drawer'
 import { Fact } from '@salad/ui/fact'
 import { Box, Field, Input, Note, NumberEdit, NumberInput } from '@salad/ui/field'
 import { Icon } from '@salad/ui/icon'
@@ -59,8 +59,8 @@ export function Search<Found>({
 
 const Logo = ({ picture }: { picture: string | null | undefined }) => picture && <img loading="lazy" src={picture} alt="" {...stylex.props(styles.logo)} />
 
-export const Result = ({ picture, name, label, pick }: { picture?: string | undefined; name: string; label?: ReactNode; pick: () => void }) => (
-  <button onClick={pick} {...stylex.props(text.name, tones.ink, looks.plain, looks.inline, styles.result)}>
+export const Result = ({ picture, name, label, on, pick }: { on?: boolean; picture?: string | undefined; name: string; label?: ReactNode; pick: () => void }) => (
+  <button onClick={pick} {...stylex.props(text.name, tones.ink, looks.plain, looks.inline, styles.result, on && looks.chosen)}>
     <Logo picture={picture} />
     <span {...stylex.props(looks.clip, styles.grow)}>{name}</span>
     <span {...stylex.props(text.label, tones.quiet, looks.clip)}>{label}</span>
@@ -107,10 +107,16 @@ export const Total = ({ label = 'Value', amount }: { label?: string; amount: num
   </Fact>
 )
 
+export const Boxes = ({ words, children }: { words: string[]; children: ReactNode }) => (
+  <div {...stylex.props(styles.boxes, words.every(({ length }) => length <= settings.name.short) && styles.pair)}>{children}</div>
+)
+
 export const Remove = ({ pick, busy, label = 'Remove' }: { pick: () => void; busy?: boolean; label?: string }) => (
-  <Button look="warm" disabled={busy} onClick={pick}>
-    {label}
-  </Button>
+  <Foot>
+    <Button look="line" disabled={busy} onClick={pick} style={tones.warm}>
+      {label}
+    </Button>
+  </Foot>
 )
 
 const styles = stylex.create({
@@ -146,6 +152,13 @@ const styles = stylex.create({
     minHeight: heights.large,
     outlineStyle: 'none',
   },
+  boxes: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr)',
+    columnGap: space.medium,
+    rowGap: space.wide,
+  },
+  pair: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
   stack: {
     display: 'grid',
     gridTemplateColumns: 'minmax(0, 1fr)',

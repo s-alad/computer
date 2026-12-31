@@ -153,22 +153,20 @@ const app = new Hono<Signed>()
       }),
     )
   })
-  .get('/history', zValidator('query', z.object({ zone: z.string().transform(named), account: z.uuid().optional() })), async (c) =>
+  .get('/history', zValidator('query', z.object({ zone: z.string().transform(named) })), async (c) =>
     c.json(
       await within(c.get('jwtPayload').sub, async (tx) => {
-        const { account: only } = c.req.valid('query')
         const { rows: zones } = await tx.execute<{ name: string }>(sql`select name from pg_timezone_names where name ~ '^[A-Z].+/'`)
         const zone = zones.find(({ name }) => named(name) === c.req.valid('query').zone)!.name
         const day = (time: SQL) => sql`date_trunc('day', ${time} at time zone ${zone})`
         const first = day(sql`min(${balance.taken})`)
-        const { rows } = await tx.execute<{ day: string; type: string; amount: number }>(sql`
-          select to_char(series.day, 'YYYY-MM-DD') as day, held.type, sum(latest.amount)::float8 as amount
+        const { rows } = await tx.execute<{ account: string; since: string; amounts: number[] }>(sql`
+          select held.id as account, to_char(min(series.day), 'YYYY-MM-DD') as since, array_agg(latest.amount::float8 order by series.day) as amounts
           from generate_series((select ${first} from ${balance}), ${day(sql`now()`)}, interval '1 day') as series(day)
           cross join (
-            select ${account.id} as id, ${account.type} as type,
+            select ${account.id} as id,
               case when ${account.connection} is null or ${first} = min(${first}) over (partition by ${account.connection}) then ${first} end as first
             from ${account} join ${balance} on ${balance.account} = ${account.id}
-            where ${only ? eq(account.id, only) : sql`true`}
             group by ${account.id}
           ) as held
           cross join lateral (
@@ -176,7 +174,7 @@ const app = new Hono<Signed>()
             where ${balance.account} = held.id and ${balance.taken} < (greatest(series.day, held.first) + interval '1 day') at time zone ${zone}
             order by ${balance.taken} desc limit 1
           ) as latest
-          group by series.day, held.type order by series.day
+          group by held.id order by since
         `)
         return rows
       }),

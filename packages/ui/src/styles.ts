@@ -32,13 +32,6 @@ export const text = stylex.create({
     lineHeight: 1.2,
     letterSpacing: tracks.tight,
   },
-  title: {
-    fontFamily: fonts.display,
-    fontSize: letters.title,
-    fontWeight: 400,
-    lineHeight: 1.2,
-    letterSpacing: tracks.tight,
-  },
   name: {
     fontFamily: fonts.display,
     fontSize: letters.name,

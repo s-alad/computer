@@ -24,6 +24,7 @@ export const chart = stylex.defineConsts({
   room: '60px',
   year: '166px',
   brief: '94px',
+  slim: '@container (max-width: 149px)',
 })
 
 export const figure = stylex.defineConsts({

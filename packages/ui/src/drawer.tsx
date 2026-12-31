@@ -4,7 +4,7 @@ import * as stylex from '@stylexjs/stylex'
 import type { ReactNode } from 'react'
 import { Button } from './button'
 import { Icon } from './icon'
-import { looks, text, tones } from './styles'
+import { text, tones } from './styles'
 import { colors, heights, lights, lines, motion, panel, screens, space } from './tokens.stylex'
 
 type Props = { side?: 'left' | 'right'; open: boolean; close: () => void; style?: stylex.StyleXStyles; children: ReactNode }
@@ -33,7 +33,7 @@ export const Heading = ({ title, sub, lead, back }: { title: string; sub?: React
   <div {...stylex.props(styles.heading)}>
     {lead}
     <div {...stylex.props(styles.title)}>
-      <Base.Title {...stylex.props(lead ? text.heading : [text.title, looks.clip], styles.name)}>{title}</Base.Title>
+      <Base.Title {...stylex.props(text.heading, styles.name)}>{title}</Base.Title>
       {sub && <span {...stylex.props(text.label, tones.quiet)}>{sub}</span>}
     </div>
     {back ? (

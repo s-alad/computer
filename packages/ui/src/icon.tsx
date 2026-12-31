@@ -11,7 +11,6 @@ const paths = {
   line: 'M4 17l5-6 4 3 7-9',
   right: 'M9 5l7 7-7 7',
   search: 'M17 10.5a6.5 6.5 0 1 1-13 0a6.5 6.5 0 0 1 13 0M15.5 15.5L21 21',
-  sort: 'M4 7h16M4 12h11M4 17h6',
 }
 
 export const Icon = ({ name, small, style }: { name: keyof typeof paths; small?: boolean; style?: stylex.StyleXStyles }) => (

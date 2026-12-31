@@ -16,13 +16,13 @@ export const Picture = ({ children }: { children: ReactNode }) => <div {...style
 
 type Ticks = { marks: { index: number; label: string }[]; slots: number }
 
-const Posts = ({ marks, slots }: Ticks) =>
+export const Posts = ({ marks, slots }: Ticks) =>
   marks.filter(({ index }) => index > 0).map(({ index }) => <i key={index} {...stylex.props(styles.post, styles.at(`${(index / slots) * 100}%`, '0'))} />)
 
 export const Axis = ({ marks, slots }: Ticks) => (
   <p {...stylex.props(text.note, tones.quiet, styles.axis)}>
     {marks.map(({ index, label }) => (
-      <span key={index} {...stylex.props(styles.tick, index > 0 && styles.shy, styles.at(`${(index / slots) * 100}%`, '0'))}>
+      <span key={index} {...stylex.props(styles.tick, index > 0 && styles.shy, styles.at(`min(${(index / slots) * 100}%, 100% - ${label.length + 1}ch)`, '0'))}>
         {label}
       </span>
     ))}

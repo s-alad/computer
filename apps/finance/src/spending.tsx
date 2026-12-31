@@ -1,15 +1,17 @@
 import * as stylex from '@stylexjs/stylex'
 import { Button } from '@salad/ui/button'
 import { Drawer, Foot } from '@salad/ui/drawer'
+import { Note } from '@salad/ui/field'
 import { Pill } from '@salad/ui/pill'
 import { tones } from '@salad/ui/styles'
 import { space } from '@salad/ui/tokens.stylex'
 import { useState, type ReactNode } from 'react'
-import { Categories, Split } from './categories'
+import { Cards, Categories } from './categories'
 import { useCharges, useStreams, useTargets } from './client'
 import { days, monthly, short, slots, titled, weekday } from './dates'
-import { Filter, type View } from './filter'
-import { bills, bunch, each, joined, kinds, label, running, sides, sum, type Charge, type Kind } from './flows'
+import { Filter, Views, type View } from './filter'
+import { cut, facets, listed, narrow, searched, useFilters, type Part } from './filters'
+import { bills, bunch, each, joined, kinds, label, running, sides, sum, within, type Charge, type Kind } from './flows'
 import { useFold, type Fold } from './fold'
 import { Group, List, Mask, Pair, Pending, Row, Section, Track } from './list'
 import { Manage } from './manage'
@@ -20,85 +22,88 @@ import { route, useGo, usePeriod } from './route'
 import { Linked, Rule, Target } from './rules'
 import { settings } from './settings'
 import { Change, Time } from './time'
-import { type Bank, Chip, Chips, Head, Lost, Main, Side } from './view'
+import { type Bank, Head, Lost, Main, Side } from './view'
 
 type Open = { open: boolean; kind: 'target' | 'merchant' | 'charge' | 'manage' | 'pair'; ids: string[]; from?: { group: string; ids: string[] } | undefined }
 
-const { Category } = settings.views
+const { Category, Card } = settings.views
 
 export function Spending({ bank }: { bank: Bank }) {
   const search = route.useSearch()
   const go = useGo()
-  const [find, setFind] = useState('')
+  const { on } = useFilters()
   const [panel, setPanel] = useState<Open>({ open: false, kind: 'target', ids: [] })
   const targets = useTargets()
   const goals = targets.data
   const time = usePeriod(goals?.since)
   const { span, now, from, to, day: single, before, grid, daily, leap } = time
   const day = single ?? (search.day && search.day >= from && search.day <= to ? search.day : undefined)
-  const fold = useFold(Boolean(day || find))
+  const fold = useFold(Boolean(day) || searched(on))
   const view = search.view ?? Category
   const billed = monthly(to < now ? to : now)
-  const read = useCharges(from, to)
+  const read = useCharges()
   const charges = read.data
-  const older = sides(useCharges((before ?? { from }).from, (before ?? { to }).to).data ?? []).out
-  const budgeted = sides(useCharges(billed.from, billed.to).data ?? []).out
   const streams = useStreams().data ?? []
   if (!goals || !charges) return <Lost reads={[targets, read]} />
 
   const keys = slots(from, to)
-  const all = sides(charges)
-  const category = all.out.some((row) => row.category === search.category) ? search.category : undefined
-  const scoped = (rows: Charge[]) => (category ? rows.filter((row) => row.category === category) : rows)
+  const axis = view === Card ? Card : Category
+  const ever = sides(charges)
+  const spanned = within(charges, { from, to })
+  const whole = sides(spanned)
+  const { loose, kept, shown } = narrow(spanned, on, axis)
+  const { out, in: came } = sides(kept)
   const picked = (rows: Charge[]) => (day ? rows.filter((row) => row.day === day) : rows)
-  const out = scoped(all.out)
-  const listed = picked(out)
-  const edge = [now, charges[0]?.day ?? ''].toSorted().at(-1)!
+  const spent = picked(out)
+  const edge = [now, spanned[0]?.day ?? ''].toSorted().at(-1)!
   const reach = keys.filter((key) => key <= edge.slice(0, key.length)).length
-  const coming = category ? [] : bills(streams, from, daily ? grid.at(-1)! : to).due.filter(({ amount }) => amount > 0)
+  const coming = narrow(bills(streams, from, daily ? grid.at(-1)! : to).due, on).kept.filter(({ amount }) => amount > 0)
   const goal = (key: string | undefined) => goals.targets.find((target) => target.category === (key ?? null))?.amount
+  const [scope, ...others] = on.filter((filter) => cut(filter).by === Category)
+  const category = scope && !others.length && !scope.includes('/') ? cut(scope).key : undefined
   const budget = goal(category)
-  const left = (budget ?? 0) - sum(scoped(budgeted))
-  const past = before ? running(each(scoped(older), slots(before.from, before.to))) : []
+  const budgeted = sides(within(charges, billed)).out
+  const left = (budget ?? 0) - sum(budgeted.filter((row) => !category || row.category === category))
+  const past = before ? running(each(sides(narrow(within(charges, before), on).kept).out, slots(before.from, before.to))) : []
+  const bar = facets(picked(sides(loose).out), whole.out)[axis]
   const prior = past[Math.min(reach, past.length) - 1] ?? 0
   const pick = (key: string) => {
     if (key.length < now.length) return leap(key)
     return single ? go({ at: key }) : go({ day: key === day ? undefined : key })
   }
-  const named = ({ name, account, other }: Charge) => (other?.linked ? `${account} ${other.account}` : name).toLowerCase()
-  const found = (rows: Charge[]) => (find ? rows.filter((row) => named(row).includes(find.toLowerCase())) : rows)
   const close = () => setPanel((panel) => ({ ...panel, open: false }))
   const show = (kind: Open['kind'], ids: string[] = [], from?: Open['from']) => setPanel({ open: true, kind, ids, from })
   const { kind: showing, ids: chosen, from: origin } = panel
-  const sided = [...all.out, ...all.in, ...all.moved]
-  const shown = chosen.flatMap((id) => sided.find((row) => row.id === id) ?? [])
-  const live = showing === 'target' || shown.length > 0
+  const side = Object.values(ever).find((rows) => rows.some(({ id }) => id === chosen[0])) ?? []
+  const rows = chosen.flatMap((id) => side.find((row) => row.id === id) ?? [])
+  const visits = side.filter(({ group }) => group === rows[0]?.group)
+  const live = showing === 'target' || rows.length > 0
   const panels: Record<Open['kind'], () => ReactNode> = {
     target: () => <Target key={category} category={category} goal={budget} close={close} />,
     charge: () =>
-      shown.map((row) => {
+      rows.map((row) => {
         const rest = origin?.ids.filter((id) => id !== row.id || row.group === origin.group) ?? []
-        return <Rule key={row.id} heading={titled({ from: row.day, to: row.day })} rows={[row]} back={rest.length ? () => show('merchant', rest) : undefined} />
+        return <Rule key={row.id} heading={titled({ from: row.day, to: row.day })} rows={[row]} visits={visits} show={(id) => show('charge', [id], origin)} back={rest.length ? () => show('merchant', rest) : undefined} />
       }),
     merchant: () => (
-      <Rule key={chosen[0]} heading={titled({ from, to })} rows={shown} show={(id) => show('charge', [id], { group: shown[0]!.group, ids: chosen })}>
-        {shown.length > 1 && (
+      <Rule whole key={chosen[0]} heading={titled({ from, to })} rows={rows} visits={visits} show={(id) => show('charge', [id], { group: rows[0]!.group, ids: chosen })}>
+        {rows.length > 1 && (
           <Foot>
-            <Button look="line" onClick={() => show('manage', chosen, { group: shown[0]!.group, ids: chosen })}>
+            <Button look="line" onClick={() => show('manage', chosen, { group: rows[0]!.group, ids: chosen })}>
               Manage
             </Button>
           </Foot>
         )}
       </Rule>
     ),
-    pair: () => <Linked key={chosen[0]} rows={joined(shown, true)} heading={titled({ from, to })} close={close} />,
-    manage: () => <Manage key={chosen[0]} heading={titled({ from, to })} rows={shown} back={origin && ((ids) => show('merchant', ids))} close={close} />,
+    pair: () => <Linked key={chosen[0]} rows={joined(rows, true)} heading={titled({ from, to })} close={close} />,
+    manage: () => <Manage key={chosen[0]} heading={titled({ from, to })} rows={rows} back={origin && ((ids) => show('merchant', ids))} close={close} />,
   }
 
   return (
     <>
       <Main>
-        <Head amount={sum(listed)} />
+        <Head amount={sum(spent)} />
         <Time
           time={time}
           change={!day && prior > 0 && <Change change={sum(out) - prior} base={prior} good={sum(out) <= prior} />}
@@ -113,10 +118,10 @@ export function Spending({ bank }: { bank: Bank }) {
             keys={keys}
             reach={reach}
             went={each(out, keys)}
-            came={category ? [] : each(all.in, keys)}
+            came={on.length && !came.length ? [] : each(came, keys)}
             due={each(coming, keys)}
             past={past.slice(0, keys.length)}
-            target={span === settings.span ? budget : undefined}
+            target={span === settings.span && on.length === Number(Boolean(category)) ? budget : undefined}
             before={before}
             day={day}
             pick={pick}
@@ -125,13 +130,14 @@ export function Spending({ bank }: { bank: Bank }) {
       </Main>
       <Side bank={bank}>
         <Filter
-          view={view}
-          find={find}
-          hint="Find a charge"
-          change={setFind}
+          hint="Store, card, category or amount"
+          day={!single && day}
+          groups={listed(whole.out, [...whole.out, ...whole.in], 'Store')}
+          known={charges}
+          bar={bar}
           lead={
             budget === undefined ? (
-              <Button look="line" onClick={() => show('target')} style={styles.wide}>
+              <Button look="line" onClick={() => show('target')}>
                 Set a target
               </Button>
             ) : (
@@ -145,25 +151,17 @@ export function Spending({ bank }: { bank: Bank }) {
             )
           }
         >
-          {((day && !single) || category) && (
-            <Chips>
-              {day && !single && (
-                <Chip clear={() => go({ day: undefined })}>
-                  {weekday(day)} {short(day)}
-                </Chip>
-              )}
-              {category && <Chip clear={() => go({ category: undefined })}>{label(category)}</Chip>}
-            </Chips>
-          )}
+          <Views view={view} />
         </Filter>
         <Ledger
-          rows={{ out: found(view === Category ? picked(all.out) : listed), in: found(picked(all.in)), moved: found(picked(all.moved)) }}
-          parts={bunch(picked(all.out), (row) => row.category)}
-          category={category}
+          rows={sides(picked(view === axis ? shown : kept))}
+          kept={sides(picked(kept))}
+          whole={whole}
+          parts={bar}
+          on={on}
           view={view}
           fold={fold}
           note={(key) => !day && goal(key) !== undefined && <Track share={sum(budgeted.filter((row) => row.category === key)) / goal(key)!} />}
-          focus={(key) => go({ category: key === category ? undefined : key })}
           show={show}
         />
       </Side>
@@ -174,25 +172,29 @@ export function Spending({ bank }: { bank: Bank }) {
   )
 }
 
+type Sides = Record<Kind['key'], Charge[]>
+
 const card = ({ pending, bank, mask }: Charge) => (pending ? <Pending /> : mask && <Mask bank={bank} mask={mask} />)
 
 function Ledger({
   rows,
+  kept,
+  whole,
   parts,
-  category,
+  on,
   view,
   fold,
   note,
-  focus,
   show,
 }: {
-  rows: Record<Kind['key'], Charge[]>
-  parts: { key: string; amount: number }[]
-  category: string | undefined
+  rows: Sides
+  kept: Sides
+  whole: Sides
+  parts: Part[]
+  on: string[]
   view: View
   fold: Fold
   note: (key: string) => ReactNode
-  focus: (key: string) => void
   show: (kind: Open['kind'], ids: string[]) => void
 }) {
   const shops = (kind: Kind, found: Charge[]) =>
@@ -205,14 +207,19 @@ function Ledger({
         digits={more.length ? <Pill>{more.length + 1} {kind.word}</Pill> : card(first!)}
         amount={amount}
         tone={!more.length && first!.pending ? 'quiet' : kind.row}
-        pick={() => show('merchant', [first!, ...more].map(({ id }) => id))}
+        pick={() => show('merchant', whole[kind.key].filter(({ group }) => group === key).map(({ id }) => id))}
       />
     ))
   const lists = {
-    category: (kind: Kind, found: Charge[]) => (
-      <Categories kind={kind} rows={found} parts={parts} category={category} fold={fold} note={note}>
+    category: (kind: Kind, found: Charge[], on: string[]) => (
+      <Categories kind={kind} rows={found} parts={parts} on={on} fold={fold} note={note}>
         {(rows) => shops(kind, rows)}
       </Categories>
+    ),
+    card: (kind: Kind, found: Charge[], on: string[]) => (
+      <Cards kind={kind} rows={found} parts={parts} on={on} fold={fold}>
+        {(rows) => shops(kind, rows)}
+      </Cards>
     ),
     merchant: (kind: Kind, found: Charge[]) => <Group>{shops(kind, found)}</Group>,
     day: (kind: Kind, found: Charge[]) =>
@@ -240,36 +247,41 @@ function Ledger({
   const rest = rows.moved.filter(({ other }) => !other?.linked)
   const pairs = joined(rows.moved, true)
 
+  const sections = kinds.filter(({ key }) => !on.length || rows[key].length > 0)
+  if (!sections.length) return <Note>{settings.notes.empty}</Note>
+
   return (
     <List>
-      <Split parts={parts} category={category} focus={focus} />
-      {kinds.map((kind) => (
-        <Section
-          key={kind.key}
-          name={kind.name}
-          amount={sum(kind.key === 'out' && category ? rows.out.filter((row) => row.category === category) : rows[kind.key])}
-          tone={kind.closed ? 'quiet' : 'ink'}
-          dim={Boolean(category) && kind.key !== 'out'}
-          note={kind.closed && waiting.length > 0 && <Pill tone="accent">{waiting.length} to link</Pill>}
-          {...fold(kind.key, !kind.closed)}
-        >
-          {kind.closed && (waiting.length > 0 || rest.length > 1) && (
-            <div {...stylex.props(styles.manage)}>
-              <Button look="line" onClick={() => show('manage', [...new Set([...waiting, ...rest])].map(({ id }) => id))}>
-                Manage
-              </Button>
-            </div>
-          )}
-          {kind.closed && pairs.length > 0 && (
-            <Group name="Between accounts" amount={sum(pairs)} {...fold('pairs', true)}>
-              {bunch(pairs, ({ account, mask, other, came }) => [account, mask, other.account, other.mask, came].join()).map(({ key, rows }) => (
-                <Pair key={key} rows={rows} pick={() => show('pair', rows.map(({ id }) => id))} />
-              ))}
-            </Group>
-          )}
-          {lists[view](kind, kind.closed ? rest : rows[kind.key])}
-        </Section>
-      ))}
+      {sections.map((kind) => {
+        const dim = rows[kind.key].length > 0 && !kept[kind.key].length
+        return (
+          <Section
+            key={kind.key}
+            name={kind.name}
+            amount={sum(dim ? rows[kind.key] : kept[kind.key])}
+            tone={kind.closed ? 'quiet' : 'ink'}
+            dim={dim}
+            note={kind.closed && waiting.length > 0 && <Pill tone="accent">{waiting.length} to link</Pill>}
+            {...fold(kind.key, !kind.closed)}
+          >
+            {kind.closed && (waiting.length > 0 || rest.length > 1) && (
+              <div {...stylex.props(styles.manage)}>
+                <Button look="line" onClick={() => show('manage', [...new Set([...waiting, ...rest])].map(({ id }) => id))}>
+                  Manage
+                </Button>
+              </div>
+            )}
+            {kind.closed && pairs.length > 0 && (
+              <Group name="Between accounts" amount={sum(pairs)} {...fold('pairs', true)}>
+                {bunch(pairs, ({ account, mask, other, came }) => [account, mask, other.account, other.mask, came].join()).map(({ key, rows }) => (
+                  <Pair key={key} rows={rows} pick={() => show('pair', rows.map(({ id }) => id))} />
+                ))}
+              </Group>
+            )}
+            {lists[view](kind, kind.closed ? rest : rows[kind.key], dim ? [] : on)}
+          </Section>
+        )
+      })}
     </List>
   )
 }
@@ -279,9 +291,5 @@ const styles = stylex.create({
     gridColumn: '1 / -1',
     display: 'grid',
     padding: space.large,
-  },
-  wide: {
-    flexGrow: 1,
-    minWidth: 0,
   },
 })

@@ -1,5 +1,5 @@
 import type { useCharges, useStreams } from './client'
-import { dues } from './dates'
+import { dues, monthly, move, today, type Range } from './dates'
 import { settings } from './settings'
 
 export type Charge = NonNullable<ReturnType<typeof useCharges>['data']>[number]
@@ -29,6 +29,17 @@ export const scale = (amounts: number[]) => {
   const span = Math.log(Math.max(...sizes) / low)
   return (amount: number) => (span ? Math.log(amount / low) / span : 1)
 }
+
+export const within = <Row extends { day: string }>(rows: Row[], { from, to }: Range) => rows.filter(({ day }) => day >= from && day <= to)
+
+export function usual(rows: (Sized & { day: string })[], since: string | null | undefined) {
+  const first = monthly(today()).from
+  const starts = Array.from({ length: settings.target.months }, (_, index) => move(first, -index - 1, 'month')).filter((start) => since && since <= start)
+  return starts.length ? { months: starts.length, amount: sum(within(rows, { from: starts.at(-1)!, to: move(first, -1, 'day') })) / starts.length } : undefined
+}
+
+export const daily = (rows: { since: string; amounts: number[] }[]) =>
+  [...Map.groupBy(rows.flatMap(({ since, amounts }) => amounts.map((amount, index) => ({ day: move(since, index, 'day'), amount }))), ({ day }) => day)].map(([day, rows]) => ({ day, amount: sum(rows) }))
 
 export const each = (rows: (Sized & { day: string })[], keys: string[]) => keys.map((key) => sum(rows.filter(({ day }) => day.startsWith(key))))
 
@@ -73,9 +84,9 @@ export function sides(rows: Charge[]) {
 
 export function bills(streams: Stream[], from: string, to: string) {
   const live = streams.filter(({ hidden, counted }) => counted && !hidden)
-  const bill = (stream: Stream, day: string, amount: number, due = false) => ({ stream, day, amount, due, category: stream.category, kind: stream.kind })
+  const bill = (stream: Stream, day: string, amount: number, due = false) => ({ ...stream, stream, day, amount, due })
   return {
-    paid: live.flatMap((stream) => stream.paid.filter(({ day }) => day >= from && day <= to).map(({ day, amount }) => bill(stream, day, amount))),
+    paid: live.flatMap((stream) => within(stream.paid, { from, to }).map(({ day, amount }) => bill(stream, day, amount))),
     due: live.flatMap((stream) => dues(stream.next, to, settings.every[stream.frequency]).filter((day) => day >= from).map((day) => bill(stream, day, stream.last, true))),
     moved: streams.filter((stream) => !live.includes(stream)).map((stream) => bill(stream, stream.paid[0]!.day, Math.abs(stream.last))),
   }

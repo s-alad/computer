@@ -62,7 +62,6 @@ export const letters = stylex.defineConsts({
   label: '11px',
   figure: '14px',
   name: '17px',
-  title: 'clamp(26px, 5vw, 34px)',
   heading: 'clamp(24px, 5vw, 28px)',
   head: 'clamp(22px, 2.4vw, 30px)',
   large: '64px',

@@ -1,15 +1,13 @@
 import * as stylex from '@stylexjs/stylex'
 import { Link } from '@salad/state/router'
 import { Button } from '@salad/ui/button'
-import { Fold } from '@salad/ui/fold'
-import { Icon } from '@salad/ui/icon'
 import { looks, text, tones } from '@salad/ui/styles'
 import { colors, heights, page, screens, space } from '@salad/ui/tokens.stylex'
 import { use, type ReactNode } from 'react'
 import { useAccounts, useCharges, useFresh, useStreams, useTargets } from './client'
 import { Deck } from './deck'
 import { Figure } from './figure'
-import { bills, owed, sides, sum } from './flows'
+import { bills, owed, sides, sum, within } from './flows'
 import { Money } from './list'
 import { Veil } from './money'
 import { route, usePeriod } from './route'
@@ -24,7 +22,7 @@ export function Head({ amount }: { amount: number }) {
   const period = usePeriod(useTargets().data?.since)
   const [from, to] = period.day ? [period.day, period.day] : [period.from, period.to]
   const accounts = useAccounts().data ?? []
-  const charges = useCharges(from, to).data ?? []
+  const charges = within(useCharges().data ?? [], { from, to })
   const { paid, due } = bills(useStreams().data ?? [], from, to)
   const totals = { worth: sum(accounts), spending: sum(sides(charges).out), recurring: owed([...paid, ...due]) }
 
@@ -76,29 +74,6 @@ export const Main = ({ children }: { children: ReactNode }) => <div {...stylex.p
 
 export const Pinned = ({ children }: { children: ReactNode }) => <div {...stylex.props(styles.stuck, styles.pinned)}>{children}</div>
 
-export const Tools = ({ children }: { children: ReactNode }) => <div {...stylex.props(styles.tools)}>{children}</div>
-
-export const Sort = ({ open, toggle }: { open: boolean; toggle: () => void }) => (
-  <Button look="line" aria-label="Sort" aria-pressed={open} onClick={toggle} style={[styles.square, open && styles.open]}>
-    <Icon name="sort" />
-  </Button>
-)
-
-export const Sorting = ({ open, children }: { open: boolean; children: ReactNode }) => (
-  <Fold open={open}>
-    <div {...stylex.props(styles.sorting)}>{children}</div>
-  </Fold>
-)
-
-export const Chips = ({ children }: { children: ReactNode }) => <div {...stylex.props(styles.chips)}>{children}</div>
-
-export const Chip = ({ clear, children }: { clear: () => void; children: ReactNode }) => (
-  <Button look="bare" onClick={clear} style={[looks.tab, looks.chosen, styles.chip]}>
-    {children}
-    <Icon name="close" small style={tones.quiet} />
-  </Button>
-)
-
 const styles = stylex.create({
   stuck: {
     position: { default: 'static', [screens.roomy]: 'sticky' },
@@ -108,35 +83,6 @@ const styles = stylex.create({
   pinned: {
     zIndex: 1,
     boxShadow: `0 calc(-1 * ${space.wide}) 0 ${colors.ground}`,
-  },
-  tools: {
-    display: 'flex',
-    gap: space.small,
-  },
-  square: {
-    flexShrink: 0,
-    width: heights.medium,
-    paddingInline: 0,
-  },
-  open: {
-    borderColor: colors.ink,
-    backgroundColor: colors.faint,
-  },
-  sorting: {
-    display: 'grid',
-    gap: space.small,
-    paddingTop: space.small,
-  },
-  chips: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    gap: space.small,
-    marginTop: space.medium,
-  },
-  chip: {
-    gap: space.medium,
-    marginInlineEnd: 0,
-    paddingInline: space.medium,
   },
   head: {
     display: 'flex',

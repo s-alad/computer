@@ -2,10 +2,11 @@ import * as stylex from '@stylexjs/stylex'
 import { Icon } from '@salad/ui/icon'
 import { Pill } from '@salad/ui/pill'
 import { looks, text, tones } from '@salad/ui/styles'
-import { colors, heights, icons, letters, lights, lines, screens, space } from '@salad/ui/tokens.stylex'
+import { colors, heights, icons, letters, lights, lines, motion, screens, space } from '@salad/ui/tokens.stylex'
 import { Children, createContext, use, type ReactNode } from 'react'
 import { saved } from './client'
 import { short } from './dates'
+import { lit, type Part } from './filters'
 import { sum, type Joined, type Paid } from './flows'
 import { money, Veil } from './money'
 import { settings } from './settings'
@@ -13,7 +14,7 @@ import { chart } from './theme.stylex'
 
 export const Money = ({ amount }: { amount: number }) => (use(Veil).hidden ? <span {...stylex.props(styles.veil)} /> : money(amount))
 
-type Tone = keyof typeof tones
+export type Tone = keyof typeof tones
 type Pick = (() => void) | undefined
 
 function Line({ pick, open, amount, style, children }: { pick: Pick; open: boolean | undefined; amount?: number; style: stylex.StyleXStyles; children: ReactNode }) {
@@ -48,19 +49,36 @@ export const List = ({ children }: { children: ReactNode }) => (
   </Listed>
 )
 
-export function Bar({ parts, pick }: { parts: { key: string; label: string; size: number; fill: number; tone?: Tone; faded?: boolean }[]; pick: (key: string) => void }) {
+export const Swatch = ({ fill, tone = 'ink' }: { fill: number; tone?: Tone | undefined }) => <span {...stylex.props(tones[tone], fills[fill % fills.length], styles.swatch)} />
+
+export function Bar({ parts, on = [], flip }: { parts: Part[]; on?: string[]; flip?: (value: string) => void }) {
+  const Tag = flip ? 'button' : 'span'
+  const some = parts.some(({ value }) => lit(on, value))
+  const first = ({ label }: Part) => label.split(' ')[0]
+
   return (
     <div {...stylex.props(styles.bar)}>
-      {parts
-        .filter(({ size }) => size > 0)
-        .map(({ key, label, size, fill, tone = 'ink', faded }) => (
-        <button
-          key={key}
-          aria-label={label}
-          onClick={() => pick(key)}
-          {...stylex.props(looks.plain, tones[tone], fills[fill % fills.length], styles.share(size), faded && looks.dim)}
-        />
-        ))}
+      {parts.map((part) => {
+        const open = some && lit(on, part.value)
+        return (
+          <div key={part.value} {...stylex.props(styles.piece, styles.share(some && !open ? 0 : part.amount))}>
+            {(open && part.inside?.[1] ? part.inside : [part]).map(({ value, label, amount, fill }) => (
+              <Tag
+                key={value}
+                aria-label={label}
+                onClick={flip && (() => flip(value))}
+                {...stylex.props(looks.plain, tones[part.tone ?? 'ink'], fills[fill % fills.length], styles.share(amount), styles.segment, some && !lit(on, value) && looks.dim)}
+              >
+                <span {...stylex.props(styles.names)}>
+                  <i {...stylex.props(styles.stop)} />
+                  <span {...stylex.props(text.note, tones.ink, styles.name, styles.full)}>{label}</span>
+                  <span {...stylex.props(text.note, tones.ink, styles.name, styles.brief)}>{label.split(' ')[parts.some((other) => other !== part && first(other) === first(part)) ? 1 : 0]}</span>
+                </span>
+              </Tag>
+            ))}
+          </div>
+        )
+      })}
     </div>
   )
 }
@@ -132,7 +150,7 @@ export function Group({
       {name && (
         <Line pick={pick} open={open} amount={amount} style={styles.group}>
           <span {...stylex.props(styles.lead)}>
-            {pattern && <span {...stylex.props(pattern, styles.swatch)} />}
+            {fill !== undefined && <Swatch fill={fill} tone={tone} />}
             <span {...stylex.props(text.action, looks.clip)}>{name}</span>
           </span>
           <span {...stylex.props(styles.pills)}>
@@ -379,17 +397,43 @@ const styles = stylex.create({
     justifySelf: 'end',
   },
   bar: {
-    gridColumn: '1 / -1',
     display: 'flex',
     gap: space.hair,
-    height: space.wide,
-    marginBottom: space.large,
+    height: heights.medium,
+  },
+  piece: {
+    display: 'flex',
+    gap: space.hair,
+    transitionProperty: 'flex-grow',
+    transitionDuration: motion.speed,
+    transitionTimingFunction: motion.ease,
   },
   share: (amount: number) => ({
     flexGrow: amount,
     flexBasis: 0,
     minWidth: space.medium,
   }),
+  segment: {
+    containerType: 'inline-size',
+    overflow: 'hidden',
+    textAlign: 'start',
+  },
+  names: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    height: chart.chip,
+    overflow: 'hidden',
+    marginBottom: `calc(${heights.medium} - ${chart.chip})`,
+  },
+  stop: { height: chart.chip },
+  name: {
+    paddingInline: space.tiny,
+    lineHeight: chart.chip,
+    whiteSpace: 'nowrap',
+    backgroundColor: colors.ground,
+  },
+  full: { display: { default: 'inline', [chart.slim]: 'none' } },
+  brief: { display: { default: 'none', [chart.slim]: 'inline' } },
   caret: {
     gridColumn: 4,
     display: 'inline-flex',
