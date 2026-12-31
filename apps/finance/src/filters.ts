@@ -72,11 +72,10 @@ export const listed = (rows: Facts[], all: Facts[], name: string): Groups => {
 export function useFilters() {
   const { on = [] } = route.useSearch()
   const go = useGo()
+  const set = (on: string[]) => go({ on: on.length ? on : undefined })
   return {
     on,
-    flip: (filter: string) => {
-      const next = on.includes(filter) ? on.filter((other) => other !== filter) : [...on.filter((other) => !nested(other, filter)), filter]
-      go({ on: next.length ? next : undefined })
-    },
+    flip: (filter: string) => set(on.includes(filter) ? on.filter((other) => other !== filter) : [...on.filter((other) => !nested(other, filter)), filter]),
+    only: (axis: Axis, filter?: string) => set([...on.filter((other) => cut(other).by !== axis), ...(filter ? [filter] : [])]),
   }
 }

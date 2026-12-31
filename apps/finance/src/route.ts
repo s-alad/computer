@@ -15,7 +15,7 @@ export function usePeriod(since?: string | null) {
   const { span = settings.span, at: asked = now } = route.useSearch()
   const held = (day: string) => [since ?? '', day, now].toSorted()[1]!
   const at = held(asked)
-  const [calendar, setCalendar] = useState(localStorage.getItem('calendar') === 'true')
+  const [picture, setPicture] = useState(localStorage.getItem('picture') ?? 'line')
   const go = useGo()
   const { from, to } = frame(span, at, since ?? now)
   const day = single(span) ? at : undefined
@@ -32,10 +32,11 @@ export function usePeriod(since?: string | null) {
   const prior = shift(span, at, -1, true)
   return {
     span,
-    calendar,
+    picture,
+    calendar: picture === 'calendar',
     show: (picture: string) => {
-      localStorage.setItem('calendar', String(picture === 'calendar'))
-      setCalendar(picture === 'calendar')
+      localStorage.setItem('picture', picture)
+      setPicture(picture)
     },
     now,
     from,

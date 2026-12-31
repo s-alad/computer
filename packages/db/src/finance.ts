@@ -59,6 +59,24 @@ export const balance = finance.table(
   (table) => [primaryKey({ columns: [table.account, table.taken] }), own()],
 )
 
+export const holding = finance.table(
+  'holding',
+  {
+    account: uuid('account')
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    owner: owner(),
+    security: text('security').notNull(),
+    name: text('name').notNull(),
+    ticker: text('ticker'),
+    held: numeric('held', { mode: 'number' }),
+    amount: numeric('amount', { precision: 14, scale: 2, mode: 'number' }).notNull(),
+    paid: numeric('paid', { precision: 14, scale: 2, mode: 'number' }),
+    logo: text('logo'),
+  },
+  (table) => [primaryKey({ columns: [table.account, table.security] }), own()],
+)
+
 export const transaction = finance.table(
   'transaction',
   {

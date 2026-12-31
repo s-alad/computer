@@ -8,6 +8,7 @@ const paths = {
   close: 'M5 5l14 14M19 5L5 19',
   down: 'M5 9l7 7 7-7',
   left: 'M15 5l-7 7 7 7',
+  map: 'M4 5h9v14H4zM13 5h7v7h-7zM13 12h7v7h-7z',
   line: 'M4 17l5-6 4 3 7-9',
   right: 'M9 5l7 7-7 7',
   search: 'M17 10.5a6.5 6.5 0 1 1-13 0a6.5 6.5 0 0 1 13 0M15.5 15.5L21 21',

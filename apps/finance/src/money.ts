@@ -11,6 +11,8 @@ export const money = (amount: number) => plain.format(amount).replace('-', '−'
 
 export const fraction = { maximumFractionDigits: 8 }
 
+export const portion = new Intl.NumberFormat(undefined, { style: 'percent', maximumSignificantDigits: 2 })
+
 export const quantity = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2, maximumSignificantDigits: 4, roundingPriority: 'morePrecision' })
 
 export const currency = new Intl.NumberFormat(undefined, {

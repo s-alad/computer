@@ -14,15 +14,18 @@ import { settings } from './settings'
 
 const times = spans.map((key) => ({ key, label: key }))
 
-const pictures = (['line', 'calendar'] as const).map((key) => ({ key, name: key, label: <Icon name={key} /> }))
+const pictures = (['line', 'calendar', 'map'] as const).map((key) => ({ key, name: key, label: <Icon name={key} /> }))
+
+export type Map = { kinds: { key: string; label: string }[]; kind: string | undefined; pick: (kind: string) => void; blocks: ReactNode }
 
 export function Time({
-  time: { span, turn, calendar, show, now, from, to, grid, daily, dates },
+  time: { span, turn, picture, calendar, show, now, from, to, grid, daily, dates },
   name = dates.name,
   change,
   picked,
   pick,
   cell,
+  map,
   children,
 }: {
   time: ReturnType<typeof usePeriod>
@@ -31,14 +34,28 @@ export function Time({
   picked?: string | undefined
   pick: Pick
   cell: (key: string) => Omit<Cell, 'key' | 'label' | 'outside'>
+  map?: Map
   children: ReactNode
 }) {
+  const mapped = picture === 'map' ? map : undefined
+  const switcher = <Choice label="Picture" options={map ? pictures : pictures.slice(0, 2)} value={calendar ? 'calendar' : mapped ? 'map' : 'line'} change={show} style={styles.pictures} />
+  if (mapped)
+    return (
+      <>
+        <div {...stylex.props(styles.under)}>
+          <Choice label="Kind" options={mapped.kinds} value={mapped.kind} change={mapped.pick} style={styles.times} />
+          {switcher}
+        </div>
+        {mapped.blocks}
+      </>
+    )
+
   return (
     <>
       <div {...stylex.props(styles.under)}>
         <Choice label="Time" options={times} value={span} change={turn} style={styles.times} />
         {change}
-        <Choice label="Picture" options={pictures} value={calendar ? 'calendar' : 'line'} change={show} style={styles.pictures} />
+        {switcher}
       </div>
       {calendar ? (
         <Calendar

@@ -7,7 +7,7 @@ import PQueue from 'p-queue'
 import { z } from 'zod'
 import { settings } from './settings'
 
-const { url, api, token, limit, file, kept } = settings.logo
+const { url, api, token, limit, file, kept, later } = settings.logo
 
 const queue = new PQueue(limit)
 
@@ -31,7 +31,8 @@ async function website(name: string | undefined, given: string | undefined) {
 
 async function download(source: string) {
   if (URL.canParse(source)) return fetch(source)
-  const response = await ask('brands/logo', { domain: source })
+  const [name, by = 'domain'] = source.split('/').toReversed()
+  const response = await ask('brands/logo', { [by]: name! })
   if (response.status !== 200) return response
   return fetch(`${picture.parse(await response.json()).data.url}?${new URLSearchParams(file)}`)
 }
@@ -64,7 +65,10 @@ export const images = new Hono().get('/images/:id', zValidator('param', z.object
   if (!saved.file) {
     const found = await queue.add(() => download(saved.source))
     if (found.status === 404) await db.delete(image).where(mine)
-    if (found.status !== 200) return c.redirect(URL.canParse(saved.source) ? saved.source : `${url}/${saved.source}?token=${token}`)
+    if (found.status !== 200) {
+      c.header('cache-control', later)
+      return c.redirect(URL.canParse(saved.source) ? saved.source : `${url}/${saved.source}?token=${token}`)
+    }
     saved.type = found.headers.get('content-type')
     saved.file = new Uint8Array(await found.arrayBuffer())
     await db.update(image).set(saved).where(mine)

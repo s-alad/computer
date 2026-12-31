@@ -26,6 +26,14 @@ export const settings = {
     loan: { label: 'Loans', owed: true },
   } satisfies Record<Plaid.AccountType | 'points', Kind> as Record<string, Kind>,
   points: { kind: 'points', cents: 1 },
+  stock: {
+    cash: 'cash',
+    crypto: 'cryptocurrency',
+    funds: ['etf', 'mutual fund'] as string[],
+    extra: / USD\b.*|(,? (inc|corp|corporation|co|ltd|plc|lp|nv|pbc|s\.a|a g)\.?)+$/i,
+    first: 10,
+    share: { across: 40, down: 5 },
+  },
   plaid: {
     language: 'en',
     countries: ['US'],
@@ -79,6 +87,7 @@ export const settings = {
   } satisfies Partial<Record<Plaid.RecurringTransactionFrequency, [number, string]>> as Record<string, readonly [number, 'day' | 'month'] | undefined>,
   lenses: { Worth: 'worth', Spending: 'spending', Recurring: 'recurring' },
   quarter: 3,
+  map: { tile: 6, head: 4, swell: 1.9 },
   target: { months: 3 },
   views: { Category: 'category', Merchant: 'merchant', Date: 'day', Card: 'card' },
   daily: { pattern: '0 22 * * *', timezone: 'UTC' },
@@ -136,5 +145,6 @@ export const settings = {
     limit: { concurrency: 5, interval: 60_000, intervalCap: 100 },
     file: { format: 'jpg', size: '128' },
     kept: 'public, max-age=31536000, immutable',
+    later: 'public, max-age=86400',
   },
 } as const

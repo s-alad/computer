@@ -183,7 +183,7 @@ export const Subgroup = ({ name, amount, tone, open, pick, children }: { name: s
 
 export const Badge = ({ picture, name, large }: { picture: string | null | undefined; name: string; large?: boolean }) => (
   <span {...stylex.props(text.note, tones.soft, styles.badge, large && styles.large)}>
-    {picture ? <img {...stylex.props(styles.logo(picture))} src={picture} alt="" /> : name.slice(0, 2)}
+    {picture ? <img loading="lazy" {...stylex.props(styles.logo(picture))} src={picture} alt="" /> : name.slice(0, 2)}
   </span>
 )
 

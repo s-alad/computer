@@ -11,9 +11,9 @@ import { fill, find } from './logos'
 import { settings } from './settings'
 
 type Own = Pick<typeof transaction.$inferSelect, 'category' | 'kind' | 'counted' | 'label'>
-type Bank = { id: string; token: string | null; cursor: string | null }
+export type Bank = { id: string; token: string | null; cursor: string | null }
 
-const held = async (tx: Tx, bank: string) =>
+export const held = async (tx: Tx, bank: string) =>
   new Map((await tx.select({ id: account.id, plaid: account.plaid }).from(account).where(eq(account.connection, bank))).map(({ id, plaid }) => [plaid, id]))
 
 async function pages(plaid: PlaidClient, access: string, cursor: string | null): Promise<Plaid.TransactionsSyncResponse[]> {

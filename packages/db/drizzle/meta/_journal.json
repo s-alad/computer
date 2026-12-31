@@ -190,6 +190,13 @@
       "when": 1798696504923,
       "tag": "0026_terms",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1798698562984,
+      "tag": "0027_holding",
+      "breakpoints": true
     }
   ]
 }

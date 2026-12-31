@@ -36,6 +36,8 @@ function useStored<Data>(read: () => Promise<Data>, ...keys: string[]) {
 
 export const useAccounts = () => useStored(() => parseResponse(api.accounts.$get()), 'accounts')
 
+export const useHoldings = () => useStored(() => parseResponse(api.holdings.$get()), 'holdings')
+
 export function useHistory() {
   const { timeZone: zone } = Intl.DateTimeFormat().resolvedOptions()
   return useStored(() => parseResponse(api.history.$get({ query: { zone } })), 'history')

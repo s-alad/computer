@@ -8,7 +8,7 @@ import { colors, space } from '@salad/ui/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { useMutation } from '@salad/state/query'
 import { parseResponse } from 'hono/client'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Card } from './card'
 import { api, useCharges, useEdit, useSave, type useAccounts } from './client'
 import { Address, Cents, Coins, Crypto, Held } from './coins'
@@ -35,19 +35,24 @@ export function Panel({
   asset,
   assets,
   bank,
+  back,
   close,
+  children,
 }: {
   open: boolean
   asset: Asset | undefined
   assets: Asset[]
   bank: () => void
+  back: (() => void) | undefined
   close: () => void
+  children?: ReactNode
 }) {
   return (
     <Drawer open={open} close={close}>
-      {!asset && <Add assets={assets} bank={bank} close={close} />}
-      {asset?.address && <Coin key={asset.id} asset={asset} coins={assets.filter(({ connection }) => connection === asset.connection)} close={close} />}
-      {asset?.connection && !asset.address && (asset.type === settings.pair.card ? <Card key={asset.id} id={asset.id} close={close} /> : <Bank key={asset.id} asset={asset} close={close} />)}
+      {children}
+      {!asset && !children && <Add assets={assets} bank={bank} close={close} />}
+      {asset?.address && <Coin key={asset.id} asset={asset} coins={assets.filter(({ connection }) => connection === asset.connection)} back={back} close={close} />}
+      {asset?.connection && !asset.address && (asset.type === settings.pair.card ? <Card key={asset.id} id={asset.id} close={close} /> : <Bank key={asset.id} asset={asset} back={back} close={close} />)}
       {asset && !asset.connection && <Edit key={asset.id} asset={asset} close={close} />}
     </Drawer>
   )
@@ -228,7 +233,7 @@ function Edit({ asset, close }: { asset: Asset; close: () => void }) {
   )
 }
 
-function Bank({ asset, close }: { asset: Asset; close: () => void }) {
+function Bank({ asset, back, close }: { asset: Asset; back: (() => void) | undefined; close: () => void }) {
   const logo = useLogo({ ...asset, id: asset.bundle })
   const rows = (useCharges().data ?? []).filter(({ card }) => card === asset.id).map((row) => ({ ...row, amount: -row.amount }))
   const remove = useSave(() => parseResponse(api.assets[':id'].$delete({ param: { id: asset.id } })), close)
@@ -236,7 +241,7 @@ function Bank({ asset, close }: { asset: Asset; close: () => void }) {
 
   return (
     <>
-      <Top title={asset.name} sub={asset.institution} logo={logo} amount={asset.amount} pills={asset.mask && <Mask mask={asset.mask} />}>
+      <Top title={asset.name} sub={asset.institution} logo={logo} amount={asset.amount} pills={asset.mask && <Mask mask={asset.mask} />} back={back}>
         <Balance id={asset.id} />
       </Top>
       <Stack>
@@ -258,7 +263,7 @@ function Bank({ asset, close }: { asset: Asset; close: () => void }) {
   )
 }
 
-function Coin({ asset, coins, close }: { asset: Asset; coins: Asset[]; close: () => void }) {
+function Coin({ asset, coins, back, close }: { asset: Asset; coins: Asset[]; back: (() => void) | undefined; close: () => void }) {
   const [whole, setWhole] = useState(false)
   const logo = useLogo({ ...asset, id: asset.bundle })
   if (logo.search) return logo.search
@@ -269,6 +274,7 @@ function Coin({ asset, coins, close }: { asset: Asset; coins: Asset[]; close: ()
       <Top
         title={asset.name}
         sub="Coin"
+        back={back}
         logo={logo}
         amount={asset.amount}
         pills={

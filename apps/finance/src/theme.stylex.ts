@@ -2,6 +2,7 @@ import * as stylex from '@stylexjs/stylex'
 
 export const chart = stylex.defineConsts({
   height: '400px',
+  map: '456px',
   pie: '20px',
   cell: '72px',
   chip: '18px',

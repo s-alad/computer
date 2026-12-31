@@ -10,6 +10,7 @@ import { z } from 'zod'
 import { bills, budget, charges, settle } from './budget'
 import { match, perks, pictures } from './cards'
 import { crypto, keep, reprice } from './crypto'
+import { holdings, stocks } from './holdings'
 import { record, signed } from './ledger'
 import { fill, images, logos, register } from './logos'
 import { lookup } from './lookup'
@@ -80,9 +81,15 @@ async function sync(owner: string) {
   const banks = await within(owner, (tx) => tx.select().from(connection))
   const jobs = banks.flatMap((bank) => {
     const { id, token, address } = bank
-    const reads = address
-      ? [wallet(address).then((coins) => (tx: Tx) => keep(tx, owner, id, coins))]
-      : [open(token!).then(pull).then((found) => (tx: Tx) => store(tx, owner, id, found)), charges(plaid, owner, bank), bills(plaid, owner, bank)]
+    const found = address ? undefined : open(token!).then(pull)
+    const reads = found
+      ? [
+          found.then((found) => (tx: Tx) => store(tx, owner, id, found)),
+          found.then(({ item }) => (item.products?.includes('investments') ? holdings(plaid, owner, bank) : async () => {})),
+          charges(plaid, owner, bank),
+          bills(plaid, owner, bank),
+        ]
+      : [wallet(address!).then((coins) => (tx: Tx) => keep(tx, owner, id, coins))]
     return reads.map((read) => ({ bank, read }))
   })
   const results = await Promise.allSettled([...jobs.map(({ read }) => read), reprice(owner)])
@@ -115,6 +122,7 @@ const app = new Hono<Signed>()
   .route('/', budget)
   .route('/', logos)
   .route('/', perks)
+  .route('/', stocks)
   .get('/accounts', async (c) => {
     return c.json(
       await within(c.get('jwtPayload').sub, (tx) => {

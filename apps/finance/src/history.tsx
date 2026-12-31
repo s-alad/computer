@@ -7,13 +7,13 @@ import { compact, money, Veil } from './money'
 import { Axis, Frame, Layer, Mark, Picture, Tag } from './picture'
 import { usePeriod } from './route'
 import { chart } from './theme.stylex'
-import { Change, Time } from './time'
+import { Change, Time, type Map } from './time'
 
 export type Point = { day: string; amount: number }
 
 const signed = (amount: number) => `${amount < 0 ? '−' : '+'}${money(Math.abs(amount))}`
 
-export function History({ points, read, pick: choose }: { points: Point[]; read: Point | undefined; pick: (point: Point | undefined) => void }) {
+export function History({ points, read, pick: choose, map }: { points: Point[]; read: Point | undefined; pick: (point: Point | undefined) => void; map: Map }) {
   const { hidden } = use(Veil)
   const time = usePeriod(points[0]!.day)
   const { calendar, now, from, to, day, daily, pick, dates } = time
@@ -40,6 +40,7 @@ export function History({ points, read, pick: choose }: { points: Point[]; read:
   return (
     <Time
       time={time}
+      map={map}
       name={day ? dates.name : titled({ from, to }, { from: start, to: end })}
       change={<Change change={shown - first} base={first} good={shown >= first} />}
       picked={day}
