@@ -7,6 +7,7 @@ import { looks, text, tones } from '@salad/ui/styles'
 import { colors, heights, page, screens, space } from '@salad/ui/tokens.stylex'
 import { use, type ReactNode } from 'react'
 import { useAccounts, useCharges, useFresh, useStreams, useTargets } from './client'
+import { Deck } from './deck'
 import { Figure } from './figure'
 import { bills, owed, sides, sum } from './flows'
 import { Money } from './list'
@@ -43,6 +44,7 @@ export function Head({ amount }: { amount: number }) {
             )}
           </Link>
         ))}
+        <Deck style={styles.lens} />
       </nav>
     </div>
   )

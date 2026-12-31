@@ -22,6 +22,8 @@ export const chart = stylex.defineConsts({
   past: '52px',
   centre: '27px',
   room: '60px',
+  year: '166px',
+  brief: '94px',
 })
 
 export const figure = stylex.defineConsts({

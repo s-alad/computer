@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { boolean, customType, date, numeric, pgRole, pgSchema, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+import { boolean, customType, date, jsonb, numeric, pgRole, pgSchema, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 import { own, owner } from './core'
 
 export const role = pgRole('finance')
@@ -127,6 +127,12 @@ export const image = finance.table('image', {
   source: text('source').notNull().unique(),
   type: text('type'),
   file: customType<{ data: Uint8Array<ArrayBuffer> }>({ dataType: () => 'bytea' })('file'),
+})
+
+export const terms = finance.table('terms', {
+  source: text('source').primaryKey(),
+  taken: timestamp('taken', { withTimezone: true }).notNull(),
+  cards: jsonb('cards').notNull(),
 })
 
 export const stream = finance.table(

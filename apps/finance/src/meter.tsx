@@ -5,7 +5,7 @@ import { Money, Track } from './list'
 
 type Figure = { amount: number; word: string }
 
-export function Meter({ main, aside, whole, share, pick }: { main: Figure; aside?: Figure | false; whole: number; share: number; pick?: () => void }) {
+export function Meter({ main, aside, whole, of, share, pick }: { main: Figure; aside?: Figure | false; whole: number; of?: string; share: number; pick?: () => void }) {
   const Tag = pick ? 'button' : 'div'
   return (
     <Tag onClick={pick} {...stylex.props(pick && looks.plain, looks.inline, styles.meter)}>
@@ -19,8 +19,8 @@ export function Meter({ main, aside, whole, share, pick }: { main: Figure; aside
           <span {...stylex.props(text.label, tones.quiet)}>{aside.word}</span>
         </span>
       )}
-      <span {...stylex.props(text.figure, tones.soft, styles.pair, styles.of)}>
-        <span {...stylex.props(text.label, tones.quiet)}>of</span>
+      <span {...stylex.props(text.figure, tones.soft, styles.pair, styles.of, !of && styles.spare)}>
+        <span {...stylex.props(text.label, tones.quiet)}>{of ?? 'of'}</span>
         <Money amount={whole} />
       </span>
       <Track share={share} tone="ink" style={styles.rail} />
@@ -48,10 +48,8 @@ const styles = stylex.create({
     marginInlineEnd: { default: 'auto', [screens.phone]: 0 },
     marginInlineStart: { default: 0, [screens.phone]: 'auto' },
   },
-  of: {
-    marginInlineStart: 'auto',
-    display: { default: 'inline-flex', [screens.phone]: 'none' },
-  },
+  of: { marginInlineStart: 'auto' },
+  spare: { display: { default: 'inline-flex', [screens.phone]: 'none' } },
   rail: {
     position: 'absolute',
     insetInlineStart: 0,

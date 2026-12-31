@@ -10,6 +10,13 @@ export const text = stylex.create({
     lineHeight: 1,
     letterSpacing: tracks.tight,
   },
+  large: {
+    fontFamily: fonts.display,
+    fontSize: letters.large,
+    fontWeight: 400,
+    lineHeight: 1,
+    letterSpacing: tracks.tight,
+  },
   head: {
     fontFamily: fonts.display,
     fontSize: letters.head,
@@ -17,6 +24,13 @@ export const text = stylex.create({
     lineHeight: 1,
     letterSpacing: tracks.tight,
     textTransform: 'uppercase',
+  },
+  heading: {
+    fontFamily: fonts.display,
+    fontSize: letters.heading,
+    fontWeight: 400,
+    lineHeight: 1.2,
+    letterSpacing: tracks.tight,
   },
   title: {
     fontFamily: fonts.display,

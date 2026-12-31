@@ -109,5 +109,5 @@ export const titled = (range: Range, { from, to }: Range = range) => {
 export const weekday = part({ weekday: 'short' })
 export const month = part({ month: 'short' })
 const long = part({ month: 'long' })
-const full = part({ month: 'long', year: 'numeric' })
+export const full = part({ month: 'long', year: 'numeric' })
 export const number = part({ day: 'numeric' })

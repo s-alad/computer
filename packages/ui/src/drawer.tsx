@@ -4,7 +4,7 @@ import * as stylex from '@stylexjs/stylex'
 import type { ReactNode } from 'react'
 import { Button } from './button'
 import { Icon } from './icon'
-import { looks, text } from './styles'
+import { looks, text, tones } from './styles'
 import { colors, heights, lights, lines, motion, panel, screens, space } from './tokens.stylex'
 
 type Props = { side?: 'left' | 'right'; open: boolean; close: () => void; style?: stylex.StyleXStyles; children: ReactNode }
@@ -29,9 +29,13 @@ export function Drawer({ side = 'right', open, close, style, children }: Props) 
   )
 }
 
-export const Heading = ({ title, back }: { title: string; back?: (() => void) | undefined }) => (
+export const Heading = ({ title, sub, lead, back }: { title: string; sub?: ReactNode; lead?: ReactNode; back?: (() => void) | undefined }) => (
   <div {...stylex.props(styles.heading)}>
-    <Base.Title {...stylex.props(text.title, looks.clip, styles.title)}>{title}</Base.Title>
+    {lead}
+    <div {...stylex.props(styles.title)}>
+      <Base.Title {...stylex.props(lead ? text.heading : [text.title, looks.clip], styles.name)}>{title}</Base.Title>
+      {sub && <span {...stylex.props(text.label, tones.quiet)}>{sub}</span>}
+    </div>
     {back ? (
       <Button look="bare" aria-label="Back" onClick={back}>
         <Icon name="back" />
@@ -104,14 +108,14 @@ const styles = stylex.create({
     display: 'flex',
     alignItems: 'center',
     gap: space.medium,
-    height: heights.medium,
+    minHeight: heights.medium,
     marginBottom: space.wide,
   },
   title: {
     flexGrow: 1,
     minWidth: 0,
-    margin: 0,
   },
+  name: { margin: 0 },
   panel: {
     maxWidth: panel.width,
     height: '100%',

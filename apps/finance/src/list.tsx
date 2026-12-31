@@ -26,14 +26,17 @@ function Line({ pick, open, amount, style, children }: { pick: Pick; open: boole
           <Money amount={amount} />
         </span>
       )}
-      {open !== undefined && (
-        <span {...stylex.props(styles.caret)}>
-          <Icon small name={open ? 'down' : 'right'} />
-        </span>
-      )}
+      <Caret open={open} />
     </Tag>
   )
 }
+
+const Caret = ({ open }: { open: boolean | undefined }) =>
+  open !== undefined && (
+    <span {...stylex.props(styles.caret)}>
+      <Icon small name={open ? 'down' : 'right'} />
+    </span>
+  )
 
 const Listed = createContext(false)
 
@@ -62,6 +65,8 @@ export function Bar({ parts, pick }: { parts: { key: string; label: string; size
   )
 }
 
+export const Sections = ({ children }: { children: ReactNode }) => <div {...stylex.props(styles.sections)}>{children}</div>
+
 export const Section = ({
   name,
   amount,
@@ -73,22 +78,28 @@ export const Section = ({
   children,
 }: {
   name: string
-  amount: number
+  amount?: number
   tone?: Tone
   dim?: boolean
   note?: ReactNode
   open?: boolean
   pick?: Pick
   children: ReactNode
-}) => (
-  <div {...stylex.props(tones[tone], use(Listed) ? styles.columns : styles.table, styles.sheet, dim && looks.dim)}>
-    <Line pick={pick} open={open} amount={amount} style={[styles.group, useSides(), styles.band]}>
-      <span {...stylex.props(text.label, tones.quiet, styles.first)}>{name}</span>
-      <span {...stylex.props(styles.pills, styles.first)}>{note}</span>
-    </Line>
-    {open !== false && children}
-  </div>
-)
+}) => {
+  const listed = use(Listed)
+  return (
+    <div {...stylex.props(tones[tone], listed ? styles.columns : styles.table, styles.sheet, dim && looks.dim)}>
+      <Line pick={pick} open={listed ? open : undefined} {...(amount !== undefined && { amount })} style={[styles.group, useSides(), styles.band]}>
+        <span {...stylex.props(text.label, tones.quiet, styles.first)}>{name}</span>
+        <span {...stylex.props(styles.pills, amount === undefined ? styles.wide : styles.first)}>
+          {note}
+          {!listed && <Caret open={open} />}
+        </span>
+      </Line>
+      {open !== false && children}
+    </div>
+  )
+}
 
 export function Group({
   name,
@@ -152,6 +163,12 @@ export const Subgroup = ({ name, amount, tone, open, pick, children }: { name: s
   </>
 )
 
+export const Badge = ({ picture, name, large }: { picture: string | null | undefined; name: string; large?: boolean }) => (
+  <span {...stylex.props(text.note, tones.soft, styles.badge, large && styles.large)}>
+    {picture ? <img {...stylex.props(styles.logo(picture))} src={picture} alt="" /> : name.slice(0, 2)}
+  </span>
+)
+
 export function Row({
   image,
   name,
@@ -175,7 +192,6 @@ export function Row({
   open?: boolean | undefined
   pick?: Pick
 }) {
-  const picture = image && saved(image)
   const title = <span {...stylex.props(text.name, inner && [styles.minor, tones.soft], bare || !sub ? styles.bare : looks.clip)}>{name}</span>
   const figure = (
     <span {...stylex.props(text.figure, tones[tone])}>
@@ -186,11 +202,7 @@ export function Row({
   return (
     <Line pick={pick} open={open} style={[styles.account, inner && styles.inner]}>
       <span {...stylex.props(styles.lead, styles.whole)}>
-        {!bare && (
-          <span {...stylex.props(text.note, tones.soft, styles.badge)}>
-            {picture ? <img {...stylex.props(styles.logo(picture))} src={picture} alt="" /> : name.slice(0, 2)}
-          </span>
-        )}
+        {!bare && <Badge picture={image && saved(image)} name={name} />}
         {sub && digits && !inner ? (
           <span {...stylex.props(styles.lines)}>
             <span {...stylex.props(styles.pair)}>
@@ -324,6 +336,11 @@ const styles = stylex.create({
     rowGap: space.small,
     alignContent: 'start',
   },
+  sections: {
+    display: { default: 'grid', ':empty': 'none' },
+    gridTemplateColumns: 'minmax(0, 1fr)',
+    gap: space.small,
+  },
   table: {
     display: 'grid',
     gridTemplateColumns: `minmax(0, 1fr) auto auto ${space.tiny}`,
@@ -346,6 +363,10 @@ const styles = stylex.create({
     gridRow: 1,
   },
   whole: { gridColumn: '1 / 4' },
+  wide: {
+    gridColumn: '1 / 4',
+    gridRow: 1,
+  },
   pills: {
     display: 'flex',
     alignItems: 'center',
@@ -517,6 +538,10 @@ const styles = stylex.create({
       maskImage: `conic-gradient(at ${space.small} ${space.small}, transparent 75%, black 0)`,
       maskSize: `calc(100% - ${space.small}) calc(100% - ${space.small})`,
     },
+  },
+  large: {
+    width: heights.medium,
+    height: heights.medium,
   },
   // Coin logos are round, so the corners are filled with a zoomed-in bit of the logo's own edge.
   logo: (picture: string) => ({

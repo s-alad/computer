@@ -31,6 +31,8 @@ export function useLogo({
   }
 
   return {
+    picture,
+    open: () => setPicking(true),
     search: picking && (
       <Search
         title="Logo"

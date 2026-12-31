@@ -8,7 +8,7 @@ import { Hono } from 'hono'
 import { Plaid, PlaidClient } from 'plaid'
 import { z } from 'zod'
 import { bills, budget, charges, settle } from './budget'
-import { match, pictures } from './cards'
+import { match, perks, pictures } from './cards'
 import { crypto, keep, reprice } from './crypto'
 import { record, signed } from './ledger'
 import { fill, images, logos, register } from './logos'
@@ -114,6 +114,7 @@ const app = new Hono<Signed>()
   .route('/', crypto)
   .route('/', budget)
   .route('/', logos)
+  .route('/', perks)
   .get('/accounts', async (c) => {
     return c.json(
       await within(c.get('jwtPayload').sub, (tx) => {
@@ -152,9 +153,10 @@ const app = new Hono<Signed>()
       }),
     )
   })
-  .get('/history', zValidator('query', z.object({ zone: z.string().transform(named) })), async (c) =>
+  .get('/history', zValidator('query', z.object({ zone: z.string().transform(named), account: z.uuid().optional() })), async (c) =>
     c.json(
       await within(c.get('jwtPayload').sub, async (tx) => {
+        const { account: only } = c.req.valid('query')
         const { rows: zones } = await tx.execute<{ name: string }>(sql`select name from pg_timezone_names where name ~ '^[A-Z].+/'`)
         const zone = zones.find(({ name }) => named(name) === c.req.valid('query').zone)!.name
         const day = (time: SQL) => sql`date_trunc('day', ${time} at time zone ${zone})`
@@ -166,6 +168,7 @@ const app = new Hono<Signed>()
             select ${account.id} as id, ${account.type} as type,
               case when ${account.connection} is null or ${first} = min(${first}) over (partition by ${account.connection}) then ${first} end as first
             from ${account} join ${balance} on ${balance.account} = ${account.id}
+            where ${only ? eq(account.id, only) : sql`true`}
             group by ${account.id}
           ) as held
           cross join lateral (
