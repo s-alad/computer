@@ -4,7 +4,7 @@ import { Fact } from '@salad/ui/fact'
 import { Box, Field, Input, Note, NumberEdit, NumberInput } from '@salad/ui/field'
 import { Icon } from '@salad/ui/icon'
 import { looks, text, tones } from '@salad/ui/styles'
-import { colors, heights, lights, lines, space } from '@salad/ui/tokens.stylex'
+import { heights, lights, space } from '@salad/ui/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { keepPreviousData, useQuery } from '@salad/state/query'
 import { useState, type ReactNode } from 'react'
@@ -65,13 +65,6 @@ export const Result = ({ site, picture = site && branded(site), name, label, pic
     <Logo picture={picture} />
     <span {...stylex.props(looks.clip, styles.grow)}>{name}</span>
     <span {...stylex.props(text.label, tones.quiet, looks.clip)}>{label}</span>
-  </button>
-)
-
-export const Way = ({ name, hint, pick }: { name: string; hint: string; pick: () => void }) => (
-  <button onClick={pick} {...stylex.props(text.name, tones.ink, looks.plain, looks.inline, styles.way)}>
-    {name}
-    <span {...stylex.props(text.label, tones.quiet)}>{hint}</span>
   </button>
 )
 
@@ -151,15 +144,6 @@ const styles = stylex.create({
     flexGrow: 1,
     flexBasis: 0,
     textAlign: 'start',
-  },
-  way: {
-    justifyContent: 'space-between',
-    gap: space.medium,
-    width: '100%',
-    height: heights.large,
-    borderTopWidth: lines.thin,
-    borderTopStyle: 'solid',
-    borderTopColor: { default: colors.faint, ':first-of-type': colors.strong },
   },
   picked: {
     flexGrow: 1,

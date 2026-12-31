@@ -36,8 +36,8 @@ export function Time({
   return (
     <>
       <div {...stylex.props(styles.under)}>
-        {change}
         <Choice label="Time" options={times} value={span} change={turn} style={styles.times} />
+        {change}
         <Choice label="Picture" options={pictures} value={calendar ? 'calendar' : 'line'} change={show} style={styles.pictures} />
       </div>
       {calendar ? (

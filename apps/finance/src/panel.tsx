@@ -13,7 +13,7 @@ import { useState } from 'react'
 import { useCard } from './card'
 import { api, useEdit, useSave } from './client'
 import { Address, Cents, Coins, Crypto, Held } from './coins'
-import { Form, Remove, Stack, Total, Value, Way, type Counted } from './form'
+import { Form, Remove, Result, Stack, Total, Value, type Counted } from './form'
 import { Mask, Money } from './list'
 import { useLogo } from './logo'
 import { quantity } from './money'
@@ -76,9 +76,9 @@ function Add({ assets, bank, close }: { assets: Asset[]; bank: () => void; close
   return (
     <>
       <Heading title="Add account" />
-      <Way name="Bank or brokerage" hint="Plaid" pick={bank} />
-      <Way name="Crypto" hint="Wallet or amount" pick={() => setStep('crypto')} />
-      <Way name="Manual" hint="Cash, anything else" pick={() => setStep('manual')} />
+      <Result name="Bank or brokerage" label="Plaid" pick={bank} />
+      <Result name="Crypto" label="Wallet or amount" pick={() => setStep('crypto')} />
+      <Result name="Manual" label="Cash, anything else" pick={() => setStep('manual')} />
     </>
   )
 }
