@@ -4,14 +4,14 @@ import { Drawer, Foot } from '@salad/ui/drawer'
 import { Pill } from '@salad/ui/pill'
 import { tones } from '@salad/ui/styles'
 import { space } from '@salad/ui/tokens.stylex'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Categories, Split } from './categories'
 import { useCharges, useStreams, useTargets } from './client'
 import { days, monthly, short, slots, titled, weekday } from './dates'
 import { Filter, type View } from './filter'
 import { bills, bunch, each, joined, kinds, label, running, sides, sum, type Charge, type Kind } from './flows'
 import { useFold, type Fold } from './fold'
-import { Group, List, Mask, Nest, Pair, Pending, Row, Section, Track } from './list'
+import { Group, List, Mask, Pair, Pending, Row, Section, Track } from './list'
 import { Manage } from './manage'
 import { Meter } from './meter'
 import { money } from './money'
@@ -70,6 +70,28 @@ export function Spending({ bank }: { bank: Bank }) {
   const { kind: showing, ids: chosen, from: origin } = panel
   const sided = [...all.out, ...all.in, ...all.moved]
   const shown = chosen.flatMap((id) => sided.find((row) => row.id === id) ?? [])
+  const live = showing === 'target' || shown.length > 0
+  const panels: Record<Open['kind'], () => ReactNode> = {
+    target: () => <Target key={category} category={category} goal={budget} close={close} />,
+    charge: () =>
+      shown.map((row) => {
+        const rest = origin?.ids.filter((id) => id !== row.id || row.group === origin.group) ?? []
+        return <Rule key={row.id} heading={titled({ from: row.day, to: row.day })} rows={[row]} back={rest.length ? () => show('merchant', rest) : undefined} />
+      }),
+    merchant: () => (
+      <Rule key={chosen[0]} heading={titled({ from, to })} rows={shown} show={(id) => show('charge', [id], { group: shown[0]!.group, ids: chosen })}>
+        {shown.length > 1 && (
+          <Foot>
+            <Button look="line" onClick={() => show('manage', chosen, { group: shown[0]!.group, ids: chosen })}>
+              Manage
+            </Button>
+          </Foot>
+        )}
+      </Rule>
+    ),
+    pair: () => <Linked key={chosen[0]} rows={joined(shown, true)} heading={titled({ from, to })} close={close} />,
+    manage: () => <Manage key={chosen[0]} heading={titled({ from, to })} rows={shown} back={origin && ((ids) => show('merchant', ids))} close={close} />,
+  }
 
   return (
     <>
@@ -134,44 +156,17 @@ export function Spending({ bank }: { bank: Bank }) {
         </Filter>
         <Ledger
           rows={{ out: found(view === Category ? picked(all.out) : listed), in: found(picked(all.in)), moved: found(picked(all.moved)) }}
-          sums={{ out: sum(found(listed)), in: sum(found(picked(all.in))), moved: sum(found(picked(all.moved))) }}
           parts={bunch(picked(all.out), (row) => row.category)}
           category={category}
           view={view}
           fold={fold}
-          used={(key) => (day || goal(key) === undefined ? undefined : sum(budgeted.filter((row) => row.category === key)) / goal(key)!)}
+          note={(key) => !day && goal(key) !== undefined && <Track share={sum(budgeted.filter((row) => row.category === key)) / goal(key)!} />}
           focus={(key) => go({ category: key === category ? undefined : key })}
           show={show}
         />
       </Side>
-      <Drawer open={panel.open} close={close}>
-        {showing === 'target' && <Target key={category} category={category} goal={budget} close={close} />}
-        {showing === 'charge' &&
-          shown.map((row) => {
-            const rest = origin?.ids.filter((id) => id !== row.id || row.group === origin.group) ?? []
-            return <Rule key={row.id} heading={titled({ from: row.day, to: row.day })} rows={[row]} back={rest.length ? () => show('merchant', rest) : undefined} />
-          })}
-        {showing === 'merchant' && shown.length > 0 && (
-          <Rule key={chosen[0]} heading={titled({ from, to })} rows={shown} show={(id) => show('charge', [id], { group: shown[0]!.group, ids: chosen })}>
-            {shown.length > 1 && (
-              <Foot>
-                <Button look="line" onClick={() => show('manage', chosen, { group: shown[0]!.group, ids: chosen })}>
-                  Manage
-                </Button>
-              </Foot>
-            )}
-          </Rule>
-        )}
-        {showing === 'pair' && <Linked key={chosen[0]} rows={joined(shown, true)} heading={titled({ from, to })} close={close} />}
-        {showing === 'manage' && (
-          <Manage
-            key={chosen[0]}
-            heading={titled({ from, to })}
-            rows={shown}
-            back={origin && ((ids) => show('merchant', ids))}
-            close={close}
-          />
-        )}
+      <Drawer open={panel.open && live} close={close}>
+        {live && panels[showing]()}
       </Drawer>
     </>
   )
@@ -181,22 +176,20 @@ const card = ({ pending, bank, mask }: Charge) => (pending ? <Pending /> : mask 
 
 function Ledger({
   rows,
-  sums,
   parts,
   category,
   view,
   fold,
-  used,
+  note,
   focus,
   show,
 }: {
   rows: Record<Kind['key'], Charge[]>
-  sums: Record<Kind['key'], number>
   parts: { key: string; amount: number }[]
   category: string | undefined
   view: View
   fold: Fold
-  used: (key: string) => number | undefined
+  note: (key: string) => ReactNode
   focus: (key: string) => void
   show: (kind: Open['kind'], ids: string[]) => void
 }) {
@@ -204,7 +197,6 @@ function Ledger({
     bunch(found, (row) => row.group).map(({ key, rows: [first, ...more], amount }) => (
       <Row
         key={key}
-        flush={view === Category}
         image={[first, ...more].find((row) => row?.image)?.image}
         name={first!.name}
         sub={<span {...stylex.props(tones.soft)}>{short(first!.day)}</span>}
@@ -216,7 +208,7 @@ function Ledger({
     ))
   const lists = {
     category: (kind: Kind, found: Charge[]) => (
-      <Categories kind={kind} rows={found} parts={parts} category={category} fold={fold} note={(key) => used(key) !== undefined && <Track share={used(key)!} />}>
+      <Categories kind={kind} rows={found} parts={parts} category={category} fold={fold} note={note}>
         {(rows) => shops(kind, rows)}
       </Categories>
     ),
@@ -253,7 +245,7 @@ function Ledger({
         <Section
           key={kind.key}
           name={kind.name}
-          amount={sums[kind.key]}
+          amount={sum(kind.key === 'out' && category ? rows.out.filter((row) => row.category === category) : rows[kind.key])}
           tone={kind.closed ? 'quiet' : 'ink'}
           dim={Boolean(category) && kind.key !== 'out'}
           note={kind.closed && waiting.length > 0 && <Pill tone="accent">{waiting.length} to link</Pill>}
@@ -268,11 +260,9 @@ function Ledger({
           )}
           {kind.closed && pairs.length > 0 && (
             <Group name="Between accounts" amount={sum(pairs)} {...fold('pairs', true)}>
-              <Nest>
-                {bunch(pairs, ({ account, mask, other, came }) => [account, mask, other.account, other.mask, came].join()).map(({ key, rows }) => (
-                  <Pair key={key} rows={rows} pick={() => show('pair', rows.map(({ id }) => id))} />
-                ))}
-              </Nest>
+              {bunch(pairs, ({ account, mask, other, came }) => [account, mask, other.account, other.mask, came].join()).map(({ key, rows }) => (
+                <Pair key={key} rows={rows} pick={() => show('pair', rows.map(({ id }) => id))} />
+              ))}
             </Group>
           )}
           {lists[view](kind, kind.closed ? rest : rows[kind.key])}

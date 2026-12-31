@@ -1,19 +1,11 @@
 import { settings } from './settings'
 
-declare global {
-  namespace Intl {
-    interface Locale {
-      getWeekInfo(): { firstDay: number }
-    }
-  }
-}
-
 export type Span = keyof typeof settings.spans
 type Unit = 'day' | 'month'
 
 const table: Record<Span, { step?: readonly [number, Unit]; shown?: readonly [number, Unit]; start?: string }> = settings.spans
 
-export const spans = Object.keys(table).map((name) => [name, name]) as [string, Span][]
+export const spans = Object.keys(table) as Span[]
 
 const iso = (date: Date) => date.toISOString().slice(0, 10)
 
@@ -70,7 +62,8 @@ export function marks(keys: string[]) {
   if (keys[0]?.length !== today().length) return keys.flatMap((key, index) => (index % Math.ceil(keys.length / labels) ? [] : [{ index, label: month(`${key}-01`) }]))
   if (keys.length <= week) return keys.map((key, index) => ({ index, label: weekday(key) }))
   if (keys.length <= cells) return keys.flatMap((key, index) => (index % week ? [] : [{ index, label: number(key) }]))
-  return keys.flatMap((key, index) => (key.endsWith('-01') ? [{ index, label: month(key) }] : []))
+  const firsts = keys.flatMap((key, index) => (key.endsWith('-01') ? [{ index, label: month(key) }] : []))
+  return firsts.filter((_, turn) => turn % Math.ceil(firsts.length / labels) === 0)
 }
 
 export const dues = (next: string | null, to: string, every: readonly [number, Unit] | undefined, turn = 0): string[] => {
@@ -93,12 +86,7 @@ const part = (options: Intl.DateTimeFormatOptions) => {
   return (day: string) => format.format(new Date(day))
 }
 
-const date = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' })
-
-export const short = (day: string) => {
-  const parts = date.formatToParts(new Date(day))
-  return ['day', 'month'].map((type) => parts.find((part) => part.type === type)?.value).join(' ')
-}
+export const short = (day: string) => `${number(day)} ${month(day)}`
 
 export const dated = (day: string, other: string) => (day.slice(0, 4) === other.slice(0, 4) ? short(day) : `${short(day)} ${day.slice(0, 4)}`)
 

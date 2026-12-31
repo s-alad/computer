@@ -29,7 +29,6 @@ export function Home() {
   const [hidden, setHidden] = useState(localStorage.getItem('hidden') === 'true')
   const accounts = useAccounts()
   const queries = useQueryClient()
-  const returned = location.search.includes('oauth_state_id')
   const started = useMutation({
     mutationFn: async (connection?: string) => {
       const { token } = await parseResponse(api.link.$post({ json: { connection } }))
@@ -44,9 +43,15 @@ export function Home() {
     return queries.invalidateQueries()
   }
   const connect = useMutation({
-    mutationFn: async (json: Parameters<typeof api.connect.$post>[0]['json']) => (await api.connect.$post({ json })).status,
-    onSuccess: reload,
+    mutationFn: async (json: Parameters<typeof api.connect.$post>[0]['json']) => {
+      const { status } = await api.connect.$post({ json })
+      if (status >= 500) throw new Error(`connect ${status}`)
+      return status
+    },
+    onError: () => toast(),
+    onSettled: reload,
   })
+  const returned = !started.data && location.search.includes('oauth_state_id')
   const token = started.data ?? (returned ? localStorage.getItem('link') : null)
   const { open, ready } = usePlaidLink({
     token,

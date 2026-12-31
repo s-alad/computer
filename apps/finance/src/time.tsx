@@ -12,7 +12,7 @@ import type { Pick } from './picture'
 import type { usePeriod } from './route'
 import { settings } from './settings'
 
-const times = spans.map(([label, key]) => ({ key, label }))
+const times = spans.map((key) => ({ key, label: key }))
 
 const pictures = (['line', 'calendar'] as const).map((key) => ({ key, name: key, label: <Icon name={key} /> }))
 

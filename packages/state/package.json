@@ -4,9 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./*": [
-      "./src/*.ts"
-    ]
+    "./*": "./src/*.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.10",

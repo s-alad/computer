@@ -22,7 +22,7 @@ const page = createRoute({
     stringify: ({ lens }) => ({ lens: lens === settings.lenses.Worth ? undefined : lens }),
   },
   validateSearch: z.object({
-    span: kept(z.enum(spans.map(([, span]) => span))),
+    span: kept(z.enum(spans)),
     at: kept(z.iso.date()),
     day: kept(z.iso.date()),
     kind: kept(z.string()),
@@ -40,8 +40,14 @@ declare module '@salad/state/router' {
   }
 }
 
+const queries = new QueryClient({
+  queryCache: new QueryCache({ onError: report }),
+  mutationCache: new MutationCache({ onError: report }),
+  defaultOptions: { queries: { staleTime: Infinity } },
+})
+
 createRoot(document.getElementById('root')!).render(
-  <QueryClientProvider client={new QueryClient({ queryCache: new QueryCache({ onError: report }), mutationCache: new MutationCache({ onError: report }) })}>
+  <QueryClientProvider client={queries}>
     <RouterProvider router={router} />
   </QueryClientProvider>,
 )

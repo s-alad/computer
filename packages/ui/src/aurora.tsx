@@ -2,42 +2,18 @@ import * as stylex from '@stylexjs/stylex'
 import { useEffect, useRef } from 'react'
 import { colors, lines, space } from './tokens.stylex'
 
-export function Aurora({ palette }: { palette: () => readonly string[] }) {
+export function Aurora({ palette }: { palette: readonly string[] }) {
   const ref = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
-    const canvas = ref.current
-    if (!canvas) return
-
-    const dpr = (): number => Math.min(window.devicePixelRatio || 1, 2)
-    const worker = new Worker(new URL('./aurora.worker.ts', import.meta.url), {
-      type: 'module',
-    })
+    const canvas = ref.current!
     const offscreen = canvas.transferControlToOffscreen()
-    worker.postMessage(
-      {
-        type: 'init',
-        canvas: offscreen,
-        palette: palette(),
-        width: canvas.clientWidth,
-        height: canvas.clientHeight,
-        dpr: dpr(),
-      },
-      [offscreen],
-    )
-    const ro = new ResizeObserver(() => {
-      worker.postMessage({
-        type: 'resize',
-        width: canvas.clientWidth,
-        height: canvas.clientHeight,
-        dpr: dpr(),
-      })
-    })
-    ro.observe(canvas)
-
+    const worker = new Worker(new URL('./aurora.worker.ts', import.meta.url), { type: 'module' })
+    worker.postMessage({ canvas: offscreen, palette }, [offscreen])
+    const sizes = new ResizeObserver(() => worker.postMessage({ width: canvas.clientWidth, height: canvas.clientHeight, dpr: Math.min(devicePixelRatio, 2) }))
+    sizes.observe(canvas)
     return () => {
-      ro.disconnect()
-      worker.postMessage({ type: 'stop' })
+      sizes.disconnect()
       worker.terminate()
     }
   }, [palette])

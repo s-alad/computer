@@ -16,21 +16,24 @@ export const Money = ({ amount }: { amount: number }) => (use(Veil).hidden ? <sp
 type Tone = keyof typeof tones
 type Pick = (() => void) | undefined
 
-const Line = ({ pick, style, children }: { pick: Pick; style: stylex.StyleXStyles; children: ReactNode }) =>
-  pick ? (
-    <button onClick={pick} {...stylex.props(looks.plain, styles.press, styles.columns, style)}>
+function Line({ pick, open, amount, style, children }: { pick: Pick; open: boolean | undefined; amount?: number; style: stylex.StyleXStyles; children: ReactNode }) {
+  const Tag = pick ? 'button' : 'div'
+  return (
+    <Tag onClick={pick} {...stylex.props(pick && [looks.plain, styles.press], styles.columns, style)}>
       {children}
-    </button>
-  ) : (
-    <div {...stylex.props(styles.columns, style)}>{children}</div>
+      {amount !== undefined && (
+        <span {...stylex.props(text.figure, styles.amount)}>
+          <Money amount={amount} />
+        </span>
+      )}
+      {open !== undefined && (
+        <span {...stylex.props(styles.caret)}>
+          <Icon small name={open ? 'down' : 'right'} />
+        </span>
+      )}
+    </Tag>
   )
-
-const Caret = ({ open }: { open: boolean | undefined }) =>
-  open !== undefined && (
-    <span {...stylex.props(styles.caret)}>
-      <Icon small name={open ? 'down' : 'right'} />
-    </span>
-  )
+}
 
 const Listed = createContext(false)
 
@@ -79,13 +82,9 @@ export const Section = ({
   children: ReactNode
 }) => (
   <div {...stylex.props(tones[tone], use(Listed) ? styles.columns : styles.table, styles.sheet, dim && looks.dim)}>
-    <Line pick={pick} style={[styles.group, useSides(), styles.band]}>
+    <Line pick={pick} open={open} amount={amount} style={[styles.group, useSides(), styles.band]}>
       <span {...stylex.props(text.label, tones.quiet, styles.first)}>{name}</span>
       <span {...stylex.props(styles.pills, styles.first)}>{note}</span>
-      <span {...stylex.props(text.figure, styles.amount)}>
-        <Money amount={amount} />
-      </span>
-      <Caret open={open} />
     </Line>
     {open !== false && children}
   </div>
@@ -120,7 +119,7 @@ export function Group({
     <div {...stylex.props(styles.columns, styles.part, useSides(), on !== undefined && (on ? looks.chosen : looks.dim))}>
       {pattern && <i {...stylex.props(pattern, on && tones.accent, styles.edge)} />}
       {name && (
-        <Line pick={pick} style={styles.group}>
+        <Line pick={pick} open={open} amount={amount} style={styles.group}>
           <span {...stylex.props(styles.lead)}>
             {pattern && <span {...stylex.props(pattern, styles.swatch)} />}
             <span {...stylex.props(text.action, looks.clip)}>{name}</span>
@@ -129,18 +128,12 @@ export function Group({
             {note}
             {typeof share === 'number' && <Pie share={share} />}
           </span>
-          <span {...stylex.props(text.figure, styles.amount)}>
-            <Money amount={amount} />
-          </span>
-          <Caret open={open} />
         </Line>
       )}
-      {open !== false && <div {...stylex.props(styles.columns, styles.body, !name && styles.alone)}>{children}</div>}
+      {open !== false && <div {...stylex.props(styles.columns, styles.body, !name && styles.alone, use(Listed) && styles.deep)}>{children}</div>}
     </div>
   )
 }
-
-export const Nest = ({ children }: { children: ReactNode }) => <div {...stylex.props(styles.columns, styles.deep)}>{children}</div>
 
 export const Tree = ({ style = styles.opened, children }: { style?: stylex.StyleXStyles; children: ReactNode }) => (
   <div {...stylex.props(styles.columns, styles.tree, style)}>
@@ -152,12 +145,8 @@ export const Tree = ({ style = styles.opened, children }: { style?: stylex.Style
 
 export const Subgroup = ({ name, amount, tone, open, pick, children }: { name: string; amount: number; tone: Tone; open: boolean; pick: Pick; children: ReactNode }) => (
   <>
-    <Line pick={pick} style={[styles.group, tones[tone]]}>
-      <span {...stylex.props(text.label, looks.clip, styles.wide)}>{name}</span>
-      <span {...stylex.props(text.figure, styles.amount)}>
-        <Money amount={amount} />
-      </span>
-      <Caret open={open} />
+    <Line pick={pick} open={open} amount={amount} style={[styles.group, tones[tone]]}>
+      <span {...stylex.props(text.label, looks.clip, styles.first)}>{name}</span>
     </Line>
     {open && <Tree style={styles.stores}>{children}</Tree>}
   </>
@@ -170,9 +159,8 @@ export function Row({
   digits,
   amount,
   tone = 'soft',
-  bare,
-  inner,
-  flush,
+  inner = false,
+  bare = inner,
   open,
   pick,
 }: {
@@ -184,7 +172,6 @@ export function Row({
   tone?: Tone
   bare?: boolean
   inner?: boolean
-  flush?: boolean
   open?: boolean | undefined
   pick?: Pick
 }) {
@@ -197,7 +184,7 @@ export function Row({
   )
 
   return (
-    <Line pick={pick} style={[styles.account, inner && styles.inner, !bare && !flush && styles.deep]}>
+    <Line pick={pick} open={open} style={[styles.account, inner && styles.inner]}>
       <span {...stylex.props(styles.lead, styles.whole)}>
         {!bare && (
           <span {...stylex.props(text.note, tones.soft, styles.badge)}>
@@ -228,7 +215,6 @@ export function Row({
           </>
         )}
       </span>
-      <Caret open={open} />
     </Line>
   )
 }
@@ -261,7 +247,6 @@ export function Pair({ rows, worded, pick }: { rows: Joined[]; worded?: boolean;
       {[{ ...from, amount: -amount }, { ...to, amount }].map(({ id, bank, account, mask, day, memo, amount }, side) => (
         <div key={id} {...stylex.props(styles.columns, side === 0 && styles.trail)}>
           <Row
-            flush
             image={bank}
             name={account}
             sub={
@@ -356,7 +341,6 @@ const styles = stylex.create({
     gap: space.medium,
     minWidth: 0,
   },
-  wide: { gridColumn: '1 / 3' },
   first: {
     gridColumn: '1 / 3',
     gridRow: 1,
@@ -396,7 +380,7 @@ const styles = stylex.create({
   },
   alone: { paddingTop: space.small },
   tree: { paddingBottom: space.small },
-  opened: { marginInlineStart: space.huge },
+  opened: { marginInlineStart: space.large },
   stores: { marginInlineStart: { default: space.tiny, [screens.phone]: `calc(-1 * (${space.large} + ${space.tiny}))` } },
   hung: {
     paddingInlineStart: `calc(${space.medium} + ${space.small})`,

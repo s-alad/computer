@@ -8,7 +8,6 @@ import { heights, lights, space } from '@salad/ui/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { keepPreviousData, useQuery } from '@salad/state/query'
 import { useState, type ReactNode } from 'react'
-import { branded } from './client'
 import { Money } from './list'
 import { cents, symbol } from './money'
 import { settings } from './settings'
@@ -60,7 +59,7 @@ export function Search<Found>({
 
 const Logo = ({ picture }: { picture: string | null | undefined }) => picture && <img loading="lazy" src={picture} alt="" {...stylex.props(styles.logo)} />
 
-export const Result = ({ site, picture = site && branded(site), name, label, pick }: { site?: string; picture?: string | undefined; name: string; label?: ReactNode; pick: () => void }) => (
+export const Result = ({ picture, name, label, pick }: { picture?: string | undefined; name: string; label?: ReactNode; pick: () => void }) => (
   <button onClick={pick} {...stylex.props(text.name, tones.ink, looks.plain, looks.inline, styles.result)}>
     <Logo picture={picture} />
     <span {...stylex.props(looks.clip, styles.grow)}>{name}</span>
@@ -81,12 +80,7 @@ export const Picked = ({ label, picture, name, open }: { label: string; picture?
 export const Stack = ({ children }: { children: ReactNode }) => <div {...stylex.props(styles.stack)}>{children}</div>
 
 export const Form = ({ title, back, save, children }: { title: string; back?: () => void; save: () => void; children: ReactNode }) => (
-  <form
-    onSubmit={(event) => {
-      event.preventDefault()
-      save()
-    }}
-  >
+  <form action={save}>
     <Heading title={title} back={back} />
     <Stack>{children}</Stack>
   </form>

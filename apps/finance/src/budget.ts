@@ -1,10 +1,9 @@
 import { zValidator } from '@hono/zod-validator'
+import type { Signed } from '@salad/auth/guard'
 import { open } from '@salad/auth/seal'
 import { account, connection, image, logo, merchant, pair, stream, target, transaction } from '@salad/db/finance'
-import { aliasedTable, and, between, desc, eq, gt, inArray, isNotNull, isNull, max, min, ne, not, notInArray, or, sql, within, type SQL, type SQLWrapper, type Tx } from '@salad/db/index'
-import { log } from '@salad/log/server'
+import { aliasedTable, and, between, desc, eq, excluded, gt, inArray, isNotNull, isNull, max, min, ne, not, notInArray, or, sql, within, type SQL, type SQLWrapper, type Tx } from '@salad/db/index'
 import { Hono } from 'hono'
-import type { JwtVariables } from 'hono/jwt'
 import type { Plaid, PlaidClient } from 'plaid'
 import { z } from 'zod'
 import { code } from './flows'
@@ -13,8 +12,6 @@ import { settings } from './settings'
 
 type Own = Pick<typeof transaction.$inferSelect, 'category' | 'kind' | 'counted'>
 type Bank = { id: string; token: string | null; cursor: string | null }
-
-const excluded = (...columns: string[]) => Object.fromEntries(columns.map((column) => [column, sql.raw(`excluded."${column}"`)]))
 
 const held = async (tx: Tx, bank: string) =>
   new Map((await tx.select({ id: account.id, plaid: account.plaid }).from(account).where(eq(account.connection, bank))).map(({ id, plaid }) => [plaid, id]))
@@ -36,6 +33,8 @@ const detail = sql<string>`regexp_replace(substr(${transaction.fine}, length(${t
 const category = sql<string>`coalesce(${transaction.category}, ${merchant.category}, ${transaction.broad}, ${settings.uncategorized})`
 const kind = sql<string>`coalesce(case when ${transaction.category} is null then ${merchant.kind} else ${transaction.kind} end, case when ${category} = ${transaction.broad} then ${detail} end, ${settings.uncategorized})`
 
+const own = { category: transaction.category, kind: transaction.kind, counted: transaction.counted }
+
 const habits = (tx: Tx, least = 2) =>
   tx
     .select({
@@ -45,14 +44,12 @@ const habits = (tx: Tx, least = 2) =>
       low: sql`min(abs(${transaction.amount}))`.mapWith(Number),
       high: sql`max(abs(${transaction.amount}))`.mapWith(Number),
       label: called.as('called'),
-      category: transaction.category,
-      kind: transaction.kind,
-      counted: transaction.counted,
+      ...own,
     })
     .from(transaction)
     .innerJoin(account, eq(account.id, transaction.account))
     .where(and(eq(transaction.merchant, transaction.memo), or(isNotNull(called), isNotNull(transaction.category))))
-    .groupBy(account.plaid, transaction.merchant, sql`came`, sql`called`, transaction.category, transaction.kind, transaction.counted)
+    .groupBy(account.plaid, transaction.merchant, sql`came`, sql`called`, ...Object.values(own))
     .having(sql`count(*) >= ${least}`)
     .orderBy(desc(max(transaction.day)))
 
@@ -65,7 +62,7 @@ const follow = (known: Awaited<ReturnType<typeof habits>>, { account, merchant, 
     })
     .map(({ label, category, kind, counted }) => ({ label, category, kind, counted }))[0]
 
-async function charges(plaid: PlaidClient, owner: string, { id, token, cursor }: Bank) {
+export async function charges(plaid: PlaidClient, owner: string, { id, token, cursor }: Bank) {
   const read = await pages(plaid, await open(token!), cursor)
   const found = [...new Map(read.flatMap(({ added, modified }) => [...added, ...modified]).map((charge) => [charge.transaction_id, charge])).values()]
   const sites = await find(
@@ -80,11 +77,12 @@ async function charges(plaid: PlaidClient, owner: string, { id, token, cursor }:
   return async (tx: Tx) => {
     await fill(tx, sites)
     const accounts = await held(tx, id)
+    const typed = { ...own, label: transaction.label, other: transaction.other }
     const corrected = await tx
-      .select({ id: transaction.id, category: transaction.category, kind: transaction.kind, counted: transaction.counted, label: transaction.label, other: transaction.other })
+      .select({ id: transaction.id, typed })
       .from(transaction)
-      .where(inArray(transaction.id, found.flatMap(({ pending_transaction_id: pending }) => pending ?? [])))
-    const kept = new Map(corrected.map(({ id, ...mine }) => [id, mine]))
+      .where(and(inArray(transaction.id, found.flatMap(({ pending_transaction_id: pending }) => pending ?? [])), or(...Object.values(typed).map((column) => isNotNull(column)))))
+    const kept = new Map(corrected.map(({ id, typed }) => [id, typed]))
     const known = await habits(tx)
     const rows = found.flatMap((charge) => {
       const mine = accounts.get(charge.account_id)
@@ -95,7 +93,7 @@ async function charges(plaid: PlaidClient, owner: string, { id, token, cursor }:
         owner,
         account: mine,
         day: charge.authorized_date ?? charge.date,
-        amount: String(charge.amount),
+        amount: charge.amount,
         name: store(charge) ?? charge.name,
         memo: store(charge) === charge.name ? null : charge.name,
         merchant: payee(charge),
@@ -114,7 +112,7 @@ async function charges(plaid: PlaidClient, owner: string, { id, token, cursor }:
   }
 }
 
-async function bills(plaid: PlaidClient, owner: string, { id, token }: Bank) {
+export async function bills(plaid: PlaidClient, owner: string, { id, token }: Bank) {
   const { inflow_streams: incoming, outflow_streams: outgoing } = await plaid.transactions.getRecurring({ access_token: await open(token!) })
   return async (tx: Tx) => {
     const accounts = await held(tx, id)
@@ -127,8 +125,8 @@ async function bills(plaid: PlaidClient, owner: string, { id, token }: Bank) {
         account: mine,
         name: found.merchant_name || found.description,
         frequency: found.frequency,
-        last: String(found.last_amount.amount),
-        average: String(found.average_amount.amount),
+        last: found.last_amount.amount ?? 0,
+        average: found.average_amount.amount ?? 0,
         next: found.predicted_next_date,
         charges: found.transaction_ids,
       }
@@ -142,34 +140,20 @@ async function bills(plaid: PlaidClient, owner: string, { id, token }: Bank) {
   }
 }
 
-const settle = (tx: Tx) => {
+export const settle = (tx: Tx) => {
   const usual = tx
-    .select({ charges: stream.charges, category: transaction.category, kind: transaction.kind, counted: transaction.counted })
+    .select({ charges: stream.charges, ...own })
     .from(stream)
     .innerJoin(transaction, sql`${transaction.id} = any(${stream.charges})`)
     .where(isNotNull(transaction.category))
-    .groupBy(stream.id, transaction.category, transaction.kind, transaction.counted)
-    .having(sql`count(*) * 2 >= cardinality(${stream.charges})`)
+    .groupBy(stream.id, ...Object.values(own))
+    .having(sql`count(*) * 2 > cardinality(${stream.charges})`)
     .as('usual')
   return tx
     .update(transaction)
     .set({ category: usual.category, kind: usual.kind, counted: usual.counted })
     .from(usual)
     .where(and(sql`${transaction.id} = any(${usual.charges})`, isNull(transaction.category), isNull(transaction.counted)))
-}
-
-export async function track(plaid: PlaidClient, owner: string) {
-  const banks = await within(owner, (tx) =>
-    tx.select({ id: connection.id, token: connection.token, cursor: connection.cursor }).from(connection).where(isNotNull(connection.token)),
-  )
-  const jobs = banks.flatMap((bank) => [charges, bills].map((read) => ({ connection: bank.id, save: read(plaid, owner, bank) })))
-  const read = await Promise.allSettled(jobs.map(({ save }) => save))
-  const failed = read.flatMap((result, index) => (result.status === 'rejected' ? [{ connection: jobs[index]?.connection, error: result.reason }] : []))
-  if (failed.length) log.error({ action: 'track', failed })
-  await within(owner, async (tx) => {
-    await Promise.all(read.flatMap((result) => (result.status === 'fulfilled' ? [result.value(tx)] : [])))
-    await settle(tx)
-  })
 }
 
 const site = (label: SQLWrapper, merchant = label) =>
@@ -182,7 +166,6 @@ const moved = ({ broad, fine }: Pick<typeof transaction, 'broad' | 'fine'>) =>
   or(inArray(broad, [...settings.uncounted.categories]), inArray(fine, [...settings.uncounted.categories]))
 
 const counted = sql<boolean>`coalesce(${transaction.counted}, ${merchant.counted}, (${or(moved(transaction), inArray(account.type, [...settings.uncounted.accounts]))}) is not true)`
-const own = { category: transaction.category, kind: transaction.kind, counted: transaction.counted }
 
 const into = aliasedTable(transaction, 'into')
 const there = aliasedTable(account, 'there')
@@ -228,7 +211,7 @@ const matches = async (tx: Tx) => {
     .leftJoin(pair, and(eq(pair.source, transaction.id), eq(pair.target, into.id)))
     .where(
       and(
-        gt(transaction.amount, '0'),
+        gt(transaction.amount, 0),
         moved(transaction),
         moved(into),
         not(transaction.pending),
@@ -269,7 +252,7 @@ const rule = z.object({
   label: named,
 })
 
-export const budget = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
+export const budget = new Hono<Signed>()
   .get('/charges', zValidator('query', z.object({ from: z.iso.date(), to: z.iso.date() })), async (c) => {
     const { from, to } = c.req.valid('query')
     const [found, rows] = await within(c.get('jwtPayload').sub, async (tx) => [
@@ -316,6 +299,7 @@ export const budget = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
             group: row.label ?? row.merchant,
             label: row.label ?? given,
             counted: row.counted && !other?.linked,
+            came: row.amount < 0,
             other,
           }
         }),
@@ -348,7 +332,7 @@ export const budget = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
       if (alike && label) {
         const known = (await habits(tx, 1)).filter((habit) => habit.label === label)
         const unnamed = await pick(and(inArray(transaction.merchant, known.map(({ merchant }) => merchant)), isNull(called), isNull(transaction.category), isNull(transaction.counted)))
-        ids.push(...(await save(unnamed.filter((row) => follow(known, { ...row, amount: Number(row.amount) })).map(({ id }) => id))))
+        ids.push(...(await save(unnamed.filter((row) => follow(known, row)).map(({ id }) => id))))
       }
       if (next && old && !others.length)
         await tx
@@ -464,7 +448,7 @@ export const budget = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
     const { category, amount } = c.req.valid('json')
     await within(owner, async (tx) => {
       await tx.delete(target).where(sql`${target.category} is not distinct from ${category}`)
-      if (amount) await tx.insert(target).values({ owner, category, amount: String(amount) })
+      if (amount) await tx.insert(target).values({ owner, category, amount })
     })
     return c.body(null, 204)
   })

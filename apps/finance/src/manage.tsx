@@ -31,7 +31,7 @@ export function Manage({
   const [ids, setIds] = useState<string[]>([])
   const [editing, setEditing] = useState(false)
   const [choosing, setChoosing] = useState(false)
-  const edit = useEdit('charges')
+  const edit = useEdit()
   const left = rows.filter((row) => places.get(row.id) === place(row) && !row.other?.linked)
   const picked = (editing ? rows : left).filter(({ id }) => ids.includes(id))
   const done = () => {
@@ -40,7 +40,7 @@ export function Manage({
     setEditing(false)
   }
 
-  if (editing)
+  if (editing && picked.length > 0)
     return (
       <Rule rows={picked} title={`${picked.length} picked`} heading="Picked" back={() => (left.length ? setEditing(false) : close())}>
         <Foot>

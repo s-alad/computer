@@ -4,9 +4,9 @@ const bottom = 0.18
 export type Domain = [number, number]
 
 export const fit = (values: number[], floor?: number): Domain => {
-  const low = floor ?? Math.min(...values)
-  const high = Math.max(low, ...values)
-  const under = floor === undefined ? bottom : 0
+  const all = floor === undefined ? values : [floor, ...values]
+  const [low, high] = [Math.min(...all), Math.max(...all)]
+  const under = low === floor ? 0 : bottom
   const unit = (high - low || Math.abs(high) || 1) / (1 - top - under)
   return [low - unit * under, high + unit * top]
 }

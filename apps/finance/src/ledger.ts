@@ -2,7 +2,7 @@ import { balance } from '@salad/db/finance'
 import type { Tx } from '@salad/db/index'
 import { settings } from './settings'
 
-export const signed = (type: string, amount: number) => (amount * (settings.kinds[type]?.owed ? -1 : 1)).toFixed(2)
+export const signed = (type: string, amount: number) => amount * (settings.kinds[type]?.owed ? -1 : 1)
 
 export const record = async (tx: Tx, rows: (typeof balance.$inferInsert)[]) => {
   if (!rows.length) return

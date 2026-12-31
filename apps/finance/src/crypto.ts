@@ -1,8 +1,8 @@
 import { zValidator } from '@hono/zod-validator'
+import type { Signed } from '@salad/auth/guard'
 import { account, connection } from '@salad/db/finance'
-import { and, eq, isNotNull, isNull, notInArray, sql, within, type Tx } from '@salad/db/index'
+import { and, eq, excluded, isNotNull, isNull, within, type Tx } from '@salad/db/index'
 import { Hono } from 'hono'
-import type { JwtVariables } from 'hono/jwt'
 import { z } from 'zod'
 import { record, signed } from './ledger'
 import { register } from './logos'
@@ -14,27 +14,15 @@ const { kind, address: shape } = settings.okx
 export async function keep(tx: Tx, owner: string, id: string, coins: Holding[]) {
   const [row] = await tx.update(connection).set({ synced: new Date() }).where(eq(connection.id, id)).returning({ address: connection.address })
   const mask = row?.address?.slice(-settings.okx.digits)
-  const saved = coins.length
-    ? await tx
-        .insert(account)
-        .values(coins.map(({ coin, name, ticker, held, network, logo }) => ({ owner, connection: id, type: kind, mask, coin, name, ticker, held, network, logo })))
-        .onConflictDoUpdate({
-          target: [account.connection, account.coin],
-          set: { name: sql`excluded.name`, ticker: sql`excluded.ticker`, held: sql`excluded.held`, network: sql`excluded.network`, logo: sql`excluded.logo` },
-        })
-        .returning({ id: account.id, coin: account.coin })
-    : []
-  const gone = await tx
-    .update(account)
-    .set({ held: '0' })
-    .where(and(eq(account.connection, id), notInArray(account.coin, coins.map(({ coin }) => coin))))
-    .returning({ id: account.id })
+  await tx.update(account).set({ held: 0 }).where(eq(account.connection, id))
+  if (coins.length)
+    await tx
+      .insert(account)
+      .values(coins.map((coin) => ({ ...coin, owner, connection: id, type: kind, mask })))
+      .onConflictDoUpdate({ target: [account.connection, account.coin], set: excluded('name', 'ticker', 'held', 'network', 'logo') })
   await register(tx, coins.map(({ logo }) => logo))
-  const amounts = new Map<string | null, number>(coins.map(({ coin, amount }) => [coin, amount]))
-  await record(tx, [
-    ...saved.map(({ id, coin }) => ({ account: id, owner, amount: signed(kind, amounts.get(coin) ?? 0) })),
-    ...gone.map(({ id }) => ({ account: id, owner, amount: signed(kind, 0) })),
-  ])
+  const rows = await tx.select({ id: account.id, coin: account.coin }).from(account).where(eq(account.connection, id))
+  await record(tx, rows.map((row) => ({ account: row.id, owner, amount: signed(kind, coins.find(({ coin }) => coin === row.coin)?.amount ?? 0) })))
 }
 
 export async function reprice(owner: string) {
@@ -44,13 +32,13 @@ export async function reprice(owner: string) {
       .from(account)
       .where(and(isNull(account.connection), isNotNull(account.coin))),
   )
-  const found = typed.length ? await prices(typed.flatMap(({ coin }) => coin ?? [])) : new Map<string, number>()
+  const found = await prices(typed.flatMap(({ coin }) => coin ?? []))
   return (tx: Tx) =>
     record(
       tx,
       typed.flatMap(({ id, coin, held }) => {
         const price = found.get(coin ?? '')
-        return price ? [{ account: id, owner, amount: signed(kind, Number(held) * price) }] : []
+        return price ? [{ account: id, owner, amount: signed(kind, held! * price) }] : []
       }),
     )
 }
@@ -65,7 +53,7 @@ const place = zValidator(
   }),
 )
 
-export const crypto = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
+export const crypto = new Hono<Signed>()
   .get('/coins', zValidator('query', z.object({ text: z.string().trim().min(1) })), async (c) => c.json(await search(c.req.valid('query').text)))
   .post('/coins', zValidator('json', z.object({ coin: z.string(), amount: z.coerce.number().positive() })), async (c) => {
     const owner = c.get('jwtPayload').sub
@@ -76,7 +64,7 @@ export const crypto = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
     await within(owner, async (tx) => {
       const [added] = await tx
         .insert(account)
-        .values({ owner, type: kind, coin, held: String(amount), ...row })
+        .values({ owner, type: kind, coin, held: amount, ...row })
         .returning({ id: account.id })
       await register(tx, [row.logo])
       await record(tx, [{ account: added!.id, owner, amount: signed(kind, amount * price) }])

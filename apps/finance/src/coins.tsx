@@ -133,7 +133,7 @@ export const Coins = ({ coins }: { coins: Pick<Asset, 'id' | 'name' | 'ticker' |
       {coins
         .toSorted((a, b) => b.amount - a.amount)
         .map(({ id, name, ticker, held, network, amount }) => (
-          <Row key={id} bare name={name} sub={`${quantity.format(Number(held))} ${ticker}`} digits={network && <Pill>{network}</Pill>} amount={amount} />
+          <Row key={id} bare name={name} sub={`${quantity.format(held ?? 0)} ${ticker}`} digits={network && <Pill>{network}</Pill>} amount={amount} />
         ))}
     </Group>
   </Section>

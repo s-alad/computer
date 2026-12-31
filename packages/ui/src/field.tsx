@@ -36,7 +36,7 @@ export const Select = ({ style, ...props }: Plain<'select'>) => (
 
 export const NumberInput = (props: Omit<NumberField.Root.Props, 'style' | 'className'>) => (
   <NumberField.Root {...props} {...stylex.props(styles.contents)}>
-    <NumberField.Input {...stylex.props(text.figure, tones.ink, styles.input)} />
+    <NumberField.Input onKeyDown={(event) => ['ArrowUp', 'ArrowDown', 'Home'].includes(event.key) && event.preventBaseUIHandler()} {...stylex.props(text.figure, tones.ink, styles.input)} />
   </NumberField.Root>
 )
 

@@ -1,17 +1,13 @@
 import { Pill } from '@salad/ui/pill'
-import { Fragment, useState } from 'react'
+import { Fragment } from 'react'
+import { sum } from './flows'
+import { useFold } from './fold'
 import { Bar, Group, List, Mask, Row, Section, Tree } from './list'
 import { quantity } from './money'
 import type { Asset } from './panel'
 import { settings } from './settings'
 
-type Account = Asset & {
-  institution: string | null
-  mask: string | null
-  late: string | undefined
-}
-
-const sum = (accounts: Account[]) => accounts.reduce((total, { amount }) => total + amount, 0)
+type Account = Asset & { late: string | undefined }
 
 const owed = ({ type }: Account) => settings.kinds[type]?.owed ?? false
 
@@ -19,7 +15,7 @@ const title = ({ institution, name }: Account) => institution ?? name
 
 const linked = ({ connection, address }: Account) => connection && !address
 
-const owned = (coins: Account[]) => `${quantity.format(coins.reduce((total, { held }) => total + Number(held), 0))} ${coins[0]?.ticker}`
+const owned = (coins: Account[]) => `${quantity.format(coins.reduce((total, { held }) => total + (held ?? 0), 0))} ${coins[0]?.ticker}`
 
 const line = ({ network, name }: Account) => network ?? name
 
@@ -55,18 +51,7 @@ export function Breakdown({
   pick: (type: string) => void
   edit: (account: Account) => void
 }) {
-  const [opens, setOpens] = useState<Record<string, boolean>>(() => JSON.parse(localStorage.getItem('opens') ?? '{}'))
-  const fold = (key: string, usual = true) => {
-    const open = opens[key] ?? usual
-    return {
-      open,
-      pick: () => {
-        const next = { ...opens, [key]: !open }
-        localStorage.setItem('opens', JSON.stringify(next))
-        setOpens(next)
-      },
-    }
-  }
+  const fold = useFold(false, 'opens')
   const narrowed = focus !== undefined
   const keys = [...new Set([...order, ...Object.keys(settings.sorts)])]
   const bundle = (rows: Account[], sign: number) =>
@@ -131,31 +116,25 @@ export function Breakdown({
               >
                 {banks.map(({ name, rows, amount }) => {
                   const folded = fold(`${type} ${name}`, false)
+                  const inner = rows.length > 1
+                  const places = rows.map((account) => (
+                    <Row
+                      key={account.id}
+                      inner={inner}
+                      image={account.image}
+                      name={inner ? line(account) : title(account)}
+                      sub={inner ? account.held && owned([account]) : about(account)}
+                      digits={digits(inner ? { ...account, network: null } : account)}
+                      amount={account.amount}
+                      tone={account.late === undefined ? 'soft' : 'quiet'}
+                      pick={() => edit(account)}
+                    />
+                  ))
+                  if (!inner) return places
                   return (
                     <Fragment key={rows[0]?.id}>
-                      {rows.length > 1 && (
-                        <Row image={rows[0]?.image} name={name} sub={rows[0]?.held && owned(rows)} digits={<Pill>{rows.length} {rows[0]?.held ? 'places' : 'accounts'}</Pill>} amount={amount} {...folded} />
-                      )}
-                      {rows.length === 1 &&
-                        rows.map((account) => (
-                          <Row
-                            key={account.id}
-                            image={account.image}
-                            name={title(account)}
-                            sub={about(account)}
-                            digits={digits(account)}
-                            amount={account.amount}
-                            tone={account.late === undefined ? 'soft' : 'quiet'}
-                            pick={() => edit(account)}
-                          />
-                        ))}
-                      {rows.length > 1 && folded.open && (
-                        <Tree>
-                          {rows.map((account) => (
-                            <Row key={account.id} bare inner name={line(account)} sub={account.held && owned([account])} digits={digits({ ...account, network: null })} amount={account.amount} tone={account.late === undefined ? 'soft' : 'quiet'} pick={() => edit(account)} />
-                          ))}
-                        </Tree>
-                      )}
+                      <Row image={rows[0]?.image} name={name} sub={rows[0]?.held && owned(rows)} digits={<Pill>{rows.length} {rows[0]?.held ? 'places' : 'accounts'}</Pill>} amount={amount} {...folded} />
+                      {folded.open && <Tree>{places}</Tree>}
                     </Fragment>
                   )
                 })}

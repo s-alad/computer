@@ -36,8 +36,8 @@ export const account = finance.table(
     type: text('type').notNull(),
     coin: text('coin'),
     ticker: text('ticker'),
-    held: numeric('held'),
-    cents: numeric('cents'),
+    held: numeric('held', { mode: 'number' }),
+    cents: numeric('cents', { mode: 'number' }),
     network: text('network'),
     logo: text('logo'),
     card: text('card'),
@@ -54,7 +54,7 @@ export const balance = finance.table(
       .references(() => account.id, { onDelete: 'cascade' }),
     owner: owner(),
     taken: timestamp('taken', { withTimezone: true }).defaultNow().notNull(),
-    amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+    amount: numeric('amount', { precision: 14, scale: 2, mode: 'number' }).notNull(),
   },
   (table) => [primaryKey({ columns: [table.account, table.taken] }), own()],
 )
@@ -68,7 +68,7 @@ export const transaction = finance.table(
       .notNull()
       .references(() => account.id, { onDelete: 'cascade' }),
     day: date('day').notNull(),
-    amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+    amount: numeric('amount', { precision: 14, scale: 2, mode: 'number' }).notNull(),
     name: text('name').notNull(),
     memo: text('memo'),
     merchant: text('merchant').notNull(),
@@ -139,8 +139,8 @@ export const stream = finance.table(
       .references(() => account.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     frequency: text('frequency').notNull(),
-    last: numeric('last', { precision: 14, scale: 2 }).notNull(),
-    average: numeric('average', { precision: 14, scale: 2 }).notNull(),
+    last: numeric('last', { precision: 14, scale: 2, mode: 'number' }).notNull(),
+    average: numeric('average', { precision: 14, scale: 2, mode: 'number' }).notNull(),
     next: date('next'),
     charges: text('charges').array().notNull(),
     hidden: boolean('hidden').notNull().default(false),
@@ -154,7 +154,7 @@ export const target = finance.table(
   {
     owner: owner(),
     category: text('category'),
-    amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+    amount: numeric('amount', { precision: 14, scale: 2, mode: 'number' }).notNull(),
   },
   (table) => [unique().on(table.owner, table.category).nullsNotDistinct(), own()],
 )

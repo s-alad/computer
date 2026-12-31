@@ -17,7 +17,7 @@ export function History({ points, read, pick: choose }: { points: Point[]; read:
   const { hidden } = use(Veil)
   const time = usePeriod(points[0]!.day)
   const { calendar, now, from, to, day, daily, pick, dates } = time
-  const [open, shut] = day && !calendar ? [move(day, -1, 'day'), day] : [from, to]
+  const [open, shut] = day ? [move(day, -1, 'day'), day] : [from, to]
   const [start, end] = calendar ? [open, shut] : [[open, points[0]!.day].toSorted()[1]!, [shut, now].toSorted()[0]!]
   const valued = (day: string) => points.findLast((point) => point.day <= day)?.amount
   const keys = days(start, end)

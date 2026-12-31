@@ -1,8 +1,8 @@
 import { zValidator } from '@hono/zod-validator'
+import type { Signed } from '@salad/auth/guard'
 import { image, logo } from '@salad/db/finance'
 import { db, eq, inArray, sql, within, type Tx } from '@salad/db/index'
 import { Hono } from 'hono'
-import type { JwtVariables } from 'hono/jwt'
 import PQueue from 'p-queue'
 import { z } from 'zod'
 import { settings } from './settings'
@@ -72,7 +72,7 @@ export const images = new Hono().get('/images/:id', zValidator('param', z.object
   return c.body(saved.file, 200, { 'content-type': saved.type!, 'cache-control': kept })
 })
 
-export const logos = new Hono<{ Variables: JwtVariables<{ sub: string }> }>()
+export const logos = new Hono<Signed>()
   .get('/logos', zValidator('query', z.object({ text: z.string().trim().min(1) })), async (c) => {
     const response = await ask('search', { q: c.req.valid('query').text, method: 'typeahead' })
     return c.json(brands.parse(await response.json()).data)

@@ -84,7 +84,7 @@ export function Rule({
   const named = first.group !== first.merchant
   const vague = first.merchant === first.memo
   const ruled = whole && !named && rows.every(({ own }) => own.category === null && own.counted === null)
-  const edit = useEdit('charges')
+  const edit = useEdit()
   const govern = (rule: Edit) => parseResponse(api.merchants.$put({ json: { id: first.merchant, ...rule } }))
   const drawn = rows.find(({ site }) => site)
   const logo = useLogo({
@@ -92,7 +92,6 @@ export function Rule({
     name: first.name,
     site: drawn?.site,
     image: drawn?.image,
-    list: 'charges',
     adopt: !whole && !named && vague && ((label) => put(ids, { label })),
   })
 
@@ -186,8 +185,8 @@ export function Target({ category, goal, close }: { category: string | undefined
   const title = category ? sentence(category) : 'Target'
   const usual = average !== undefined && <Total label={`${starts.length} month average`} amount={average} />
   const put = (amount: number) => () => parseResponse(api.targets.$put({ json: { category: category ?? null, amount } }))
-  const edit = useEdit('targets')
-  const finish = useEdit('targets', close)
+  const edit = useEdit()
+  const finish = useEdit(close)
   if (goal !== undefined)
     return (
       <>
@@ -212,7 +211,7 @@ export function Target({ category, goal, close }: { category: string | undefined
 
 export function Linked({ rows, heading, close }: { rows: Joined[]; heading: string; close: () => void }) {
   const [picked, setPicked] = useState<string>()
-  const edit = useEdit('charges')
+  const edit = useEdit()
   const shown = rows.filter(({ id }) => !picked || id === picked)
   const alone = shown.length === 1
   const unlink = () => {
@@ -239,10 +238,10 @@ export function Linked({ rows, heading, close }: { rows: Joined[]; heading: stri
 }
 
 export function Billing({ stream, close }: { stream: Stream; close: () => void }) {
-  const edit = useEdit('charges')
-  const finish = useEdit('charges', close)
+  const edit = useEdit()
+  const finish = useEdit(close)
   const change = (json: { hidden?: boolean; label?: string }) => () => parseResponse(api.streams.$put({ json: { id: stream.id, ...json } }))
-  const logo = useLogo({ id: stream.group, name: stream.name, site: stream.site, image: stream.image, list: 'charges' })
+  const logo = useLogo({ id: stream.group, name: stream.name, site: stream.site, image: stream.image })
   const ids = stream.paid.map(({ id }) => id)
   const sort = useSort(stream, (rule) => edit(() => put(ids, rule), () => restore(stream.paid, ({ own }) => own), () => scope(ids.length)))
   if (logo.search || sort.search) return logo.search || sort.search

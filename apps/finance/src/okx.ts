@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { settings } from './settings'
 import { picture, positions } from './zerion'
 
-export type Holding = { coin: string; name: string; ticker: string; held: string; amount: number; network: string; logo: string | null }
+export type Holding = { coin: string; name: string; ticker: string; held: number; amount: number; network: string; logo: string | null }
 
 const queue = new PQueue(settings.okx.limit)
 
@@ -35,8 +35,12 @@ const pages = <T>(items: T[], size: number) =>
 
 export async function wallet(address: string): Promise<Holding[]> {
   const networks = await ask(z.array(network), '/dex/balance/supported/chain')
-  const found = (await Promise.all((await reach(address, networks)).map((chains) => balances(address, chains)))).flat()
+  const [found, seen] = await Promise.all([
+    reach(address, networks).then((all) => Promise.all(all.map((chains) => balances(address, chains)))),
+    settings.zerion.families.some((family) => fits(family, address)) ? positions(address, networks) : [],
+  ])
   const worth = found
+    .flat()
     .map((item) => ({ ...item, amount: Number(item.balance) * Number(item.tokenPrice) }))
     .filter(({ amount }) => amount >= settings.okx.least)
   const listed = await describe(worth.filter(({ tokenContractAddress }) => tokenContractAddress).map(coin))
@@ -46,7 +50,6 @@ export async function wallet(address: string): Promise<Holding[]> {
     return { name: found?.name ?? symbol, logo: found?.logoUrl, verified: true }
   }
   const names = new Map(networks.map(({ chainIndex, name }) => [chainIndex, name]))
-  const seen = settings.zerion.families.some((family) => fits(family, address)) ? await positions(address, networks) : []
   const logos = new Map(seen.map(({ coin, logo }) => [coin, logo]))
   return worth.flatMap((item) => {
     const id = coin(item)
@@ -58,7 +61,7 @@ export async function wallet(address: string): Promise<Holding[]> {
         coin: id,
         name: token.name,
         ticker: item.symbol,
-        held: item.balance,
+        held: Number(item.balance),
         amount: item.amount,
         network: names.get(item.chainIndex)!,
         logo: logos.get(id) || token.logo || null,
@@ -86,7 +89,7 @@ export async function search(text: string) {
 }
 
 export async function prices(coins: string[]) {
-  const quotes = await ask(z.array(quote), '/dex/index/current-price', coins.map(locate))
+  const quotes = await batched(quote, '/dex/index/current-price', coins)
   return new Map(quotes.filter(({ price }) => Number(price)).map((item) => [coin(item), Number(item.price)]))
 }
 
@@ -99,20 +102,17 @@ export async function pick(id: string) {
 }
 
 async function describe(coins: string[]) {
-  const found = await Promise.all(
-    pages(coins, settings.okx.batch).map((page) => ask(z.array(listing), '/dex/market/token/basic-info', page.map(locate))),
-  )
-  return new Map(
-    found.flatMap((page) => page.map((item) => [coin(item), { name: item.tokenName || item.tokenSymbol, ticker: item.tokenSymbol, logo: item.tokenLogoUrl, verified: verified(item) }])),
-  )
+  const found = await batched(listing, '/dex/market/token/basic-info', coins)
+  return new Map(found.map((item) => [coin(item), { name: item.tokenName || item.tokenSymbol, ticker: item.tokenSymbol, logo: item.tokenLogoUrl, verified: verified(item) }]))
 }
 
 async function liquidity(coins: string[]) {
-  const found = await Promise.all(
-    pages(coins, settings.okx.batch).map((page) => ask(z.array(market), '/dex/market/price-info', page.map(locate))),
-  )
-  return new Map(found.flatMap((page) => page.map((item) => [coin(item), Number(item.liquidity)])))
+  const found = await batched(market, '/dex/market/price-info', coins)
+  return new Map(found.map((item) => [coin(item), Number(item.liquidity)]))
 }
+
+const batched = async <T>(shape: z.ZodType<T>, path: string, coins: string[]) =>
+  (await Promise.all(pages(coins, settings.okx.batch).map((page) => ask(z.array(shape), path, page.map(locate))))).flat()
 
 async function reach(address: string, networks: z.infer<typeof network>[]) {
   if (!fits(settings.okx.evm, address)) {

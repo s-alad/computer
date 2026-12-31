@@ -9,7 +9,7 @@ import { Icon } from './icon'
 import { looks, text, tones } from './styles'
 import { saved, toast } from './toast'
 import { colors, heights, lights, lines, page, space } from './tokens.stylex'
-import icon from './user-icon.png'
+import icon from './user-icon.webp'
 
 const notes: Record<string, string> = {
   refused: 'That GitHub account has no access here',

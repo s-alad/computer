@@ -8,21 +8,17 @@ export function useLogo({
   name,
   site,
   image,
-  label = 'Logo',
-  list = 'accounts',
   adopt,
 }: {
   id: string
   name: string
   site: string | null | undefined
   image?: string | null | undefined
-  label?: string
-  list?: string
   adopt?: ((name: string) => Promise<unknown>) | false
 }) {
   const [picking, setPicking] = useState(false)
   const [picked, setPicked] = useState<string | null>()
-  const edit = useEdit(list)
+  const edit = useEdit()
   const put = (site: string | null | undefined, name = id) => () => parseResponse(api.logos.$put({ json: { id: name, site } }))
   const shown = picked === undefined ? site : picked
   const picture = (picked === undefined && image && saved(image)) || (shown && branded(shown))
@@ -43,9 +39,9 @@ export function useLogo({
         back={() => setPicking(false)}
         empty={picture && <Result name="No logo" pick={() => pick(null)} />}
       >
-        {({ name, domain }) => <Result key={domain} site={domain} name={name} label={domain} pick={() => pick(domain, name)} />}
+        {({ name, domain }) => <Result key={domain} picture={branded(domain)} name={name} label={domain} pick={() => pick(domain, name)} />}
       </Search>
     ),
-    field: <Picked label={label} picture={picture} name={shown ?? (picture && name)} open={() => setPicking(true)} />,
+    field: <Picked label="Logo" picture={picture} name={shown ?? (picture && name)} open={() => setPicking(true)} />,
   }
 }

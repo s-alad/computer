@@ -32,18 +32,14 @@ export function Worth({ bank }: { bank: Bank }) {
   }))
   const kind = [accounts.data, history.data].every((rows) => rows.some(({ type }) => type === focus)) ? focus : undefined
   const shown = ({ type }: { type: string }) => !kind || type === kind
-  const days = history.data
-    .filter(shown)
-    .reduce((days, { day, amount }) => days.set(day, (days.get(day) ?? 0) + amount), new Map<string, number>())
+  const points = [...Map.groupBy(history.data.filter(shown), ({ day }) => day)].map(([day, rows]) => ({ day, amount: sum(rows) }))
 
   return (
     <>
       {accounts.data.length > 0 && (
         <Main>
           <Head amount={read?.amount ?? sum(accounts.data.filter(shown))} />
-          {days.size > 0 && (
-            <History points={[...days].map(([day, amount]) => ({ day, amount }))} read={read} pick={(point) => setRead((old) => (old?.day === point?.day ? old : point))} />
-          )}
+          {points.length > 0 && <History points={points} read={read} pick={(point) => setRead((old) => (old?.day === point?.day ? old : point))} />}
         </Main>
       )}
       <Side bank={bank}>

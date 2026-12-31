@@ -32,7 +32,7 @@ export async function positions(address: string, networks: Network[]): Promise<H
         coin: `${chain.chainIndex}:${contract}`,
         name: token.name,
         ticker: token.symbol,
-        held: quantity.numeric,
+        held: Number(quantity.numeric),
         amount: value ?? 0,
         network: chain.name,
         logo: token.icon?.url ?? null,

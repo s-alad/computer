@@ -11,7 +11,7 @@ import { useMutation } from '@salad/state/query'
 import { parseResponse } from 'hono/client'
 import { useState } from 'react'
 import { useCard } from './card'
-import { api, useEdit, useSave } from './client'
+import { api, useEdit, useSave, type useAccounts } from './client'
 import { Address, Cents, Coins, Crypto, Held } from './coins'
 import { Form, Remove, Result, Stack, Total, Value, type Counted } from './form'
 import { Mask, Money } from './list'
@@ -25,25 +25,7 @@ const kinds = Object.entries(settings.kinds)
   .map(([key, { label }]) => ({ key, label }))
   .filter(({ label }, index, all) => all.findIndex((other) => other.label === label) === index)
 
-export type Asset = {
-  id: string
-  connection: string | null
-  address: string | null
-  name: string
-  type: string
-  context: string
-  bundle: string
-  site: string | null
-  image: string | null
-  card: string | null
-  face: string | null
-  coin: string | null
-  ticker: string | null
-  held: string | null
-  cents: string | null
-  network: string | null
-  amount: number
-}
+export type Asset = NonNullable<ReturnType<typeof useAccounts>['data']>[number]
 
 export function Panel({
   open,
@@ -61,8 +43,8 @@ export function Panel({
   return (
     <Drawer open={open} close={close}>
       {!asset && <Add assets={assets} bank={bank} close={close} />}
-      {asset?.address && <Coin asset={asset} coins={assets.filter(({ connection }) => connection === asset.connection)} close={close} />}
-      {asset && !asset.address && (asset.connection ? <Bank asset={asset} close={close} /> : <Edit asset={asset} close={close} />)}
+      {asset?.address && <Coin key={asset.id} asset={asset} coins={assets.filter(({ connection }) => connection === asset.connection)} close={close} />}
+      {asset && !asset.address && (asset.connection ? <Bank key={asset.id} asset={asset} close={close} /> : <Edit key={asset.id} asset={asset} close={close} />)}
     </Drawer>
   )
 }
@@ -98,7 +80,15 @@ function Manual({ assets, back, close }: { assets: Asset[]; back: () => void; cl
   return (
     <Form title="Manual" back={back} save={() => add.mutate()}>
       <Field label="Name">
-        <Input required pattern=".*\S.*" value={name} onChange={(event) => setName(event.target.value)} />
+        <Input
+          required
+          pattern=".*\S.*"
+          value={name}
+          onChange={(event) => {
+            setName(event.target.value)
+            setSite(null)
+          }}
+        />
       </Field>
       <Fields label="Kind">
         <div {...stylex.props(styles.kinds)}>
@@ -193,7 +183,7 @@ function Edit({ asset, close }: { asset: Asset; close: () => void }) {
   const remove = useSave(() => parseResponse(api.assets[':id'].$delete({ param })), close)
   if (logo.search) return logo.search
 
-  const amount = asset.held === null ? Math.abs(asset.amount) : Number(asset.held)
+  const amount = asset.held ?? Math.abs(asset.amount)
   const put = (json: Parameters<(typeof api.assets)[':id']['$put']>[0]['json']) => () => parseResponse(api.assets[':id'].$put({ param, json }))
   const write = (next: Partial<typeof words>, last: Partial<typeof words>) => {
     setWords({ ...words, ...next })
@@ -224,7 +214,7 @@ function Edit({ asset, close }: { asset: Asset; close: () => void }) {
         ) : (
           <>
             <Held ticker={asset.ticker} amount={amount} save={value} />
-            {asset.cents !== null && <Cents amount={Number(asset.cents)} save={(cents) => edit(put({ amount, cents }), put({ amount, cents: asset.cents }))} />}
+            {asset.cents !== null && <Cents amount={asset.cents} save={(cents) => edit(put({ amount, cents }), put({ amount, cents: asset.cents }))} />}
             <Total amount={asset.amount} />
           </>
         )}
@@ -269,10 +259,10 @@ function Coin({ asset, coins, close }: { asset: Asset; coins: Asset[]; close: ()
             <Pill>{asset.network}</Pill>
           </Fact>
           <Fact faint label="Wallet">
-            <Mask mask={asset.address!.slice(-4)} />
+            {asset.mask && <Mask mask={asset.mask} />}
           </Fact>
           <Fact faint label="Amount">
-            {quantity.format(Number(asset.held))} {asset.ticker}
+            {quantity.format(asset.held ?? 0)} {asset.ticker}
           </Fact>
           <Fact faint label="Value">
             <Money amount={asset.amount} />

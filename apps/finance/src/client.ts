@@ -15,59 +15,42 @@ export const saved = (image: string) => `/api/images/${image}`
 
 const useUser = () => authClient.useSession().data?.user.id
 
-export const useFresh = () => useQuery({ queryKey: ['fresh', useUser()], queryFn: () => parseResponse(api.refresh.$post()) })
+export const useFresh = () => useQuery({ queryKey: ['fresh', useUser()], queryFn: () => parseResponse(api.refresh.$post()), refetchOnWindowFocus: 'always' })
 
-function useStored<Data>(name: string, read: () => Promise<Data>, ...keys: string[]) {
+function useStored<Data>(read: () => Promise<Data>, ...keys: string[]) {
   const user = useUser()
   const fresh = useFresh()
-  return useQuery({ queryKey: [name, user, ...keys, fresh.dataUpdatedAt], queryFn: read, placeholderData: keepPreviousData })
+  return useQuery({ queryKey: ['stored', user, fresh.dataUpdatedAt, ...keys], queryFn: read, placeholderData: keepPreviousData })
 }
 
-export const useAccounts = () =>
-  useStored('accounts', async () => (await parseResponse(api.accounts.$get())).map((row) => ({ ...row, amount: Number(row.amount) })))
+export const useAccounts = () => useStored(() => parseResponse(api.accounts.$get()), 'accounts')
 
 export function useHistory() {
-  const accounts = useAccounts()
   const { timeZone: zone } = Intl.DateTimeFormat().resolvedOptions()
-  return useQuery({
-    queryKey: ['history', useUser(), accounts.dataUpdatedAt],
-    queryFn: async () => (await parseResponse(api.history.$get({ query: { zone } }))).map((row) => ({ ...row, amount: Number(row.amount) })),
-    enabled: accounts.isSuccess,
-    placeholderData: keepPreviousData,
-  })
+  return useStored(() => parseResponse(api.history.$get({ query: { zone } })), 'history')
 }
 
-export const useCharges = (from: string, to: string) =>
-  useStored('charges', async () => (await parseResponse(api.charges.$get({ query: { from, to } }))).map((row) => ({ ...row, amount: Number(row.amount), came: Number(row.amount) < 0 })), from, to)
+export const useCharges = (from: string, to: string) => useStored(() => parseResponse(api.charges.$get({ query: { from, to } })), 'charges', from, to)
 
-export const useStreams = () =>
-  useStored(
-    'charges',
-    async () => (await parseResponse(api.streams.$get())).map((row) => ({ ...row, last: Number(row.last), average: Number(row.average) })),
-    'streams',
-  )
+export const useStreams = () => useStored(() => parseResponse(api.streams.$get()), 'streams')
 
-export const useTargets = () =>
-  useStored('targets', async () => {
-    const { since, targets } = await parseResponse(api.targets.$get())
-    return { since, targets: targets.map((row) => ({ ...row, amount: Number(row.amount) })) }
-  })
+export const useTargets = () => useStored(() => parseResponse(api.targets.$get()), 'targets')
 
 const known = Object.entries(kinds).flatMap(([category, list]) => list.map((kind) => ({ category, kind })))
 
-export const useCategories = () => useStored('charges', async () => [...known, ...(await parseResponse(api.categories.$get()))], 'categories')
+export const useCategories = () => useStored(async () => [...known, ...(await parseResponse(api.categories.$get()))], 'categories')
 
 export const answer = (rows: Joined[], linked: boolean | null) => () =>
   parseResponse(api.pairs.$put({ json: { pairs: rows.map(({ id, other }) => ({ source: id, target: other.id })), linked } }))
 
 export const partner = (rows: Pick<Joined, 'id'>[], other: string | null) => () => parseResponse(api.charges.$put({ json: { of: rows.map(({ id }) => id), other } }))
 
-export function useSave<Input = void>(mutationFn: (input: Input) => Promise<unknown>, close: () => void, name = 'accounts') {
+export function useSave<Input = void>(mutationFn: (input: Input) => Promise<unknown>, close: () => void) {
   const queries = useQueryClient()
   return useMutation({
     mutationFn,
     onSuccess: async () => {
-      await queries.invalidateQueries({ queryKey: [name] })
+      await queries.invalidateQueries({ queryKey: ['stored'] })
       close()
     },
     onError: (error) => toast(error instanceof DetailedError && error.statusCode === 409 ? settings.notes.twice : undefined),
@@ -76,8 +59,8 @@ export function useSave<Input = void>(mutationFn: (input: Input) => Promise<unkn
 
 type Run = () => Promise<unknown>
 
-export function useEdit(name?: string, close = () => {}) {
-  const save = useSave((run: Run) => run(), () => {}, name)
+export function useEdit(close = () => {}) {
+  const save = useSave((run: Run) => run(), () => {})
   return (run: Run, undo: Run, note?: () => string) =>
     save.mutateAsync(run).then(
       () => {

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
-import { bunch, label, sum, type Kind, type Sort } from './flows'
+import { bunch, label, owed, type Kind, type Sort } from './flows'
 import type { Fold } from './fold'
-import { Bar, Group, Nest, Subgroup } from './list'
+import { Bar, Group, Subgroup } from './list'
 
 type Part = { key: string; amount: number }
 
@@ -37,18 +37,16 @@ export const Categories = <Row extends Sort & { amount: number }>({
         amount={amount}
         {...(!kind.closed && { fill: top ? parts.findIndex((part) => part.key === key) : index })}
         tone={kind.swatch}
-        share={top && amount > 0 && amount / sum(parts)}
+        share={top && amount > 0 && amount / owed(parts)}
         note={top && note?.(key)}
         on={top && category ? lit : undefined}
         {...fold(`${kind.key} ${key}`, kind.closed || lit || length === 1)}
       >
-        <Nest>
-          {bunch(rows, (row) => row.kind).map(({ key: name, rows, amount }, _, { length }) => (
-            <Subgroup key={name} name={label(name)} amount={amount} tone={kind.row} {...fold(`${kind.key} ${key} ${name}`, length === 1)}>
-              {children(rows)}
-            </Subgroup>
-          ))}
-        </Nest>
+        {bunch(rows, (row) => row.kind).map(({ key: name, rows, amount }, _, { length }) => (
+          <Subgroup key={name} name={label(name)} amount={amount} tone={kind.row} {...fold(`${kind.key} ${key} ${name}`, length === 1)}>
+            {children(rows)}
+          </Subgroup>
+        ))}
       </Group>
     )
   })

@@ -19,7 +19,7 @@ export type Kind = (typeof kinds)[number]
 
 type Sized = { amount: number }
 
-export const sum = (rows: Sized[]) => rows.reduce((total, { amount }) => total + amount, 0)
+export const sum = (rows: Sized[]) => Math.round(rows.reduce((total, { amount }) => total + amount, 0) * 100) / 100
 
 export const running = (amounts: number[]) => amounts.reduce<number[]>((sums, amount) => [...sums, (sums.at(-1) ?? 0) + amount], [])
 
@@ -33,7 +33,7 @@ export const scale = (amounts: number[]) => {
 export const each = (rows: (Sized & { day: string })[], keys: string[]) => keys.map((key) => sum(rows.filter(({ day }) => day.startsWith(key))))
 
 export const bunch = <Row extends Sized>(rows: Row[], key: (row: Row) => string) =>
-  [...rows.reduce((groups, row) => groups.set(key(row), [...(groups.get(key(row)) ?? []), row]), new Map<string, Row[]>())]
+  [...Map.groupBy(rows, key)]
     .map(([key, rows]) => ({ key, rows, amount: sum(rows) }))
     .toSorted((a, b) => b.amount - a.amount)
 

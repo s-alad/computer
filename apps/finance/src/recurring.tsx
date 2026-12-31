@@ -53,6 +53,7 @@ export function Recurring({ bank }: { bank: Bank }) {
   const total = sum(listed)
   const edge = [now, ...spent.map(({ day }) => day)].toSorted().at(-1)!
   const reach = keys.filter((key) => key <= edge.slice(0, key.length)).length
+  const billed = streams.find(({ id }) => id === panel.id)
   const close = () => setPanel((panel) => ({ ...panel, open: false }))
   const found = (rows: Bill[]) => rows.filter(({ stream }) => stream.name.toLowerCase().includes(find.toLowerCase()))
   const rows = {
@@ -69,7 +70,6 @@ export function Recurring({ bank }: { bank: Bank }) {
         return (
           <Row
             key={key}
-            flush={view === Category}
             image={image}
             name={name}
             sub={<span {...stylex.props(tones.soft)}>{short(day)}</span>}
@@ -177,12 +177,8 @@ export function Recurring({ bank }: { bank: Bank }) {
           ))}
         </List>
       </Side>
-      <Drawer open={panel.open} close={close}>
-        {streams
-          .filter(({ id }) => id === panel.id)
-          .map((stream) => (
-            <Billing key={stream.id} stream={stream} close={close} />
-          ))}
+      <Drawer open={panel.open && Boolean(billed)} close={close}>
+        {billed && <Billing key={billed.id} stream={billed} close={close} />}
       </Drawer>
     </>
   )
