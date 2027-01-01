@@ -1,4 +1,4 @@
-import { Heading } from '@salad/ui/drawer'
+import { Heading, type Rename } from '@salad/ui/drawer'
 import { Icon } from '@salad/ui/icon'
 import { looks, text, tones } from '@salad/ui/styles'
 import { colors, space } from '@salad/ui/tokens.stylex'
@@ -16,6 +16,7 @@ export const Top = ({
   amount,
   word,
   pills,
+  rename,
   back,
   children,
 }: {
@@ -25,6 +26,7 @@ export const Top = ({
   amount: number
   word?: ReactNode
   pills?: ReactNode
+  rename?: Rename | undefined
   back?: (() => void) | undefined
   children?: ReactNode
 }) => {
@@ -35,6 +37,7 @@ export const Top = ({
       <Heading
         title={title}
         sub={sub}
+        rename={rename}
         back={back}
         lead={
           logo?.open ? (

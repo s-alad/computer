@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex'
 import { Button } from '@salad/ui/button'
-import { Drawer, Foot } from '@salad/ui/drawer'
+import { Drawer } from '@salad/ui/drawer'
 import { Note } from '@salad/ui/field'
 import { Pill } from '@salad/ui/pill'
 import { tones } from '@salad/ui/styles'
@@ -24,7 +24,7 @@ import { settings } from './settings'
 import { Change, Time } from './time'
 import { type Bank, Head, Lost, Main, Side } from './view'
 
-type Open = { open: boolean; kind: 'target' | 'merchant' | 'charge' | 'manage' | 'pair'; ids: string[]; from?: { group: string; ids: string[] } | undefined }
+type Open = { open: boolean; kind: 'target' | 'merchant' | 'charge' | 'manage' | 'pair'; ids: string[]; from?: string[] | undefined }
 
 const { Category, Card } = settings.views
 
@@ -74,30 +74,22 @@ export function Spending({ bank }: { bank: Bank }) {
   const close = () => setPanel((panel) => ({ ...panel, open: false }))
   const show = (kind: Open['kind'], ids: string[] = [], from?: Open['from']) => setPanel({ open: true, kind, ids, from })
   const { kind: showing, ids: chosen, from: origin } = panel
-  const side = Object.values(ever).find((rows) => rows.some(({ id }) => id === chosen[0])) ?? []
-  const rows = chosen.flatMap((id) => side.find((row) => row.id === id) ?? [])
-  const visits = side.filter(({ group }) => group === rows[0]?.group)
+  const every = Object.values(ever)
+  const rows = chosen.flatMap((id) => every.flat().find((row) => row.id === id) ?? [])
+  const [visits = []] = every
+    .flatMap((side) => [...Map.groupBy(side, ({ group }) => group).values()])
+    .filter((shop) => shop.some(({ id }) => chosen.includes(id)))
+    .toSorted((a, b) => b.length - a.length)
   const live = showing === 'target' || rows.length > 0
   const panels: Record<Open['kind'], () => ReactNode> = {
     target: () => <Target key={category} category={category} goal={budget} close={close} />,
     charge: () =>
-      rows.map((row) => {
-        const rest = origin?.ids.filter((id) => id !== row.id || row.group === origin.group) ?? []
-        return <Rule key={row.id} heading={titled({ from: row.day, to: row.day })} rows={[row]} visits={visits} show={(id) => show('charge', [id], origin)} back={rest.length ? () => show('merchant', rest) : undefined} />
-      }),
-    merchant: () => (
-      <Rule whole key={chosen[0]} heading={titled({ from, to })} rows={rows} visits={visits} show={(id) => show('charge', [id], { group: rows[0]!.group, ids: chosen })}>
-        {rows.length > 1 && (
-          <Foot>
-            <Button look="line" onClick={() => show('manage', chosen, { group: rows[0]!.group, ids: chosen })}>
-              Manage
-            </Button>
-          </Foot>
-        )}
-      </Rule>
-    ),
+      rows.map((row) => (
+        <Rule key={row.id} heading={titled({ from: row.day, to: row.day })} rows={[row]} visits={visits} show={(id) => show('charge', [id], origin)} back={origin && (() => show('merchant', origin))} />
+      )),
+    merchant: () => <Rule whole key={chosen[0]} heading={titled({ from, to })} rows={visits.filter(({ id }) => chosen.includes(id))} visits={visits} show={(id) => show('charge', [id], chosen)} />,
     pair: () => <Linked key={chosen[0]} rows={joined(rows, true)} heading={titled({ from, to })} close={close} />,
-    manage: () => <Manage key={chosen[0]} heading={titled({ from, to })} rows={rows} back={origin && ((ids) => show('merchant', ids))} close={close} />,
+    manage: () => <Manage key={chosen[0]} heading={titled({ from, to })} rows={rows} close={close} />,
   }
 
   return (
@@ -267,7 +259,7 @@ function Ledger({
             {kind.closed && (waiting.length > 0 || rest.length > 1) && (
               <div {...stylex.props(styles.manage)}>
                 <Button look="line" onClick={() => show('manage', [...new Set([...waiting, ...rest])].map(({ id }) => id))}>
-                  Manage
+                  Select
                 </Button>
               </div>
             )}

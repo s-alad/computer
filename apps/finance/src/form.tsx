@@ -1,5 +1,5 @@
 import { Button } from '@salad/ui/button'
-import { Foot, Heading } from '@salad/ui/drawer'
+import { Heading } from '@salad/ui/drawer'
 import { Fact } from '@salad/ui/fact'
 import { Box, Field, Input, Note, NumberEdit, NumberInput } from '@salad/ui/field'
 import { Icon } from '@salad/ui/icon'
@@ -18,6 +18,7 @@ export function Search<Found>({
   hint,
   find,
   back,
+  lead,
   empty,
   children,
 }: {
@@ -26,6 +27,7 @@ export function Search<Found>({
   hint: string
   find: (text: string) => Promise<Found[]>
   back: () => void
+  lead?: ReactNode
   empty?: ReactNode
   children: (found: Found) => ReactNode
 }) {
@@ -45,6 +47,7 @@ export function Search<Found>({
   return (
     <>
       <Heading title={title} back={back} />
+      {lead && <div {...stylex.props(styles.lead)}>{lead}</div>}
       <Box>
         <Icon name="search" style={tones.quiet} />
         <Input autoFocus aria-label={hint} placeholder={hint} value={typed} onChange={(event) => setTyped(event.target.value)} />
@@ -107,16 +110,10 @@ export const Total = ({ label = 'Value', amount }: { label?: string; amount: num
   </Fact>
 )
 
-export const Boxes = ({ words, children }: { words: string[]; children: ReactNode }) => (
-  <div {...stylex.props(styles.boxes, words.every(({ length }) => length <= settings.name.short) && styles.pair)}>{children}</div>
-)
-
 export const Remove = ({ pick, busy, label = 'Remove' }: { pick: () => void; busy?: boolean; label?: string }) => (
-  <Foot>
-    <Button look="line" disabled={busy} onClick={pick} style={tones.warm}>
-      {label}
-    </Button>
-  </Foot>
+  <Button look="warm" disabled={busy} onClick={pick} style={styles.remove}>
+    {label}
+  </Button>
 )
 
 const styles = stylex.create({
@@ -152,13 +149,11 @@ const styles = stylex.create({
     minHeight: heights.large,
     outlineStyle: 'none',
   },
-  boxes: {
-    display: 'grid',
-    gridTemplateColumns: 'minmax(0, 1fr)',
-    columnGap: space.medium,
-    rowGap: space.wide,
+  lead: { marginBottom: space.large },
+  remove: {
+    justifySelf: 'start',
+    marginInlineStart: `calc(-1 * ${space.large})`,
   },
-  pair: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
   stack: {
     display: 'grid',
     gridTemplateColumns: 'minmax(0, 1fr)',

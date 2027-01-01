@@ -1,6 +1,6 @@
 import { Button } from '@salad/ui/button'
 import { Choice } from '@salad/ui/choice'
-import { Drawer, Foot, Heading } from '@salad/ui/drawer'
+import { Drawer, Heading } from '@salad/ui/drawer'
 import { Area, Field, Fields, Input, Note, TextEdit } from '@salad/ui/field'
 import { Pill } from '@salad/ui/pill'
 import { looks, text, tones } from '@salad/ui/styles'
@@ -205,15 +205,16 @@ function Edit({ asset, close }: { asset: Asset; close: () => void }) {
 
   return (
     <>
-      <Top title={asset.name} sub={settings.kinds[asset.type]?.label ?? asset.type} logo={logo} amount={asset.amount}>
+      <Top
+        title={asset.name}
+        rename={asset.coin ? undefined : { save: (name) => write({ name }, { name: asset.name }) }}
+        sub={settings.kinds[asset.type]?.label ?? asset.type}
+        logo={logo}
+        amount={asset.amount}
+      >
         <Balance id={asset.id} />
       </Top>
       <Stack>
-        {!asset.coin && (
-          <Field label="Name">
-            <TextEdit value={asset.name} save={(name) => write({ name }, { name: asset.name })} />
-          </Field>
-        )}
         {asset.held === null ? (
           <>
             <Field label="Context">
@@ -227,8 +228,8 @@ function Edit({ asset, close }: { asset: Asset; close: () => void }) {
             {asset.cents !== null && <Cents amount={asset.cents} save={(cents) => edit(put({ amount, cents }), put({ amount, cents: asset.cents }))} />}
           </>
         )}
+        <Remove pick={() => remove.mutate()} busy={remove.isPending} />
       </Stack>
-      <Remove pick={() => remove.mutate()} busy={remove.isPending} />
     </>
   )
 }
@@ -257,8 +258,8 @@ function Bank({ asset, back, close }: { asset: Asset; back: (() => void) | undef
             />
           )}
         </Months>
+        <Remove pick={() => remove.mutate()} busy={remove.isPending} />
       </Stack>
-      <Remove pick={() => remove.mutate()} busy={remove.isPending} />
     </>
   )
 }
@@ -282,17 +283,12 @@ function Coin({ asset, coins, back, close }: { asset: Asset; coins: Asset[]; bac
             <Pill>
               {quantity.format(asset.held ?? 0)} {asset.ticker}
             </Pill>
-            {asset.mask && <Mask network={asset.network} mask={asset.mask} />}
+            {asset.mask && <Mask network={asset.network} mask={asset.mask} title="Open wallet" pick={() => setWhole(true)} />}
           </>
         }
       >
         <Balance id={asset.id} />
       </Top>
-      <Foot>
-        <Button look="line" onClick={() => setWhole(true)}>
-          Open wallet
-        </Button>
-      </Foot>
     </>
   )
 }
@@ -308,8 +304,8 @@ function Wallet({ asset, coins, back, close }: { asset: Asset; coins: Asset[]; b
       <Stack>
         <Address readOnly value={asset.address ?? ''} />
         <Coins coins={coins} />
+        <Remove label="Remove wallet" pick={() => remove.mutate()} busy={remove.isPending} />
       </Stack>
-      <Remove label="Remove wallet" pick={() => remove.mutate()} busy={remove.isPending} />
     </>
   )
 }

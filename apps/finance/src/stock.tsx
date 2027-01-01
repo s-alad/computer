@@ -19,7 +19,7 @@ export const Each = ({ rows }: { rows: Account[] }) => <Pill>{money(sum(rows) / 
 
 export function Stock({ rows, whole, open }: { rows: Account[]; whole: number; open: (account: Account) => void }) {
   const { name, bundle, site, image, ticker, held, security } = rows[0]!
-  const logo = useLogo({ id: bundle, name, site, image })
+  const logo = useLogo({ id: bundle, site, image })
   const amount = sum(rows)
   const paid = rows.flatMap(({ paid }) => (typeof paid === 'number' ? { amount: paid } : []))
   if (logo.search) return logo.search

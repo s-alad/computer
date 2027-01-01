@@ -1,17 +1,15 @@
 import { parseResponse } from 'hono/client'
 import { useState } from 'react'
 import { api, branded, saved, useEdit } from './client'
-import { Picked, Result, Search } from './form'
+import { Result, Search } from './form'
 
 export function useLogo({
   id,
-  name,
   site,
   image,
   adopt,
 }: {
   id: string
-  name: string
   site: string | null | undefined
   image?: string | null | undefined
   adopt?: ((name: string) => Promise<unknown>) | false
@@ -44,6 +42,5 @@ export function useLogo({
         {({ name, domain }) => <Result key={domain} picture={branded(domain)} name={name} label={domain} pick={() => pick(domain, name)} />}
       </Search>
     ),
-    field: <Picked label="Logo" picture={picture} name={shown ?? (picture && name)} open={() => setPicking(true)} />,
   }
 }

@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex'
 import { Icon } from '@salad/ui/icon'
-import { Pill } from '@salad/ui/pill'
+import { Pill, type Tap } from '@salad/ui/pill'
 import { looks, text, tones } from '@salad/ui/styles'
 import { colors, heights, icons, letters, lights, lines, motion, screens, space } from '@salad/ui/tokens.stylex'
 import { Children, createContext, use, type ReactNode } from 'react'
@@ -295,8 +295,8 @@ export function Pair({ rows, worded, pick }: { rows: Joined[]; worded?: boolean;
   )
 }
 
-export const Mask = ({ bank, network, mask }: { bank?: string | null; network?: string | null; mask: string }) => (
-  <Pill image={bank && saved(bank)}>
+export const Mask = ({ bank, network, mask, ...tap }: Tap & { bank?: string | null; network?: string | null; mask: string }) => (
+  <Pill image={bank && saved(bank)} {...tap}>
     {network && <span {...stylex.props(styles.network)}>{network}</span>}
     <span {...stylex.props(styles.dots)} />
     {mask}

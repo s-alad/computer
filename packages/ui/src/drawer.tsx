@@ -1,8 +1,9 @@
 import { Drawer as Base } from '@base-ui/react/drawer'
 import { useMediaQuery } from '@base-ui/react/unstable-use-media-query'
 import * as stylex from '@stylexjs/stylex'
-import type { ReactNode } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import { Button } from './button'
+import { TextEdit } from './field'
 import { Icon } from './icon'
 import { text, tones } from './styles'
 import { colors, heights, lights, lines, motion, panel, screens, space } from './tokens.stylex'
@@ -29,11 +30,13 @@ export function Drawer({ side = 'right', open, close, style, children }: Props) 
   )
 }
 
-export const Heading = ({ title, sub, lead, back }: { title: string; sub?: ReactNode; lead?: ReactNode; back?: (() => void) | undefined }) => (
+export type Rename = Pick<ComponentProps<typeof TextEdit>, 'save' | 'optional' | 'maxLength'>
+
+export const Heading = ({ title, sub, lead, rename, back }: { title: string; sub?: ReactNode; lead?: ReactNode; rename?: Rename | undefined; back?: (() => void) | undefined }) => (
   <div {...stylex.props(styles.heading)}>
     {lead}
     <div {...stylex.props(styles.title)}>
-      <Base.Title {...stylex.props(text.heading, styles.name)}>{title}</Base.Title>
+      <Base.Title {...stylex.props(text.heading, styles.name)}>{rename ? <TextEdit wrap aria-label="Name" value={title} {...rename} style={[text.heading, styles.rename]} /> : title}</Base.Title>
       {sub && <span {...stylex.props(text.label, tones.quiet)}>{sub}</span>}
     </div>
     {back ? (
@@ -116,6 +119,18 @@ const styles = stylex.create({
     minWidth: 0,
   },
   name: { margin: 0 },
+  rename: {
+    display: 'block',
+    flexGrow: 0,
+    width: 'auto',
+    minWidth: space.huge,
+    maxWidth: '100%',
+    minHeight: 0,
+    marginBlock: 0,
+    borderBottomWidth: lines.mid,
+    borderBottomStyle: 'dotted',
+    borderBottomColor: { default: colors.strong, ':hover': colors.ink, ':focus': colors.accent },
+  },
   panel: {
     maxWidth: panel.width,
     height: '100%',

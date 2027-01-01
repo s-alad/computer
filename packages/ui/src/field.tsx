@@ -1,11 +1,10 @@
 import { NumberField } from '@base-ui/react/number-field'
 import * as stylex from '@stylexjs/stylex'
 import { useState, type ComponentProps, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { Icon } from './icon'
 import { text, tones } from './styles'
-import { colors, heights, icons, lights, space } from './tokens.stylex'
+import { colors, heights, lights, space } from './tokens.stylex'
 
-type Plain<Tag extends 'input' | 'textarea' | 'select'> = Omit<ComponentProps<Tag>, 'style' | 'className'> & { style?: stylex.StyleXStyles }
+type Plain<Tag extends 'input' | 'textarea'> = Omit<ComponentProps<Tag>, 'style' | 'className'> & { style?: stylex.StyleXStyles }
 
 export const Box = ({ small, children }: { small?: boolean; children: ReactNode }) => <label {...stylex.props(styles.box, small && styles.small)}>{children}</label>
 
@@ -27,13 +26,6 @@ export const Input = ({ style, ...props }: Plain<'input'>) => <input autoComplet
 
 export const Area = ({ style, ...props }: Plain<'textarea'>) => <textarea {...props} {...stylex.props(text.name, tones.ink, styles.input, styles.area, style)} />
 
-export const Select = ({ style, ...props }: Plain<'select'>) => (
-  <>
-    <select {...props} {...stylex.props(text.name, tones.ink, styles.input, styles.select, style)} />
-    <Icon name="down" small style={[tones.quiet, styles.arrow]} />
-  </>
-)
-
 export const NumberInput = (props: Omit<NumberField.Root.Props, 'style' | 'className'>) => (
   <NumberField.Root {...props} {...stylex.props(styles.contents)}>
     <NumberField.Input onKeyDown={(event) => ['ArrowUp', 'ArrowDown', 'Home'].includes(event.key) && event.preventBaseUIHandler()} {...stylex.props(text.figure, tones.ink, styles.input)} />
@@ -44,9 +36,10 @@ export function TextEdit({
   value,
   save,
   tall,
+  wrap,
   optional,
   ...props
-}: { value: string; save: (value: string) => void; tall?: boolean; optional?: boolean } & Pick<Plain<'input'>, 'aria-label' | 'placeholder' | 'maxLength' | 'style'>) {
+}: { value: string; save: (value: string) => void; tall?: boolean; wrap?: boolean; optional?: boolean } & Pick<Plain<'input'>, 'aria-label' | 'placeholder' | 'maxLength' | 'style'>) {
   const edit = {
     ...props,
     defaultValue: value,
@@ -63,7 +56,7 @@ export function TextEdit({
       else save(next)
     },
   }
-  return tall ? <Area key={value} {...edit} /> : <Input key={value} {...edit} />
+  return tall || wrap ? <Area key={value} rows={1} {...edit} /> : <Input key={value} {...edit} />
 }
 
 export function NumberEdit({ value, save, ...props }: Omit<ComponentProps<typeof NumberInput>, 'value'> & { value: number; save: (value: number) => void }) {
@@ -138,16 +131,6 @@ const styles = stylex.create({
     fieldSizing: 'content',
     resize: 'none',
   },
-  select: {
-    appearance: 'none',
-    colorScheme: 'dark',
-    cursor: 'pointer',
-    marginInlineStart: `calc(-1 * ${space.large})`,
-    marginInlineEnd: `calc(-1 * (${space.small} + ${icons.small} + ${space.large}))`,
-    paddingInlineStart: space.large,
-    paddingInlineEnd: `calc(${space.small} + ${icons.small} + ${space.large})`,
-  },
-  arrow: { pointerEvents: 'none' },
   contents: { display: 'contents' },
   note: { margin: 0 },
 })

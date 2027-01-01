@@ -1,16 +1,16 @@
 import { Button } from '@salad/ui/button'
 import { Check } from '@salad/ui/check'
 import { Foot, Heading } from '@salad/ui/drawer'
-import { looks, text, tones } from '@salad/ui/styles'
-import { colors, heights, lines, space } from '@salad/ui/tokens.stylex'
+import { colors, lines, space } from '@salad/ui/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { answer, partner, saved, useAccounts, useEdit } from './client'
-import { bunch, joined, piles, sum, type Charge } from './flows'
+import { joined, sum, type Charge } from './flows'
 import { Result, Search } from './form'
-import { Entry, Mask, Money, Pair, Section } from './list'
+import { Mask, Pair, Section } from './list'
 import { Rule } from './rules'
 import { settings } from './settings'
+import { Ticks } from './ticks'
 
 const many = ({ length }: Charge[], word: string) => `${length} ${word}${length > 1 ? 's' : ''}`
 
@@ -19,12 +19,10 @@ const place = ({ group, category, kind, counted }: Charge) => [group, category, 
 export function Manage({
   rows,
   heading,
-  back,
   close,
 }: {
   rows: Charge[]
   heading: string
-  back: ((ids: string[]) => void) | undefined
   close: () => void
 }) {
   const [places] = useState(() => new Map(rows.map((row) => [row.id, place(row)])))
@@ -42,7 +40,7 @@ export function Manage({
 
   if (editing && picked.length > 0)
     return (
-      <Rule rows={picked} title={`${picked.length} picked`} heading="Picked" back={() => (left.length ? setEditing(false) : close())}>
+      <Rule rows={picked} heading={heading} back={() => (left.length ? setEditing(false) : close())}>
         <Foot>
           <Button onClick={done}>Done</Button>
         </Foot>
@@ -65,66 +63,31 @@ export function Manage({
 
   const matched = joined(left, false)
   const others = left.filter(({ id }) => !matched.some((row) => row.id === id || row.other.id === id))
-  const groups = bunch(others, ({ group }) => group).flatMap(({ rows }) => piles(rows))
-  const loose = others.filter((row) => !groups.flat().includes(row))
   const counted = others.some(({ counted }) => counted)
   const linking = joined(picked, false)
-  const editable = linking.length ? [] : picked
   const link = (linked: boolean) => {
     void edit(answer(linking, linked), answer(linking, null))
     if (linked && !others.length && linking.length === matched.length) return close()
     setIds([])
   }
-  const check = (rows: Charge[], children: ReactNode) => {
-    const mine = rows.map(({ id }) => id)
-    const on = mine.filter((id) => ids.includes(id)).length
-    const others = picked.filter((row) => !rows.includes(row) && !row.other === !rows[0]!.other).map(({ id }) => id)
-    return (
-      <Check key={mine[0]} on={on === mine.length} part={on > 0} change={() => setIds(on === mine.length ? others : [...others, ...mine])}>
-        {children}
-      </Check>
-    )
-  }
 
   return (
     <>
-      <Heading title="Manage" back={back && (() => back(left.map(({ id }) => id)))} />
+      <Heading title="Not counted" />
       {matched.length > 0 && (
         <div {...stylex.props(styles.matched)}>
           <Section name={linking.length ? `${linking.length} picked` : many(matched, 'possible link')} amount={sum(linking.length ? linking : matched)}>
             {matched.map((row) => (
-              <div key={row.id} {...stylex.props(styles.group, styles.loose)}>
-                {check([row], <Pair worded rows={[row]} />)}
+              <div key={row.id} {...stylex.props(styles.match)}>
+                <Check on={linking.some(({ id }) => id === row.id)} change={() => setIds(linking.map(({ id }) => id).filter((id) => id !== row.id).concat(ids.includes(row.id) ? [] : row.id))}>
+                  <Pair worded rows={[row]} />
+                </Check>
               </div>
             ))}
           </Section>
         </div>
       )}
-      {others.length > 0 && (
-        <Section name={editable.length ? `${editable.length} picked` : matched.length ? many(others, 'other') : heading} amount={sum(editable.length ? editable : others)}>
-          {groups.map((group) => (
-            <div key={group[0]!.id} {...stylex.props(styles.group)}>
-              {check(
-                group,
-                <span {...stylex.props(looks.inline, styles.head)}>
-                  <span {...stylex.props(text.action, tones.ink)}>{group.length} similar</span>
-                  <span {...stylex.props(text.figure)}>
-                    <Money amount={sum(group)} />
-                  </span>
-                </span>,
-              )}
-              <div {...stylex.props(styles.tree)}>
-                {group.map((row) => (
-                  <div key={row.id} {...stylex.props(looks.branch)}>
-                    {check([row], <Entry row={row} />)}
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
-          {loose.length > 0 && <div {...stylex.props(styles.group, styles.loose)}>{loose.map((row) => check([row], <Entry row={row} />))}</div>}
-        </Section>
-      )}
+      {others.length > 0 && <Ticks rows={others} ids={ids} heading={matched.length ? many(others, 'other') : heading} set={setIds} />}
       <Foot>
         {linking.length ? (
           <div {...stylex.props(styles.answers)}>
@@ -176,21 +139,14 @@ function Accounts({ rows, back, pick }: { rows: Charge[]; back: () => void; pick
 const styles = stylex.create({
   whole: { gridColumn: '1 / -1' },
   matched: { marginBottom: space.wide },
+  match: {
+    gridColumn: '1 / -1',
+    paddingBlock: space.small,
+    boxShadow: `inset 0 ${lines.thin} 0 ${colors.band}`,
+  },
   answers: {
     display: 'grid',
     gridTemplateColumns: '1fr 1fr',
     gap: space.small,
-  },
-  group: {
-    gridColumn: '1 / -1',
-    paddingBottom: space.small,
-    boxShadow: `inset 0 ${lines.thin} 0 ${colors.band}`,
-  },
-  loose: { paddingTop: space.small },
-  tree: { paddingInlineStart: space.wide },
-  head: {
-    justifyContent: 'space-between',
-    width: '100%',
-    height: heights.medium,
   },
 })

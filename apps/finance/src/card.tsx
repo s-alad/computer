@@ -4,11 +4,11 @@ import * as stylex from '@stylexjs/stylex'
 import { parseResponse } from 'hono/client'
 import { useState } from 'react'
 import { cards as pictures } from './cards.json'
-import { api, saved, useEdit, useSave } from './client'
+import { api, useEdit, useSave } from './client'
 import { useCards, type Card as Held } from './credits'
 import { short } from './dates'
 import { sentence } from './flows'
-import { Picked, Remove, Result, Search, Stack } from './form'
+import { Remove, Result, Search, Stack } from './form'
 import { Mask, Pending, Row } from './list'
 import { useLogo } from './logo'
 import { Balance, Months } from './past'
@@ -59,7 +59,7 @@ function Shown({ card, back, close }: { card: Held; back: (() => void) | undefin
         word="owed"
         pills={
           <>
-            {card.mask && <Mask bank={card.face} mask={card.mask} />}
+            {card.mask && <Mask bank={card.face} mask={card.mask} title="Change card picture" pick={() => setPicking(true)} />}
             {card.due && <Pill>Fee due {short(card.due)}</Pill>}
           </>
         }
@@ -83,9 +83,8 @@ function Shown({ card, back, close }: { card: Held; back: (() => void) | undefin
             />
           )}
         </Months>
-        <Picked label="Card" picture={card.face && saved(card.face)} name={pictures.find(({ picture }) => picture === card.card)?.name} open={() => setPicking(true)} />
+        <Remove pick={() => remove.mutate()} busy={remove.isPending} />
       </Stack>
-      <Remove pick={() => remove.mutate()} busy={remove.isPending} />
     </>
   )
 }

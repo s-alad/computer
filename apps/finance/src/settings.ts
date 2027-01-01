@@ -43,7 +43,7 @@ export const settings = {
     page: 500,
     apps: ['payment_app', 'payment_terminal'] satisfies Plaid.CounterpartyType[] as Plaid.CounterpartyType[],
   },
-  name: { long: 60, short: 17 },
+  name: { long: 60 },
   common: ['the', 'from', 'for', 'exclusively', 'card', 'credit', 'visa', 'mastercard', 'signature', 'rewards', 'cash', 'back', 'amazon'] as string[],
   perks: {
     source: 'https://raw.githubusercontent.com/tiepnv2508/us-credit-card-benefits/main/exports/benefits.json',
